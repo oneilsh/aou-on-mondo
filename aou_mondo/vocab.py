@@ -284,83 +284,80 @@ class BigQueryVocab:
 # Counting on BigQuery                                                         #
 # --------------------------------------------------------------------------- #
 class BigQueryUsage:
-    """Runs `aou_mondo.counting`'s SQL in one BigQuery session.
+    """Runs `aou_mondo.counting`'s SQL on BigQuery as plain queries.
 
-    The link set goes into a session temp table (`links`), filled by parameterized
-    INSERTs of at most `chunk` rows, so no named dataset is needed (dashboard spec,
-    decision 6). Results are per-cell and per-concept counts; the caller publishes them
-    only through `publish_cell` / `suppress_count`. Call `close()` to end the session.
+    The AoU workbench refuses CDR access from BigQuery sessions and copies of CDR rows into
+    tables (403 "does not have permission to query table", experiment
+    2026-12-14-usage-port-guards-off, runs 1 and 2), while plain queries are allowed. So
+    nothing is stored server-side: the link set travels with every query as three INT64
+    array parameters (concept id, target, step), and `{t:links}` is an inline subquery
+    over them; `materialize` keeps SQL to inline the same way. Targets are sent as
+    integers (Mondo `MONDO:0001234` -> 1234, HPO `HP:0001234` -> -1234) to keep the request
+    small, and mapped back in every result. Results are per-cell and per-concept counts;
+    the caller publishes them only through `publish_cell` / `suppress_count`."""
 
-    CDR rows are never copied into a table: on the AoU workbench a `CREATE TEMP TABLE ...
-    AS SELECT` over `condition_occurrence` is refused (403 "does not have permission to
-    query table", experiment 2026-12-14-usage-port-guards-off, first run), while plain
-    queries are allowed. So `materialize` does not create a table: it keeps the SQL, and
-    every later reference to that name is inlined as a subquery (each query then scans
-    `condition_occurrence` itself). Only `links`, which holds vocabulary rows, is a temp
-    table."""
-
-    TEMP = {"links"}
+    LINKS_SQL = """(SELECT CASE WHEN @ls[OFFSET(i)] = 1 THEN 'source' ELSE 'standard' END
+                    AS key_kind, @lc[OFFSET(i)] AS concept_id,
+                    CASE WHEN @ls[OFFSET(i)] = 3 THEN 'hpo' ELSE 'mondo' END AS axis,
+                    @lt[OFFSET(i)] AS target, @ls[OFFSET(i)] AS step
+                    FROM UNNEST(GENERATE_ARRAY(0, ARRAY_LENGTH(@lc) - 1)) AS i)"""
 
     def __init__(self, cdr_dataset: str | None = None, billing_project: str | None = None,
-                 client=None, chunk: int = 20000):
+                 client=None):
         import os
         from google.cloud import bigquery
         self._bq = bigquery
         self.cdr = cdr_dataset or os.environ["WORKSPACE_CDR"]
         self.client = client or bigquery.Client(
             project=billing_project or os.environ.get("GOOGLE_PROJECT"))
-        self.chunk = chunk
         self._inline: dict = {}
-        job = self.client.query("SELECT 1", job_config=bigquery.QueryJobConfig(
-            create_session=True))
-        job.result()
-        self.session_id = job.session_info.session_id
+        self._params: list = []
+        self._target_of: dict = {}
 
     def table(self, name: str) -> str:
+        from aou_mondo.counting import fill_tables
+        if name == "links":
+            return self.LINKS_SQL
         if name in self._inline:
-            from aou_mondo.counting import fill_tables
             return f"({fill_tables(self._inline[name], self.table)})"
-        return name if name in self.TEMP else f"`{self.cdr}.{name}`"
+        return f"`{self.cdr}.{name}`"
 
-    def _cfg(self, params=()):
-        return self._bq.QueryJobConfig(
-            query_parameters=list(params),
-            connection_properties=[self._bq.ConnectionProperty("session_id",
-                                                               self.session_id)])
+    def load_links(self, links: pd.DataFrame) -> None:
+        """Encode the link set as array parameters. Step fixes the key kind (1: source)
+        and the axis (3: hpo), as `counting.link_rows` builds them; checked here."""
+        kk = links["key_kind"] == "source"
+        hp = links["axis"] == "hpo"
+        st = links["step"].astype(int)
+        if not ((kk == (st == 1)).all() and (hp == (st == 3)).all()):
+            raise ValueError("links: step must determine key kind and axis")
+        enc = []
+        for t, h in zip(links["target"], hp):
+            prefix, _, num = str(t).partition(":")
+            if prefix not in ("MONDO", "HP") or not num.isdigit():
+                raise ValueError(f"links: unexpected target id {t!r}")
+            code = -int(num) if h else int(num)
+            if self._target_of.setdefault(code, str(t)) != str(t):
+                raise ValueError(f"links: target ids collide on {code}")
+            enc.append(code)
+        bq = self._bq
+        self._params = [
+            bq.ArrayQueryParameter("lc", "INT64", [int(x) for x in links["concept_id"]]),
+            bq.ArrayQueryParameter("lt", "INT64", enc),
+            bq.ArrayQueryParameter("ls", "INT64", [int(x) for x in st])]
 
     def run(self, sql: str, params=()) -> pd.DataFrame:
         from aou_mondo.counting import fill_tables
-        return self.client.query(fill_tables(sql, self.table),
-                                 job_config=self._cfg(params)).to_dataframe()
-
-    def execute(self, sql: str, params=()) -> None:
-        from aou_mondo.counting import fill_tables
-        self.client.query(fill_tables(sql, self.table), job_config=self._cfg(params)).result()
-
-    def load_links(self, links: pd.DataFrame) -> None:
-        bq = self._bq
-        self.execute("""CREATE OR REPLACE TEMP TABLE links (key_kind STRING,
-            concept_id INT64, axis STRING, target STRING, step INT64)""")
-        for i in range(0, len(links), self.chunk):
-            part = links.iloc[i:i + self.chunk]
-            self.execute("""
-                INSERT INTO links (key_kind, concept_id, axis, target, step)
-                SELECT @k[OFFSET(i)], @c[OFFSET(i)], @a[OFFSET(i)], @t[OFFSET(i)],
-                       @s[OFFSET(i)]
-                FROM UNNEST(GENERATE_ARRAY(0, ARRAY_LENGTH(@k) - 1)) i""", params=[
-                bq.ArrayQueryParameter("k", "STRING", [str(x) for x in part["key_kind"]]),
-                bq.ArrayQueryParameter("c", "INT64", [int(x) for x in part["concept_id"]]),
-                bq.ArrayQueryParameter("a", "STRING", [str(x) for x in part["axis"]]),
-                bq.ArrayQueryParameter("t", "STRING", [str(x) for x in part["target"]]),
-                bq.ArrayQueryParameter("s", "INT64", [int(x) for x in part["step"]])])
+        text = fill_tables(sql, self.table)
+        ps = list(params) + (self._params if "@lc" in text else [])
+        df = self.client.query(text, job_config=self._bq.QueryJobConfig(
+            query_parameters=ps)).to_dataframe()
+        if "target" in df.columns:
+            df["target"] = [self._target_of[int(x)] for x in df["target"]]
+        return df
 
     def materialize(self, name: str, sql: str) -> None:
-        """Make `{t:name}` stand for `sql` in later queries (inlined; see the class
-        docstring for why no table is created)."""
+        """Make `{t:name}` stand for `sql` in later queries (inlined, never a table)."""
         self._inline[name] = sql
 
     def close(self) -> None:
-        try:
-            self.execute("CALL BQ.ABORT_SESSION()")
-        except Exception:                                  # noqa: BLE001
-            pass
+        pass

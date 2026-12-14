@@ -61,6 +61,10 @@ The scrubbed record is `$RUNS_ROOT/2026-12-14-usage-port-guards-off/summary.md`.
   session temp table (`CREATE TEMP TABLE hits AS SELECT ...`). Fix: `hits` is inlined as a
   subquery in each query; only the vocabulary-only `links` stays a temp table
   (`BigQueryUsage`).
+- 2026-12-14, run 2: the same 403 at the first counting query: queries in a BigQuery
+  session cannot read the CDR at all. Fix: no session and no temp tables; the links go
+  with each query as three INT64 array parameters (`BigQueryUsage`), the way the ladder
+  build's vocabulary queries pass ids.
 
 ## Results
 <aggregate figures only (counts of codes and terms; patient figures under the egress floor)>

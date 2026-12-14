@@ -66,6 +66,8 @@ def run_usage(build, mondo, vocab, backend, *, hpo: HpoAxis | None = None,
 
     # --- counts -----------------------------------------------------------------------
     links = K.link_rows(ladder)
+    run.log.append(f"[links] {len(links)} links: " + ", ".join(
+        f"step {k} {v}" for k, v in sorted(Counter(links["step"].astype(int)).items())))
     backend.load_links(links)
     backend.materialize("hits", K.HITS_SQL)
     cells = backend.run(K.CELLS_SQL)
