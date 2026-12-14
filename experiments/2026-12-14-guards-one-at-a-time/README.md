@@ -113,7 +113,9 @@ instead.
   Half its drops are no-ops, and some of the effective ones remove correct equivalents.
   So its 2,846 lost codes overstate the cleanup, and a guard version that skips
   equivalents is worth designing.
-- **The O90.3 case does not occur with these inputs.** Mondo 2026-06-02 still has
+- **The O90.3 case does not occur with these inputs** (confirmed 2026-12-14: in this
+  vocabulary, ICD10CM O90.3 has a single 'Maps to' target, 312383 'Postpartum
+  cardiomyopathy', standard, Condition). Mondo 2026-06-02 still has
   peripartum cardiomyopathy `same_as` ICD10CM O90.3, checked locally. But no O90.3 row is
   dropped by either guard, and there are only 3 multi-target sources. So in this
   vocabulary, O90.3's 'Maps to' apparently no longer reaches 'Finding related to
@@ -122,3 +124,5 @@ instead.
 - **For the curated list, two candidates for review:**
   - epilepsy with generalized tonic-clonic seizures -> Epilepsy;
   - TWIST1-related craniosynostosis -> Craniosynostosis syndrome.
+
+  Both were accepted by the maintainer and added as guards-v2 (2026-12-14).

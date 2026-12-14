@@ -14,13 +14,17 @@ guards-v1 (2026-12-14): the guard set of CHARMPheno's `native-mondo-v6`/`-v7`, p
     SCTID 111293003), the hierarchy-consistency test (min_unrelated = 10), and the
     multi-map guard (ancestor targets plus the shared-context fan-in test). New here:
     exclusions also apply to the source-exact rung (CHARMPheno's model had no such rung).
+guards-v2 (2026-12-14): two curated exclusions added, reviewed from the hierarchy test's
+    SNOMED suspects: epilepsy with generalized tonic-clonic seizures -> SCTID 352818000
+    ('Epilepsy'), TWIST1-related craniosynostosis -> SCTID 57219006 ('Craniosynostosis
+    syndrome'). Experiment 2026-12-14-guards-one-at-a-time.
 """
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 
 PACKAGE_VERSION = "0.1.0"
-GUARD_VERSION = "guards-v1"
+GUARD_VERSION = "guards-v2"
 
 # The shared basis with the clinical paper (AGENTS.md "Version pins"). Changing one is
 # an ADR.

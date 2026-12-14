@@ -56,6 +56,8 @@ def test_hierarchy_test_drops_overbroad_targets_and_spares_consistent_ones():
 
 def test_curated_xref_exclusion_and_snomed_suspects():
     assert ("MONDO:0008559", "SNOMED", "111293003") in EXCLUDED_MONDO_XREFS
+    assert ("MONDO:0005754", "SNOMED", "352818000") in EXCLUDED_MONDO_XREFS
+    assert ("MONDO:0007399", "SNOMED", "57219006") in EXCLUDED_MONDO_XREFS
     df = pd.DataFrame({"mondo_id": ["MONDO:0008559", "MONDO:0008559", "MONDO:0002305"],
                        "vocabulary_id": ["SNOMED", "ICD10CM", "SNOMED"],
                        "concept_code": ["111293003", "D68.59", "234467004"]})

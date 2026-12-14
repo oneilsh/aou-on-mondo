@@ -106,7 +106,7 @@ def test_identity_records_versions_and_switches():
     i = b.identity
     assert (i.mondo_version, i.omop_vocabulary_version) == ("synthetic", "v-synthetic")
     assert i.rungs == ("standard_exact", "climb")
-    assert "guards=guards-v1" in i.key() and "hpo=none" in i.key()
+    assert "guards=guards-v2" in i.key() and "hpo=none" in i.key()
     src, std = b.ladder.tables()
     assert len(src) == 0 and set(std["step"]) == {2, 4}
 

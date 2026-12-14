@@ -33,6 +33,16 @@ EXCLUDED_MONDO_XREFS = frozenset({
     # every DVT code climbed to it and rolled up to thrombophilia (162 codes, 106 DVT).
     # Found in charmpheno:claude/dismech-ribbon exp 0137.
     ("MONDO:0008559", "SNOMED", "111293003"),
+    # guards-v2, reviewed 2026-12-14 from the hierarchy test's SNOMED suspects
+    # (experiment 2026-12-14-guards-one-at-a-time):
+    # 'epilepsy with generalized tonic-clonic seizures' -> SCTID 352818000, whose standard
+    # concept in the CDR is 380378 'Epilepsy' (64 unrelated Mondo terms under it).
+    # If 352818000 is itself a correct, non-standard 'tonic-clonic epilepsy' code, the
+    # fault is the OMOP 'Maps to'; excluding the xref also drops its source-exact rung.
+    ("MONDO:0005754", "SNOMED", "352818000"),
+    # 'TWIST1-related craniosynostosis' -> SCTID 57219006, standard 4210998
+    # 'Craniosynostosis syndrome' (43 unrelated Mondo terms under it).
+    ("MONDO:0007399", "SNOMED", "57219006"),
 })
 
 
