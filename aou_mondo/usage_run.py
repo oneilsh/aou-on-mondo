@@ -156,6 +156,9 @@ def run_usage(build, mondo, vocab, backend, *, hpo: HpoAxis | None = None,
     shown = Counter(int(c["step"]) for nd in mondo_res["payload"]["nodes"]
                     for c in nd.get("source_codes") or [])
     run.equivalence = {
+        "cdr": meta_base.get("cdr"),
+        "mondo_mapped_terms": mondo_res["stats"]["mapped_terms"],
+        "mondo_total_codes": mondo_res["stats"]["total_codes"],
         "mondo_used_terms": mondo_res["stats"]["used_terms"],
         "mondo_reported_terms": mondo_res["stats"]["reported_terms"],
         "catalog_entries_by_step": {str(k): int(v) for k, v in

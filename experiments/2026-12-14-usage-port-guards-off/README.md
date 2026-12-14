@@ -87,9 +87,37 @@ The scrubbed record is `$RUNS_ROOT/2026-12-14-usage-port-guards-off/summary.md`.
   slot-hours, 5 s for the counting query (run 4: 9.19 slot-hours, 701 s); every figure
   identical to run 4. The full run is bounded at about 12 slot-hours (100 times the
   trial). Run 6: the full run, sample removed.
+- 2026-12-14, run 6 (full): completed. Counting query 4.1 GB billed, 0.93 slot-hours
+  (run 3's first query: 634 slot-hours and unfinished). Figures under Results.
+  Checking them against CHARMPheno showed two faults in this experiment's reference,
+  not in the port. (a) 0120 ran on CDR R2024Q3R8 (v8): the `cdr` in the meta of the
+  payload it published (charmpheno:main:mondo-usage-dashboard/mondo_usage.json). Ours is
+  v9 (`C2025Q4R6`), with a newer vocabulary, so person-level figures cannot match.
+  (b) 0120's catalog figures are in-payload counts (capped at 400 codes per term; the
+  published payload holds 5,073 / 13,595 / 44,521), but run 6 compared them with our
+  uncapped totals. `build_usage.py` now compares in-payload with in-payload, and adds
+  the mapping-side stats (mapped terms, codes), which do not depend on the CDR's persons.
 
 ## Results
-<aggregate figures only (counts of codes and terms; patient figures under the egress floor)>
+Run 6, v9 CDR, guards off, HPO first xref per SNOMED code. Counts of terms and codes, and
+pooled cohort-wide person counts.
+
+| figure | ours (v9) | 0120 (v8) | ratio |
+|---|--:|--:|--:|
+| Mondo mapped terms | 9,918 | 9,927 | 1.00 |
+| codes mapped (Mondo xrefs) | 10,768 | 10,772 | 1.00 |
+| Mondo used terms | 5,399 | 4,822 | 1.12 |
+| Mondo reported terms (>20) | 3,175 | 3,063 (2,882 in the published payload) | 1.04 |
+| HPO used terms | 1,322 | 1,347 | 0.98 |
+| persons source-exact | 304,299 | 247,122 | 1.23 |
+| persons standard-exact | 415,294 | 325,284 | 1.28 |
+| persons climbed | 413,387 | 322,454 | 1.28 |
+| persons rolled-up only | 408,359 | 311,334 | 1.31 |
+| catalog entries, all (steps 1 / 2 / 4) | 5,212 / 19,307 / 80,023 | not recorded | |
+| catalog entries, in payload (steps 1 / 2 / 4) | pending (in run 6's equivalence.json) | 5,074 / 13,595 / 44,520 | |
+| collision terms: shared-concept / climb-tie / mixed | 182 / 1,078 / 601 | 297 / 494 / 1,400 | |
+
+Persons coded: 436,504 of 747,029; on any mapped Mondo term 430,948 (98.7% of coded).
 
 ## Interpretation
 <what you concluded>

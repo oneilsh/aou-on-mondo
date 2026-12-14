@@ -41,10 +41,16 @@ from aou_mondo.ontology import load_mondo  # noqa: E402
 from aou_mondo.usage_run import HpoAxis, run_usage  # noqa: E402
 
 # CHARMPheno exp 0120 run 2 (charmpheno:main:docs/experiments/0120-mondo-usage-provenance-
-# split.md), as quoted in the handoff §2a. Counts of terms and catalog entries, and one
-# cohort-wide distinct-person count.
-REFERENCE_0120 = {"mondo_used_terms": 4822, "mondo_reported_terms": 3063,
-                  "catalog_entries_by_step": {"1": 5074, "2": 13595, "4": 44520},
+# split.md), as quoted in the handoff §2a, plus the mapping-side stats of the payload it
+# published (charmpheno:main:mondo-usage-dashboard/mondo_usage.json, commit 7f7883c).
+# Counts of terms and catalog entries, and one cohort-wide distinct-person count.
+# 0120 ran on CDR R2024Q3R8 (v8); ours is v9, so only the mapping-side figures
+# (mapped terms, codes) can match closely. Its catalog figures are IN-PAYLOAD counts
+# (capped at 400 codes per term), so they compare with catalog_entries_by_step_in_payload.
+REFERENCE_0120 = {"cdr": "R2024Q3R8",
+                  "mondo_mapped_terms": 9927, "mondo_total_codes": 10772,
+                  "mondo_used_terms": 4822, "mondo_reported_terms": 3063,
+                  "catalog_entries_by_step_in_payload": {"1": 5074, "2": 13595, "4": 44520},
                   "hpo_used_terms": 1347, "persons_climbed": 322454}
 
 _FLAGS = ("hpo_first_only",)

@@ -59,7 +59,7 @@ def test_build_usage_writes_safe_payloads(monkeypatch, tmp_path, capsys):
     summary = (tmp_path / "mondo_usage_summary.md").read_text()
     assert "≤20" in summary
     out = capsys.readouterr().out
-    assert "[equivalence] catalog_entries_by_step" in out
+    assert "[equivalence] catalog_entries_by_step_in_payload" in out
     assert "[equivalence] persons_climbed: ours \"\u226420\"" in out   # never raw
     assert (tmp_path / "mondo_usage_nodes.tsv").exists()
     assert json.loads((tmp_path / "identity.json").read_text())["guard_version"]
