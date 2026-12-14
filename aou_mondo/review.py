@@ -106,11 +106,13 @@ def review_payload(flags_df, *, meta: dict, release=None, unguarded=None, guard_
         scores[k] = max(scores.get(k, 0), int(n))
     imp_rel = imp_off = {}
     alive: set = set()
+    link_state: dict = {}
     if release is not None:
         cells, lad = release
         imp_rel = link_impact(cells[cells["axis"] == "mondo"], lad.climb_via, scores,
                               min_cell)
         alive = {(int(c), str(m)) for c, ms in lad.standard_exact.items() for m in ms}
+        link_state = {k: f[2] for k, f in getattr(lad, "link_flags", {}).items()}
     if unguarded is not None:
         cells, lad = unguarded
         imp_off = link_impact(cells[cells["axis"] == "mondo"], lad.climb_via, scores,
@@ -127,6 +129,9 @@ def review_payload(flags_df, *, meta: dict, release=None, unguarded=None, guard_
             impact, src = None, None
         row = {c: (None if _isna(v) else _plain(v)) for c, v in zip(REVIEW_COLUMNS, r)}
         row["in_release"] = k in alive if release is not None else None
+        # the link's own state: its strongest row's (a declared SNOMED same_as row makes
+        # the whole link declared, whatever its ICD rows say)
+        row["link_review"] = link_state.get(k)
         if row["in_release"] is False:
             row["removed_by"] = sorted(removed.get(
                 (str(r.mondo_id), int(r.source_concept_id), int(r.standard_concept_id)), ()))

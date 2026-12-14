@@ -14,8 +14,9 @@ FLAGS = pd.DataFrame(
 
 
 class Lad:
-    def __init__(self, standard_exact, climb_via):
+    def __init__(self, standard_exact, climb_via, link_flags=None):
         self.standard_exact, self.climb_via = standard_exact, climb_via
+        self.link_flags = link_flags or {}
 
 
 def _cells(rows):
@@ -87,3 +88,11 @@ def test_rows_outside_the_release_name_the_guard_that_removed_them():
     assert by["B3"]["removed_by"] == ["multimap"]
     assert by["B2"]["removed_by"] == ["excluded_maps_to"]
     assert "removed_by" not in by["A1"]
+
+
+def test_rows_carry_their_links_own_state():
+    rel = Lad({500: {"MONDO:1"}}, {}, link_flags={(500, "MONDO:1"): (12, "flag", "declared")})
+    rv = R.review_payload(FLAGS, meta={}, release=(_cells([]), rel))
+    by = {r["source_concept_code"]: r for r in rv["rows"]}
+    assert (by["A1"]["review"], by["A1"]["link_review"]) == ("pending", "declared")
+    assert by["B2"]["link_review"] is None

@@ -42,6 +42,9 @@ prints `[strategy]` lines (counts of terms, codes and links; persons climbed flo
   removed their link (`removed_by`, from the build's guard log), and the page does not
   count them as pending. The run also writes `review.html`, the page with the release
   payload and the queue embedded, for triage on the workbench.
+- 2026-12-14, run 2: completed, same figures as run 1. `[review]`: rows outside the
+  release are only the 18 excluded ones (removed by `excluded_maps_to`); see
+  Interpretation for the 25 pending rows. Follow-up: `link_review` per row.
 
 ## Results
 v9 CDR; every HPO xref per SNOMED code. Counts of terms, codes and links; one pooled
@@ -84,7 +87,10 @@ kept 6: the 25 pending flag rows are not in the release.
   a concept that loses its exact Mondo term can fall to the HPO rung.
 - **The queue is mostly the declared SNOMED flags** (296 at flag level, 430 near). Their
   only remedy is `EXCLUDED_MONDO_XREFS`; triaging them is the next step.
-- **Open:** the 25 pending flag-level rows are outside the release, so another guard
-  (likely multimap, which runs after the hierarchy test) removed their links. They need
-  no review, but the queue shows them as pending. To confirm from `review.json`
-  (`in_release`, `impact_from`), then show such rows as removed by another guard.
+- **The 25 pending flag-level rows sit on declared links.** Run 2: only the 18 excluded
+  rows are outside the release (removed by `excluded_maps_to`). In the release, every
+  flag-level link is declared (296) or kept (6), 302 links for 327 rows, so the 25 pending
+  rows are ICD or MeSH codes on links the term's SNOMED `same_as` already makes. A link
+  takes its strongest row's state. Excluding such a row's Maps to would not remove the
+  link; they are settled by the declared triage. `review.json` now carries each row's
+  `link_review`, and the page counts pending by it (0 pending links in this run).
