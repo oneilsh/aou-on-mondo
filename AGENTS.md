@@ -154,10 +154,11 @@ repository is checked out at `~/repos/aou-on-mondo`.
 - Cite an experiment by its folder name; a slug is unique across dates.
 
 - Every command handed to the maintainer for the workbench starts with a preamble that checks
-  out the active branch and fast-forwards:
+  out the active branch and fast-forwards. Hand it over as **one** command, chained with
+  `&&` to what it prepares, never as two blocks to run back to back (maintainer preference):
 
   ```bash
-  cd ~/repos/aou-on-mondo && git fetch origin <branch> && git checkout <branch> && git pull --ff-only
+  cd ~/repos/aou-on-mondo && git fetch origin <branch> && git checkout <branch> && git pull --ff-only && make aou-run SLUG=<slug>
   ```
 
   The active branch is currently **`claude/cool-goodall-6tpuld`**. Update this line when it

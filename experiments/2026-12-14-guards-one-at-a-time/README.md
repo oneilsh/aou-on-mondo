@@ -27,8 +27,7 @@ All outputs are vocabulary-only.
 On the workbench:
 
 ```bash
-cd ~/repos/aou-on-mondo && git fetch origin claude/cool-goodall-6tpuld && git checkout claude/cool-goodall-6tpuld && git pull --ff-only
-make aou-run SLUG=guards-one-at-a-time
+cd ~/repos/aou-on-mondo && git fetch origin claude/cool-goodall-6tpuld && git checkout claude/cool-goodall-6tpuld && git pull --ff-only && make aou-run SLUG=guards-one-at-a-time
 ```
 
 Report back: the `[compare]` and `[suspect]` lines of

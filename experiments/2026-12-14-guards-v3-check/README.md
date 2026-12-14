@@ -39,8 +39,7 @@ What each outcome would mean:
 On the workbench:
 
 ```bash
-cd ~/repos/aou-on-mondo && git fetch origin claude/cool-goodall-6tpuld && git checkout claude/cool-goodall-6tpuld && git pull --ff-only
-make aou-run SLUG=guards-v3-check
+cd ~/repos/aou-on-mondo && git fetch origin claude/cool-goodall-6tpuld && git checkout claude/cool-goodall-6tpuld && git pull --ff-only && make aou-run SLUG=guards-v3-check
 ```
 
 The scrubbed record is `$RUNS_ROOT/2026-12-14-guards-v3-check/summary.md`.
