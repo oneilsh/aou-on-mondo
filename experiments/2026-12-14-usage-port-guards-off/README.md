@@ -114,10 +114,29 @@ pooled cohort-wide person counts.
 | persons climbed | 413,387 | 322,454 | 1.28 |
 | persons rolled-up only | 408,359 | 311,334 | 1.31 |
 | catalog entries, all (steps 1 / 2 / 4) | 5,212 / 19,307 / 80,023 | not recorded | |
-| catalog entries, in payload (steps 1 / 2 / 4) | pending (in run 6's equivalence.json) | 5,074 / 13,595 / 44,520 | |
+| catalog entries, in payload (steps 1 / 2 / 4) | 5,212 / 19,208 / 59,235 | 5,074 / 13,595 / 44,520 | 1.03 / 1.41 / 1.33 |
 | collision terms: shared-concept / climb-tie / mixed | 182 / 1,078 / 601 | 297 / 494 / 1,400 | |
 
 Persons coded: 436,504 of 747,029; on any mapped Mondo term 430,948 (98.7% of coded).
 
 ## Interpretation
-<what you concluded>
+A run-level equivalence with 0120 is not possible: 0120 counted CDR v8, and this
+workspace holds v9. What can be checked agrees:
+
+- **Mapping side** (independent of the CDR's persons): mapped terms 9,918 against 9,927,
+  codes 10,768 against 10,772, HPO terms used 1,322 against 1,347. The small gaps fit the
+  newer vocabulary (v5.0 30-AUG-24).
+- **Counting:** the SQL equals the pandas reference on synthetic rows (tests), and the
+  assembly helpers are the driver's, unchanged.
+- **Person figures** rise 23 to 31% at every tier, consistently, as a larger CDR would
+  give.
+- **Catalog entries:** step 1 is bounded by the xref codes and barely moves (+3%). Steps
+  2 and 4 count every code in use, so they grow with the cohort's long tail of rarely
+  used codes (+41%, +33% in payload). This is plausible, not proven.
+- **Collision split:** the counts moved (mixed 1,400 to 601; climb-tie 494 to 1,078). The
+  driver builds this input the same way we do, so the shift is in the data or the
+  vocabulary, not the port. It is unexplained beyond that.
+
+A stronger check would run CHARMPheno's driver on v9 (a Spark cluster). It would separate
+the CDR from the port, and it would be the only way to explain the collision shift.
+
