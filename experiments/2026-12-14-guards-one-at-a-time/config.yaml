@@ -1,0 +1,6 @@
+# Run configuration for experiment 2026-12-14-guards-one-at-a-time.
+# Merged on top of experiments/_defaults.yaml: guards off, each guard alone, all on.
+entrypoint: python3 scripts/build_mapping.py
+space: source_climb
+universe: all
+compare_guards: true

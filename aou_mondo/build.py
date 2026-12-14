@@ -14,7 +14,7 @@ Ported from the Spark build `build_mondo_native_fit_inputs`
 (`charmpheno:claude/dismech-ribbon:charmpheno/charmpheno/mondo/native_dag.py`, commit
 f1eaa28) and the `source_climb` branch of
 `charmpheno:main:analysis/cloud/mondo_usage_cloud.py` (commit 7f7883c), with Spark
-replaced by `aou_mondo.vocab` (ADR 0001). The guard order is CHARMPheno's.
+replaced by `aou_mondo.vocab` (ADR 2026-12-14-bigquery-and-pandas-not-spark). The guard order is CHARMPheno's.
 
 Every guard decision is logged in `MappingBuild.guard_log` (one row per dropped mapping
 row), so a guards-off and a guards-on build can be compared term by term. The report

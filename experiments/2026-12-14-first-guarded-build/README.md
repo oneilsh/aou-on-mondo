@@ -1,21 +1,19 @@
 ---
-id: 1
-slug: first-guarded-build
 status: done
-driver: scripts/build_mapping.py
-cdr: v9 ($WORKSPACE_CDR)
-mondo: 2026-06-02
-hpo: none (space source_climb)
-space: source_climb
-universe: all (every standard Condition concept)
-guards: off and on (--compare-guards), hierarchy min_unrelated 10
+created: 2026-12-14
 ---
 
-# 0001 — First guarded build on the CDR vocabulary
+# Experiment 2026-12-14 — first-guarded-build
 
-## Rationale
+Configuration: [`config.yaml`](config.yaml) (CDR v9 via `$WORKSPACE_CDR`, Mondo 2026-06-02,
+space `source_climb`, universe: every standard Condition concept, guards off and on,
+hierarchy `min_unrelated` 10).
 
-The first real run of `aou_mondo` (ADR 0001). It has two jobs:
+(Numbered 0001 before the move to dated experiments, 2026-12-14.)
+
+## Intent
+
+The first real run of `aou_mondo` (ADR 2026-12-14-bigquery-and-pandas-not-spark). It has two jobs:
 
 1. **Smoke-test `BigQueryVocab` on the CDR.** Its SQL has only been checked against a fake
    client.
@@ -42,14 +40,11 @@ Everything this run writes is vocabulary-only: concept ids and Mondo ids, no pat
 
 ## Run
 
-On the workbench Jupyter VM, in a terminal:
-
-```bash
-cd ~/repos/aou-on-mondo && git fetch origin claude/cool-goodall-6tpuld && git checkout claude/cool-goodall-6tpuld && git pull --ff-only
-RUNS="$HOME/workspace/dataproc-staging-bayesian-phenotyping-for-rare-disease-v9/aou-on-mondo-runs" && mkdir -p "$RUNS/0001-first-guarded-build" && pip install -e ".[test]" && make test && python scripts/build_mapping.py --out "$RUNS/0001-first-guarded-build" --compare-guards 2>&1 | tee "$RUNS/0001-first-guarded-build/build_log.md"
-```
-
-Report back: the `[build]` and `[compare]` lines, and `report.json` of each setting.
+This run predates the experiment runner. It was run by hand, and its outputs are in
+`$RUNS_ROOT/0001-first-guarded-build/` (`guards_off/`, `guards_on/`,
+`guard_comparison.json`, `build_log.md`). The equivalent now is
+`make aou-run SLUG=first-guarded-build`, which writes to
+`$RUNS_ROOT/2026-12-14-first-guarded-build/`.
 
 ## Run log
 
@@ -105,7 +100,7 @@ That is 6,911 of 143,035 codes (4.8%) moved.
 - On whole Mondo, the hierarchy test runs before the multi-map guard and already removes
   the broad context targets. Finding related to pregnancy from O90.3 is the expected case.
   So the multi-map guard has nothing left to drop. This is *tentative*, pending
-  experiment 0002's one-guard-at-a-time builds and the guard log.
+  [2026-12-14-guards-one-at-a-time](../2026-12-14-guards-one-at-a-time/README.md)'s one-guard-at-a-time builds and the guard log.
 - A quarter of climbed codes (24%) tie to two or more incomparable Mondo terms. That is a
   property of the all-concepts universe: the patient-weighted share is the dashboard's to
   measure.
@@ -115,3 +110,8 @@ That is 6,911 of 143,035 codes (4.8%) moved.
    difference in how the rows were counted?
 2. **The 31 SNOMED suspects need review** for `EXCLUDED_MONDO_XREFS` (each addition bumps
    the guard version).
+
+## Interpretation
+
+See the "Reading" and "Open questions" paragraphs above. Next:
+[2026-12-14-guards-one-at-a-time](../2026-12-14-guards-one-at-a-time/README.md).

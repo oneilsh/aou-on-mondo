@@ -43,3 +43,6 @@ derby.log
 data/
 runs/
 *.parquet
+
+# experiment runner (aou-research-template)
+experiments/**/runs/

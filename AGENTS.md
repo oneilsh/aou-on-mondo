@@ -106,15 +106,33 @@ is for before/after comparison, not for production tables.
   touches BigQuery, and `build` wires them together.
 - `scripts/`: runnable entry points (thin). `scripts/build_mapping.py` builds the ladder on
   the workbench.
-- `tests/`: unit tests on synthetic fixtures (`tests/synthetic.py`), run with `make test`.
-  No test needs BigQuery or Spark.
+- `experiments/`: one folder per run (below).
+- `framework/`: the experiment runner and scaffolders, vendored from aou-research-template
+  (`framework/README.md` records what was taken and what was changed).
+- `tests/` and `framework/tests/`: unit tests on synthetic fixtures (`tests/synthetic.py`),
+  run with `make test`. No test needs BigQuery or Spark.
 - `make zip` builds the `--py-files` archive; `make build` the wheel. Both stay green.
 
 ## Workbench practices
 
 Runs happen on the AoU workbench. Agents have no access: the maintainer runs commands and
-reports back. The default runner is a **plain Jupyter VM with no Spark** (ADR 0001): the
-build is BigQuery SQL plus pandas. The repository is checked out at `~/repos/aou-on-mondo`.
+reports back. The default runner is a **plain Jupyter VM with no Spark** (ADR
+`2026-12-14-bigquery-and-pandas-not-spark`): the build is BigQuery SQL plus pandas. The
+repository is checked out at `~/repos/aou-on-mondo`.
+
+**Experiments** follow [aou-research-template](https://github.com/oneilsh/aou-research-template)
+(runner vendored in `framework/`):
+
+- Each experiment is a folder `experiments/YYYY-MM-DD-<slug>/`, scaffolded with
+  `make new-exp SLUG=<slug>`. It holds a `README.md` (front matter `status`
+  pending/done/abandoned and `created`; then Intent, Run, Run log, Results,
+  Interpretation) and a `config.yaml`, the single source of truth for the run's
+  configuration. `config.yaml` is merged over `experiments/_defaults.yaml`, where the
+  version pins live.
+- `make aou-run SLUG=<slug>` is the one workbench command: it fast-forwards, installs,
+  runs the tests, and runs the entrypoint with `--config`. Outputs, and a scrubbed
+  `summary.md` of the run's output, go to `$RUNS_ROOT/YYYY-MM-DD-<slug>/`.
+- Cite an experiment by its folder name; a slug is unique across dates.
 
 - Every command handed to the maintainer for the workbench starts with a preamble that checks
   out the active branch and fast-forwards:
@@ -125,8 +143,8 @@ build is BigQuery SQL plus pandas. The repository is checked out at `~/repos/aou
 
   The active branch is currently **`claude/cool-goodall-6tpuld`**. Update this line when it
   changes.
-- Run outputs go in a run directory, `<runs root>/<NNNN-slug>/`, with the log teed there.
-  The runs root on the workbench is
+- Run outputs go in `$RUNS_ROOT/YYYY-MM-DD-<slug>/` (the runner does this). `RUNS_ROOT`
+  defaults in the Makefile to
   `$HOME/workspace/dataproc-staging-bayesian-phenotyping-for-rare-disease-v9/aou-on-mondo-runs`
   (in the workspace's staging bucket; CHARMPheno's runs live beside it in `runs/`, so never
   write there). A local `runs/` in the checkout is gitignored, for scratch only. If a Dataproc
@@ -142,13 +160,14 @@ Every non-obvious choice or observation leaves a durable, numbered artifact in `
 
 - [`docs/decisions/`](docs/decisions/): ADRs (why X over Y).
 - [`docs/insights/`](docs/insights/): empirical findings, with setting context.
-- [`docs/experiments/`](docs/experiments/): one numbered doc per run, front matter as the
-  single source of truth for its configuration.
+- [`experiments/`](experiments/): one dated folder per run (Workbench practices, above).
 - [`docs/superpowers/`](docs/superpowers/): specs and plans.
 - [`docs/reports/`](docs/reports/): dated analyses, scouting notes and handoffs.
 
-Supersession is recorded, never overwritten. Numbering here starts at 0001 and is
-independent of CHARMPheno's.
+Entries are dated, `YYYY-MM-DD-<slug>`, and cited by filename: `make new-decision` and
+`make new-insight` scaffold them. Supersession is recorded, never overwritten. CHARMPheno's
+numbered experiments and insights are a different namespace: cite them as
+`charmpheno:<branch>:<path>`.
 
 **Review log:** `docs/REVIEW_LOG.md` records human sign-off from maintainer-led
 walkthroughs only. An agent never adds an entry on its own.

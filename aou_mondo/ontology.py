@@ -2,7 +2,7 @@
 
 Ported from `charmpheno:claude/dismech-ribbon:charmpheno/charmpheno/mondo/ontology.py`
 (CHARMPheno commit f1eaa28). The Spark `read_bq` helper is not ported: BigQuery access
-lives in `aou_mondo.vocab` (ADR 0001).
+lives in `aou_mondo.vocab` (ADR 2026-12-14-bigquery-and-pandas-not-spark).
 """
 from __future__ import annotations
 

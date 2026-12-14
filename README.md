@@ -16,7 +16,7 @@ disclosure floor (cells under 20 are not shown).
 ```bash
 pip install -e ".[test]"   # pandas + pytest; add bigquery off the AoU workbench
 make test                   # synthetic fixtures, no BigQuery or Spark
-python scripts/build_mapping.py --out runs/my-build --compare-guards   # on the workbench
+make aou-run SLUG=guards-one-at-a-time   # on the workbench: runs experiments/<date>-<slug>/
 ```
 
 ```python

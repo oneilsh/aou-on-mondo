@@ -1,4 +1,4 @@
-# 0001 — BigQuery SQL and pandas, not Spark, for the mapping build
+# 2026-12-14 — BigQuery SQL and pandas, not Spark, for the mapping build
 
 **Status:** Accepted
 **Date:** 2026-12-14
@@ -40,4 +40,4 @@ for Athena exports. The ladder, the guards and the mondo2omop port stay pure.
   BigQuery SQL instead of Spark joins. That is a port, not a reuse, of the CHARMPheno
   driver, so the guards-off equivalence check against exp 0120 matters more.
 - `BigQueryVocab`'s SQL is tested only against a fake client here. Its first real run is
-  experiment 0001.
+  experiment 2026-12-14-first-guarded-build.

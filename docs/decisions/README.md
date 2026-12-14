@@ -1,20 +1,29 @@
 # Architecture Decision Records
 
-Each ADR records *why* a significant design choice was made: about 200 words, numbered
-`NNNN-slug.md` from 0001. Supersession is recorded, never overwritten (see
-[`../META_process.md`](../META_process.md) §1).
+Numbered by date: `YYYY-MM-DD-<slug>.md`. Each ADR records *why* a non-obvious
+structural or design choice was made — including the alternatives that were
+rejected and why — so a puzzling bit of code later resolves to a durable answer
+instead of a rewrite.
 
-Format skeleton:
+Create one with `make new-decision SLUG=<slug>`. Format skeleton:
 
-    # NNNN — Short Title
-    **Status:** Proposed | Accepted | Superseded by NNNN
+    # YYYY-MM-DD — Short Title
+    **Status:** Accepted | Superseded by <YYYY-MM-DD-slug>
     **Date:** YYYY-MM-DD
     ## Context
     ## Decision
     ## Alternatives considered
     ## Consequences
 
+Edit ADRs in place for corrections (fix a link, flip Status), but never silently
+overwrite a past decision. When one materially supersedes another, add a dated
+amendment at the top of the old file pointing to the superseding ADR, and keep
+the old reasoning readable as the historical record. Cross-reference by filename
+(there is no short number), e.g. "supersedes 2026-07-01-old-slug".
+
 ## Index
 
-- [0001](0001-bigquery-and-pandas-not-spark.md): BigQuery SQL and pandas, not Spark, for the mapping build.
-- [0002](0002-the-ladder-is-a-vocabulary-only-table.md): the ladder is a vocabulary-only table; count spaces are rung settings.
+- [2026-12-14-bigquery-and-pandas-not-spark](2026-12-14-bigquery-and-pandas-not-spark.md):
+  BigQuery SQL and pandas, not Spark, for the mapping build. (Was 0001.)
+- [2026-12-14-the-ladder-is-a-vocabulary-only-table](2026-12-14-the-ladder-is-a-vocabulary-only-table.md):
+  the ladder is a vocabulary-only table; count spaces are rung settings. (Was 0002.)

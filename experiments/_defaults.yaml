@@ -1,0 +1,11 @@
+# Cross-experiment defaults. The runner merges, later wins:
+#   1. this file
+#   2. experiments/<YYYY-MM-DD-slug>/config.yaml
+# then injects `out_dir` ($RUNS_ROOT/<folder>/) and `experiment` (the folder name) and
+# passes the result to the entrypoint as `--config <path>`.
+#
+# The pins are the shared basis with the clinical paper (AGENTS.md "Version pins");
+# scripts/build_mapping.py reads these keys.
+mondo_version: "2026-06-02"
+hpo_version: "2026-06-23"
+mondo_cache: data/mondo

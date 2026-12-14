@@ -3,7 +3,7 @@
 it to a run directory.
 
 Runs on an AoU workbench Jupyter VM (no Spark): BigQuery does the joins, pandas the rest
-(ADR 0001). Reads `WORKSPACE_CDR` and `GOOGLE_PROJECT` from the environment unless given.
+(ADR 2026-12-14-bigquery-and-pandas-not-spark). Reads `WORKSPACE_CDR` and `GOOGLE_PROJECT` from the environment unless given.
 
 Outputs (all vocabulary-only: concept ids and Mondo / HPO ids, no patient data):
   <out>/<label>/ladder_source.tsv     source_concept_id -> Mondo term (rung 1)
@@ -18,8 +18,12 @@ Outputs (all vocabulary-only: concept ids and Mondo / HPO ids, no patient data):
 concept, the default: a vocabulary-only table), or `condition_occurrence` /
 `condition_era` (the concepts in use there; reads only DISTINCT concept ids).
 
-Example:
-  python scripts/build_mapping.py --out runs/2026-12-15-first-build --compare-guards
+Usually run through the experiment runner (`make aou-run SLUG=<slug>`), which passes
+`--config <run dir>/config.yaml`: every key there that matches an option below (with
+underscores) sets it, and `out_dir` sets `--out`. Options given on the command line win.
+
+Example, by hand:
+  python scripts/build_mapping.py --out /tmp/my-build --compare-guards
 """
 from __future__ import annotations
 
@@ -51,7 +55,36 @@ def write_build(b, d: Path):
           f"{len(b.guard_log)} guard drops")
 
 
+_FLAGS = ("compare_guards", "hpo_first_only")
+
+
+def config_argv(path) -> list[str]:
+    """A runner config (YAML) as command-line options: `out_dir` -> `--out`, every
+    other known key -> `--key-name value`, booleans as bare flags."""
+    import yaml
+    cfg = yaml.safe_load(Path(path).read_text()) or {}
+    known = {"out_dir": "out", "cdr": "cdr", "billing": "billing", "space": "space",
+             "universe": "universe", "mondo_version": "mondo_version",
+             "mondo_cache": "mondo_cache", "hpo_version": "hpo_version",
+             "hierarchy_min_unrelated": "hierarchy_min_unrelated", "guards": "guards",
+             "compare_guards": "compare_guards", "hpo_first_only": "hpo_first_only"}
+    out = []
+    for key, opt in known.items():
+        if key not in cfg or cfg[key] is None:
+            continue
+        flag = "--" + opt.replace("_", "-")
+        if opt in _FLAGS:
+            out += [flag] if cfg[key] else []
+        else:
+            out += [flag, str(cfg[key])]
+    return out
+
+
 def main(argv=None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if "--config" in argv:
+        i = argv.index("--config")
+        argv = config_argv(argv[i + 1]) + argv[:i] + argv[i + 2:]
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", required=True)
     ap.add_argument("--cdr", default=None, help="project.dataset (default $WORKSPACE_CDR)")
@@ -70,6 +103,7 @@ def main(argv=None) -> int:
                     help="build with guards off, each guard alone, and all on; write the "
                          "comparison against guards off")
     a = ap.parse_args(argv)
+    print(f"[build] options: {vars(a)}")
 
     from aou_mondo.vocab import BigQueryVocab
     t0 = time.time()

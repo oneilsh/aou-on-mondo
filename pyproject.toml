@@ -8,14 +8,27 @@ version = "0.1.0"
 description = "A regenerable, versioned, Mondo-anchored mapping of OMOP condition codes for All of Us"
 readme = "README.md"
 requires-python = ">=3.10"
+# aou_mondo itself needs pandas only. The experiment runner (framework/utilities,
+# vendored from aou-research-template) needs pyyaml: install the `dev` extra to run it.
 dependencies = ["pandas>=1.5"]
 
 [project.optional-dependencies]
 bigquery = ["google-cloud-bigquery>=3", "db-dtypes"]
-test = ["pytest>=7"]
+dev = ["pytest>=7", "pyyaml>=6.0"]
+test = ["pytest>=7", "pyyaml>=6.0"]
+
+[project.scripts]
+run-experiment = "utilities.cli.run:main"
+new-experiment = "utilities.cli.new:main"
+new-decision = "utilities.cli.newdoc:main_decision"
+new-insight = "utilities.cli.newdoc:main_insight"
 
 [tool.setuptools]
-packages = ["aou_mondo"]
+packages = ["aou_mondo", "utilities", "utilities.cli"]
+
+[tool.setuptools.package-dir]
+utilities = "framework/utilities"
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "framework/tests"]
+pythonpath = ["framework"]

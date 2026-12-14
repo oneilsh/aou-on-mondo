@@ -1,7 +1,7 @@
 """OMOP vocabulary access for the mapping build: BigQuery SQL, or in-memory frames.
 
 The build (`aou_mondo.build`) asks for four narrow vocabulary slices and never touches a
-patient table except, optionally, to list the concept ids in use (ADR 0001). Two sources
+patient table except, optionally, to list the concept ids in use (ADR 2026-12-14-bigquery-and-pandas-not-spark). Two sources
 implement the same methods:
 
 - `BigQueryVocab`: SQL against a CDR dataset through `google-cloud-bigquery` (imported

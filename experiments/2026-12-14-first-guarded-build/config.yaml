@@ -1,0 +1,8 @@
+# Run configuration for experiment 2026-12-14-first-guarded-build.
+# Merged on top of experiments/_defaults.yaml. As run (before the runner existed) the
+# script's --compare-guards built guards off and on only; it now also builds each guard
+# alone, so a re-run produces more than the recorded run did.
+entrypoint: python3 scripts/build_mapping.py
+space: source_climb
+universe: all
+compare_guards: true

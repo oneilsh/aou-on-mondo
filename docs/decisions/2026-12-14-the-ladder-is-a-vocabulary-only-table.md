@@ -1,4 +1,4 @@
-# 0002 — The ladder is a vocabulary-only table; count spaces are rung settings
+# 2026-12-14 — The ladder is a vocabulary-only table; count spaces are rung settings
 
 **Status:** Accepted
 **Date:** 2026-12-14

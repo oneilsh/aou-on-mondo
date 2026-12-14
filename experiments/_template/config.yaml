@@ -1,0 +1,8 @@
+# Run configuration for experiment {date}-{slug}.
+# Merged on top of experiments/_defaults.yaml and passed to the entrypoint as
+# `--config <path>`. Paths are repo-relative (the runner's working directory is the
+# repo root). Keys are scripts/build_mapping.py's options with underscores.
+entrypoint: python3 scripts/build_mapping.py
+space: source_climb
+universe: all
+guards: "on"
