@@ -1,7 +1,7 @@
 ---
 id: 1
 slug: first-guarded-build
-status: planned
+status: done
 driver: scripts/build_mapping.py
 cdr: v9 ($WORKSPACE_CDR)
 mondo: 2026-06-02
@@ -53,8 +53,65 @@ Report back: the `[build]` and `[compare]` lines, and `report.json` of each sett
 
 ## Run log
 
-(none yet)
+**2026-12-14, first attempt.** `make test` failed: pytest was not installed on the VM.
+Fixed by installing the `test` extra (commit a610d18).
+
+**2026-12-14, run 1 (commit a610d18).**
+- `BigQueryVocab` worked first time against the CDR.
+- Vocabulary `v5.0 30-AUG-24`.
+- Wall time 49 s for both builds.
+- Identity: `aou_mondo=0.1.0|mondo=2026-06-02|hpo=none|vocab=v5.0 30-AUG-24|guards=guards-v1|rungs=source_exact,standard_exact,climb|on=excluded_xrefs,hierarchy,multimap`.
 
 ## Results
 
-(none yet)
+Every figure below is a count of codes, terms or rows. None is a patient count.
+
+| | guards off | guards on |
+|---|---|---|
+| `same_as` xrefs (SNOMED / MeSH / ICD10CM) | 18,694 | 18,694 |
+| source-exact codes (rung 1) | 10,814 | 10,813 |
+| mondo2omop rows before guards | 10,749 | 10,748 |
+| standard-exact codes (rung 2) | 9,117 | 9,102 |
+| climbed codes (rung 4, all standard Condition concepts) | 133,918 | 131,087 |
+| of which orthogonal ties (≥ 2 incomparable terms) | 32,961 | 31,873 |
+| guard drops | 0 | 50 |
+
+**Guard detail (guards on):**
+- **Curated exclusions:** 1 xref.
+- **Hierarchy test:** 49 rows over 48 terms dropped. Another 110 rows sit in the near band
+  (3–9 unrelated terms) and are kept. 31 SNOMED xrefs are flagged as suspects (kept, for
+  review).
+- **Multi-map guard:** only 3 source codes still map to more than one target, and none
+  is dropped.
+
+**Guards on vs off, over standard codes:**
+- 136,124 unchanged;
+- 4,065 retargeted;
+- 2,846 lost;
+- 0 gained.
+
+That is 6,911 of 143,035 codes (4.8%) moved.
+
+**Comparison with CHARMPheno's whole-Mondo build**
+(`charmpheno:claude/dismech-ribbon:docs/experiments/0152`, native-mondo-v6, same guards):
+
+- **Multi-map guard:** "3 source codes, 0 ancestor targets dropped". Matches exactly.
+- **Hierarchy test:** 53 rows over 52 terms there, against 49 over 48 here. The 4-row gap
+  is unexplained (see open questions).
+- **Suspects:** 12 there, 31 here. Not a discrepancy: CHARMPheno's receipt printed at most
+  12 (`[:12]`); this is the full count.
+
+**Reading:**
+- On whole Mondo, the hierarchy test runs before the multi-map guard and already removes
+  the broad context targets. Finding related to pregnancy from O90.3 is the expected case.
+  So the multi-map guard has nothing left to drop. This is *tentative*, pending
+  experiment 0002's one-guard-at-a-time builds and the guard log.
+- A quarter of climbed codes (24%) tie to two or more incomparable Mondo terms. That is a
+  property of the all-concepts universe: the patient-weighted share is the dashboard's to
+  measure.
+
+**Open questions:**
+1. **The 49 vs 53 gap with exp 0152.** Is it a different vocabulary or Mondo read, or a
+   difference in how the rows were counted?
+2. **The 31 SNOMED suspects need review** for `EXCLUDED_MONDO_XREFS` (each addition bumps
+   the guard version).

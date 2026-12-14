@@ -11,7 +11,8 @@ Outputs (all vocabulary-only: concept ids and Mondo / HPO ids, no patient data):
   <out>/<label>/guard_log.tsv         every mapping row a guard dropped
   <out>/<label>/identity.json         the mapping identity tuple
   <out>/<label>/report.json           counts of codes and terms
-  <out>/guard_comparison.json         (--compare-guards) codes moved by the guards
+  <out>/guard_comparison.json         (--compare-guards) codes moved by each guard alone
+                                      and by all of them, against guards off
 
 `--universe` bounds which standard concepts are climbed: `all` (every standard Condition
 concept, the default: a vocabulary-only table), or `condition_occurrence` /
@@ -30,7 +31,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from aou_mondo.build import GUARDS_OFF, Guards, build_mapping  # noqa: E402
+from dataclasses import replace  # noqa: E402
+
+from aou_mondo.build import GUARD_SETTINGS, GUARDS_OFF, Guards, build_mapping  # noqa: E402
 from aou_mondo.identity import HPO_VERSION, MONDO_VERSION  # noqa: E402
 from aou_mondo.ladder import COUNT_SPACES, compare_ladders  # noqa: E402
 from aou_mondo.ontology import load_mondo  # noqa: E402
@@ -64,7 +67,8 @@ def main(argv=None) -> int:
     ap.add_argument("--hierarchy-min-unrelated", type=int, default=None)
     ap.add_argument("--guards", choices=["on", "off"], default="on")
     ap.add_argument("--compare-guards", action="store_true",
-                    help="build with guards off AND on, and write the comparison")
+                    help="build with guards off, each guard alone, and all on; write the "
+                         "comparison against guards off")
     a = ap.parse_args(argv)
 
     from aou_mondo.vocab import BigQueryVocab
@@ -82,8 +86,11 @@ def main(argv=None) -> int:
     kw = dict(rungs=rungs, hpo_sssom=hpo, hpo_first_only=a.hpo_first_only,
               climb_universe=universe)
     out = Path(a.out)
-    settings = ([("guards_off", GUARDS_OFF), ("guards_on", on)] if a.compare_guards
-                else [(f"guards_{a.guards}", on if a.guards == "on" else GUARDS_OFF)])
+    if a.compare_guards:
+        settings = [(k, replace(g, hierarchy_min_unrelated=on.hierarchy_min_unrelated))
+                    for k, g in GUARD_SETTINGS.items()]
+    else:
+        settings = [(f"guards_{a.guards}", on if a.guards == "on" else GUARDS_OFF)]
     builds = {}
     for label, g in settings:
         builds[label] = b = build_mapping(mondo, vocab, guards=g, **kw)
@@ -91,13 +98,22 @@ def main(argv=None) -> int:
         print(f"[build] {label}: " + json.dumps(
             {k: v for k, v in b.report.items() if isinstance(v, int)}))
     if a.compare_guards:
-        d = compare_ladders(builds["guards_off"].ladder, builds["guards_on"].ladder)
-        changed = d.pop("changed")
-        d["changed_codes"] = {str(c): [list(x) if x else None for x in v]
-                              for c, v in changed.items()}
-        (out / "guard_comparison.json").write_text(json.dumps(d, indent=2) + "\n")
-        print("[compare] standard codes: " + json.dumps(
-            {k: d[k] for k in ("unchanged", "retargeted", "lost", "gained")}))
+        comparison = {}
+        for label in builds:
+            if label == "guards_off":
+                continue
+            d = compare_ladders(builds["guards_off"].ladder, builds[label].ladder)
+            changed = d.pop("changed")
+            d["changed_codes"] = {str(c): [list(x) if x else None for x in v]
+                                  for c, v in changed.items()}
+            comparison[label] = d
+            print(f"[compare] {label} vs guards_off, standard codes: " + json.dumps(
+                {k: d[k] for k in ("unchanged", "retargeted", "lost", "gained")}))
+        (out / "guard_comparison.json").write_text(json.dumps(comparison, indent=2) + "\n")
+    sus = builds[settings[-1][0]].report.get("snomed_suspects") or []
+    for r in sus:
+        print(f"[suspect] {r['mondo_id']} {r['mondo_label']} -> {r['standard_concept_id']} "
+              f"{r['standard_concept_name']} (unrelated {r['n_unrelated']})")
     print(f"[build] identity: {builds[settings[-1][0]].identity.key()}")
     print(f"[build] done in {time.time() - t0:.0f}s")
     return 0

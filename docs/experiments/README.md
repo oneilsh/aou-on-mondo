@@ -12,4 +12,5 @@ Status lifecycle: `planned` → `running` → `done` (or `abandoned`, with the r
 
 ## Index
 
-- [0001](0001-first-guarded-build.md): first guarded build on the CDR vocabulary (planned).
+- [0001](0001-first-guarded-build.md): first guarded build on the CDR vocabulary (done).
+- [0002](0002-guards-one-at-a-time.md): each guard alone, and the SNOMED suspects by name (planned).

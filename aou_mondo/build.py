@@ -49,7 +49,17 @@ class Guards:
 GUARDS_OFF = Guards(excluded_xrefs=False, hierarchy=False, multimap=False)
 
 GUARD_LOG_COLUMNS = ["guard", "mondo_id", "source_vocabulary_id", "source_concept_id",
-                     "source_concept_code", "standard_concept_id", "detail"]
+                     "source_concept_code", "standard_concept_id", "detail", "mondo_label",
+                     "standard_concept_name"]
+
+# One build per guard alone, for attributing each code's change to a guard (handoff §7.1).
+GUARD_SETTINGS = {
+    "guards_off": Guards(excluded_xrefs=False, hierarchy=False, multimap=False),
+    "only_excluded_xrefs": Guards(excluded_xrefs=True, hierarchy=False, multimap=False),
+    "only_hierarchy": Guards(excluded_xrefs=False, hierarchy=True, multimap=False),
+    "only_multimap": Guards(excluded_xrefs=False, hierarchy=False, multimap=True),
+    "guards_on": Guards(),
+}
 
 
 @dataclass
@@ -152,6 +162,15 @@ def build_mapping(mondo, vocab, *, rungs: Rungs = Rungs(), guards: Guards = Guar
         climbed = {d: ts for d, ts in reduce_tie_map(pairs, parent_adj).items() if ts}
         report["n_climbed_codes"] = len(climbed)
         report["n_climb_orthogonal_ties"] = sum(1 for ts in climbed.values() if len(ts) > 1)
+
+    cname = dict(zip(concept["concept_id"].astype(int), concept["concept_name"]))
+    log = [r + (mondo.label_of.get(str(r[1])),
+                cname.get(int(r[5])) if r[5] is not None else None) for r in log]
+    if "snomed_suspects" in report:
+        report["snomed_suspects"] = [
+            {"mondo_id": m, "mondo_label": mondo.label_of.get(m), "standard_concept_id": t,
+             "standard_concept_name": cname.get(int(t)), "n_unrelated": n}
+            for m, t, n in report["snomed_suspects"]]
 
     ladder = CodeLadder(rungs=rungs, source_exact=source_exact,
                         standard_exact=standard_exact, hpo_exact=hpo_exact,
