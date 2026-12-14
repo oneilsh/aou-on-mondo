@@ -1,0 +1,11 @@
+# Run configuration for experiment 2026-12-14-guards-before-after.
+# Merged on top of experiments/_defaults.yaml. Dashboard phase 2: three strategies counted
+# on the v9 CDR, each into <run dir>/<strategy>/, plus review.json and strategies.json.
+entrypoint: python3 scripts/build_usage.py
+strategies: aou_mondo,aou_mondo_guards_off,aou_mondo_v2
+# every HPO xref per SNOMED code (the release; phase 1's first-only matched 0120)
+hpo_first_only: false
+# guard rails (insight 2026-12-14-bigquery-query-efficiency): one counting query per
+# strategy, each about 1 slot-hour at phase 1's cost
+max_gb: 200
+timeout_min: 15
