@@ -29,4 +29,4 @@ Insights harvested from CHARMPheno keep their CHARMPheno citation
 
 ## Index
 
-(none yet)
+- [2026-12-14-hierarchy-test-measures-granularity-disagreement](2026-12-14-hierarchy-test-measures-granularity-disagreement.md): the hierarchy test cannot tell an over-broad capture from SNOMED subdividing more finely than Mondo; half its drops are no-ops (Tentative).

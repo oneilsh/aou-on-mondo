@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 created: 2026-12-14
 ---
 
@@ -41,12 +41,84 @@ cut -f1,2,4,5,6,8,9 "$RUN/guards_on/guard_log.tsv"; grep -c . "$RUN/only_multima
 
 ## Run log
 
-(none yet)
+**2026-12-14, run 1 (commit ea9010f).** Ran with `make aou-run`. All five builds succeeded.
+The maintainer reported the `[compare]` and `[suspect]` lines and the guards-on guard log
+(50 rows, vocabulary only).
 
 ## Results
 
-(none yet)
+Each guard alone against guards off, over the 143,035 standard codes in the climb's
+universe (counts of codes):
+
+| setting | unchanged | retargeted | lost | gained |
+|---|---|---|---|---|
+| exclusions only | 142,747 | 288 | 0 | 0 |
+| hierarchy test only | 136,388 | 3,801 | 2,846 | 0 |
+| multi-map guard only | 143,035 | 0 | 0 | 0 |
+| all three | 136,124 | 4,065 | 2,846 | 0 |
+
+**Multi-map guard:** it is inert on this CDR. Run alone, it drops nothing (its guard log
+is the header only). Only 3 source codes map to more than one standard target at all.
+
+**Exclusion** (thrombophilia due to thrombin defect -> Venous thrombosis): 288 codes
+retarget and none is lost. The Venous thrombosis codes climb to another mapped ancestor
+instead.
+
+**Hierarchy test:** 49 rows over 48 terms dropped, 31 SNOMED suspects.
+
+- **25 of the 49 drops are no-ops.** The same term also has a SNOMED `same_as` to the same
+  standard concept, so the concept stays that term's exact target. Examples:
+  - osteoarthritis M19 -> Osteoarthritis;
+  - hearing loss H90 -> Hearing loss;
+  - albinism E70.3 -> Albinism.
+
+  The test's count depends only on (term, target), never on the source vocabulary. So
+  each of these drops has a twin in the suspect list: exactly 25 of the 31 suspects.
+- **24 drops change something.** Most are real captures of a broader concept:
+  - gastrointestinal tularemia -> Disorder of GI tract;
+  - vertebral artery occlusion -> Finding of head and neck region;
+  - multiple carboxylase deficiency -> Enzymopathy;
+  - lymphocytic colitis -> Colitis;
+  - tick-borne encephalitis -> Viral encephalitis;
+  - cystic fibrosis-related diabetes -> Diabetes mellitus.
+
+  Several look like equivalents that SNOMED subdivides more finely than Mondo:
+  - anencephaly Q00.0 -> Anencephalus;
+  - proteinuria R80 -> Proteinuria;
+  - cleft palate Q35 -> Cleft palate;
+  - syndactyly Q70 -> Syndactyly;
+  - autoimmune thrombocytopenic purpura D69.3 -> Immune thrombocytopenia.
+- **6 suspects have no ICD twin**, so they are SNOMED-only:
+  - epilepsy with generalized tonic-clonic seizures -> Epilepsy (64 unrelated);
+  - TWIST1-related craniosynostosis -> Craniosynostosis syndrome (43);
+  - vertebral column disorder -> Disorder of vertebral column (33);
+  - anencephaly 1 -> Anencephalus (23);
+  - inherited retinal dystrophy -> Retinal dystrophy (19);
+  - diabetes mellitus -> Diabetes mellitus (13).
+
+  The first two read as Mondo xrefs to a broader concept, the same pattern as the
+  thrombophilia case. The others read as correct.
+
+**Back to the first build:**
+- The 49 vs 53 gap with `charmpheno:claude/dismech-ribbon` exp 0152 is still open.
+- The multi-map figures still match 0152 exactly (3 sources, 0 dropped).
 
 ## Interpretation
 
-(none yet)
+- **The test cannot tell a correct equivalent from an over-broad one.** It counts the
+  Mondo terms a concept subsumes that Mondo does not place under the term. That catches
+  real captures, and it also catches every concept where SNOMED groups more under a
+  heading than Mondo does. Insight
+  [2026-12-14-hierarchy-test-measures-granularity-disagreement](../../docs/insights/2026-12-14-hierarchy-test-measures-granularity-disagreement.md).
+  Half its drops are no-ops, and some of the effective ones remove correct equivalents.
+  So its 2,846 lost codes overstate the cleanup, and a guard version that skips
+  equivalents is worth designing.
+- **The O90.3 case does not occur with these inputs.** Mondo 2026-06-02 still has
+  peripartum cardiomyopathy `same_as` ICD10CM O90.3, checked locally. But no O90.3 row is
+  dropped by either guard, and there are only 3 multi-target sources. So in this
+  vocabulary, O90.3's 'Maps to' apparently no longer reaches 'Finding related to
+  pregnancy' as a standard Condition target. To confirm on the workbench: list O90.3's
+  'Maps to' targets.
+- **For the curated list, two candidates for review:**
+  - epilepsy with generalized tonic-clonic seizures -> Epilepsy;
+  - TWIST1-related craniosynostosis -> Craniosynostosis syndrome.
