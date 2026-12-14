@@ -12,4 +12,4 @@ Status lifecycle: `planned` → `running` → `done` (or `abandoned`, with the r
 
 ## Index
 
-(none yet)
+- [0001](0001-first-guarded-build.md): first guarded build on the CDR vocabulary (planned).

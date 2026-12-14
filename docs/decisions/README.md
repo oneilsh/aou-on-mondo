@@ -16,4 +16,5 @@ Format skeleton:
 
 ## Index
 
-(none yet)
+- [0001](0001-bigquery-and-pandas-not-spark.md): BigQuery SQL and pandas, not Spark, for the mapping build.
+- [0002](0002-the-ladder-is-a-vocabulary-only-table.md): the ladder is a vocabulary-only table; count spaces are rung settings.

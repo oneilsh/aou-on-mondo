@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Build the guarded Mondo code ladder against the CDR's vocabulary (BigQuery) and write
+it to a run directory.
+
+Runs on an AoU workbench Jupyter VM (no Spark): BigQuery does the joins, pandas the rest
+(ADR 0001). Reads `WORKSPACE_CDR` and `GOOGLE_PROJECT` from the environment unless given.
+
+Outputs (all vocabulary-only: concept ids and Mondo / HPO ids, no patient data):
+  <out>/<label>/ladder_source.tsv     source_concept_id -> Mondo term (rung 1)
+  <out>/<label>/ladder_standard.tsv   standard_concept_id -> term (rungs 2-4) + climb provenance
+  <out>/<label>/guard_log.tsv         every mapping row a guard dropped
+  <out>/<label>/identity.json         the mapping identity tuple
+  <out>/<label>/report.json           counts of codes and terms
+  <out>/guard_comparison.json         (--compare-guards) codes moved by the guards
+
+`--universe` bounds which standard concepts are climbed: `all` (every standard Condition
+concept, the default: a vocabulary-only table), or `condition_occurrence` /
+`condition_era` (the concepts in use there; reads only DISTINCT concept ids).
+
+Example:
+  python scripts/build_mapping.py --out runs/2026-12-15-first-build --compare-guards
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from aou_mondo.build import GUARDS_OFF, Guards, build_mapping  # noqa: E402
+from aou_mondo.identity import HPO_VERSION, MONDO_VERSION  # noqa: E402
+from aou_mondo.ladder import COUNT_SPACES, compare_ladders  # noqa: E402
+from aou_mondo.ontology import load_mondo  # noqa: E402
+
+
+def write_build(b, d: Path):
+    d.mkdir(parents=True, exist_ok=True)
+    src, std = b.ladder.tables()
+    src.to_csv(d / "ladder_source.tsv", sep="\t", index=False)
+    std.to_csv(d / "ladder_standard.tsv", sep="\t", index=False)
+    b.guard_log.to_csv(d / "guard_log.tsv", sep="\t", index=False)
+    (d / "identity.json").write_text(json.dumps(b.identity.as_dict(), indent=2) + "\n")
+    (d / "report.json").write_text(json.dumps(b.report, indent=2, default=str) + "\n")
+    print(f"[build] {d}: {len(src)} source rows, {len(std)} standard rows, "
+          f"{len(b.guard_log)} guard drops")
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--cdr", default=None, help="project.dataset (default $WORKSPACE_CDR)")
+    ap.add_argument("--billing", default=None, help="default $GOOGLE_PROJECT")
+    ap.add_argument("--space", default="source_climb", choices=sorted(COUNT_SPACES))
+    ap.add_argument("--universe", default="all",
+                    choices=["all", "condition_occurrence", "condition_era"])
+    ap.add_argument("--mondo-version", default=MONDO_VERSION)
+    ap.add_argument("--mondo-cache", default="data/mondo")
+    ap.add_argument("--hpo-version", default=HPO_VERSION)
+    ap.add_argument("--hpo-first-only", action="store_true",
+                    help="one HPO term per SNOMED code (reproduces charmpheno:main exp 0120)")
+    ap.add_argument("--hierarchy-min-unrelated", type=int, default=None)
+    ap.add_argument("--guards", choices=["on", "off"], default="on")
+    ap.add_argument("--compare-guards", action="store_true",
+                    help="build with guards off AND on, and write the comparison")
+    a = ap.parse_args(argv)
+
+    from aou_mondo.vocab import BigQueryVocab
+    t0 = time.time()
+    vocab = BigQueryVocab(a.cdr, a.billing)
+    mondo = load_mondo(a.mondo_version, a.mondo_cache)
+    rungs = COUNT_SPACES[a.space]
+    hpo = None
+    if rungs.hpo_exact:
+        from aou_mondo.hpo import load_hpo_obo, xrefs_to_sssom
+        hpo = xrefs_to_sssom(load_hpo_obo(a.hpo_version, "data/hpo"))
+    on = Guards() if a.hierarchy_min_unrelated is None else Guards(
+        hierarchy_min_unrelated=a.hierarchy_min_unrelated)
+    universe = None if a.universe == "all" else a.universe
+    kw = dict(rungs=rungs, hpo_sssom=hpo, hpo_first_only=a.hpo_first_only,
+              climb_universe=universe)
+    out = Path(a.out)
+    settings = ([("guards_off", GUARDS_OFF), ("guards_on", on)] if a.compare_guards
+                else [(f"guards_{a.guards}", on if a.guards == "on" else GUARDS_OFF)])
+    builds = {}
+    for label, g in settings:
+        builds[label] = b = build_mapping(mondo, vocab, guards=g, **kw)
+        write_build(b, out / label)
+        print(f"[build] {label}: " + json.dumps(
+            {k: v for k, v in b.report.items() if isinstance(v, int)}))
+    if a.compare_guards:
+        d = compare_ladders(builds["guards_off"].ladder, builds["guards_on"].ladder)
+        changed = d.pop("changed")
+        d["changed_codes"] = {str(c): [list(x) if x else None for x in v]
+                              for c, v in changed.items()}
+        (out / "guard_comparison.json").write_text(json.dumps(d, indent=2) + "\n")
+        print("[compare] standard codes: " + json.dumps(
+            {k: d[k] for k in ("unchanged", "retargeted", "lost", "gained")}))
+    print(f"[build] identity: {builds[settings[-1][0]].identity.key()}")
+    print(f"[build] done in {time.time() - t0:.0f}s")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

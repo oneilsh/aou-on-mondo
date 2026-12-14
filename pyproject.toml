@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aou_mondo"
+version = "0.1.0"
+description = "A regenerable, versioned, Mondo-anchored mapping of OMOP condition codes for All of Us"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["pandas>=1.5"]
+
+[project.optional-dependencies]
+bigquery = ["google-cloud-bigquery>=3", "db-dtypes"]
+test = ["pytest>=7"]
+
+[tool.setuptools]
+packages = ["aou_mondo"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

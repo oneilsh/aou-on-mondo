@@ -49,8 +49,10 @@ Rules:
   only. No `frac` fields derived from suppressed cells.
 - Never publish per-code patient counts, or differences that reconstruct a suppressed cell
   (this includes guard before/after deltas: band both sides, then difference).
-- The dashboard's two-sided tripwire (`assert_diff_safe`) is the reference implementation.
-  Reuse it; don't write a second one.
+- The dashboard's tripwire is the reference implementation: `assert_cells_safe`, with
+  `publish_cell` bin midpoints (`charmpheno:main:analysis/cloud/mondo_usage_cloud.py`). It
+  replaced the `assert_diff_safe` the handoff names. Port it with the dashboard; don't write
+  a second one. `aou_mondo.disclosure.EGRESS_FLOOR` is the one constant.
 - Committed reports and docs carry pooled figures and counts of terms only.
 
 ### No patient-level data, ever
@@ -97,12 +99,24 @@ pick what their input frame can express (the dashboard on `condition_occurrence`
 the model on `condition_era`: no source-exact). Guards default **on**. Turning a guard off
 is for before/after comparison, not for production tables.
 
-## Cluster practices
+## Code layout
 
-Runs happen on the AoU workbench: BigQuery + Spark on Dataproc. Agents have no access; the
-maintainer runs commands and reports back.
+- `aou_mondo/`: the package (flat layout). `__init__.py` lists its modules. The pure core
+  is `graph`, `omop_mapping`, `guards`, `ladder`, `hpo`. `vocab` is the only module that
+  touches BigQuery, and `build` wires them together.
+- `scripts/`: runnable entry points (thin). `scripts/build_mapping.py` builds the ladder on
+  the workbench.
+- `tests/`: unit tests on synthetic fixtures (`tests/synthetic.py`), run with `make test`.
+  No test needs BigQuery or Spark.
+- `make zip` builds the `--py-files` archive; `make build` the wheel. Both stay green.
 
-- Every command handed to the maintainer for the cluster starts with a preamble that checks
+## Workbench practices
+
+Runs happen on the AoU workbench. Agents have no access: the maintainer runs commands and
+reports back. The default runner is a **plain Jupyter VM with no Spark** (ADR 0001): the
+build is BigQuery SQL plus pandas. The repository is checked out at `~/repos/aou-on-mondo`.
+
+- Every command handed to the maintainer for the workbench starts with a preamble that checks
   out the active branch and fast-forwards:
 
   ```bash
@@ -111,13 +125,12 @@ maintainer runs commands and reports back.
 
   The active branch is currently **`claude/cool-goodall-6tpuld`**. Update this line when it
   changes.
-- **Nothing durable goes in `~` or `/tmp` on the cluster.** Logs and outputs go in the run
-  directory on the workspace's persistent disk.
-- HDFS caches die with the cluster.
+- Run outputs go in a run directory, `runs/<NNNN-slug>/` (gitignored), with the log teed
+  there. On the Jupyter VM the home directory is the persistent disk. If a Dataproc
+  cluster is used, nothing durable goes in `~` or `/tmp` there, and HDFS caches die with
+  the cluster.
 - **Don't guess bucket names.** Ask the maintainer for the current in-boundary bucket.
-- Size the master for driver collects (n2-standard-8 or larger); the default n2-standard-2
-  master OOMs on whole-CDR work.
-- Before handing over a cluster command, run the full local test suite.
+- Before handing over a workbench command, run the full local test suite.
 
 ## Docs discipline
 
