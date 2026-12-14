@@ -117,10 +117,9 @@ instead.
   vocabulary, ICD10CM O90.3 has a single 'Maps to' target, 312383 'Postpartum
   cardiomyopathy', standard, Condition). Mondo 2026-06-02 still has
   peripartum cardiomyopathy `same_as` ICD10CM O90.3, checked locally. But no O90.3 row is
-  dropped by either guard, and there are only 3 multi-target sources. So in this
-  vocabulary, O90.3's 'Maps to' apparently no longer reaches 'Finding related to
-  pregnancy' as a standard Condition target. To confirm on the workbench: list O90.3's
-  'Maps to' targets.
+  dropped by either guard, and there are only 3 multi-target sources. So the multi-map
+  guard's founding case (O90.3 -> 'Finding related to pregnancy') is gone from this
+  vocabulary; the guard stays on as a safety net.
 - **For the curated list, two candidates for review:**
   - epilepsy with generalized tonic-clonic seizures -> Epilepsy;
   - TWIST1-related craniosynostosis -> Craniosynostosis syndrome.
