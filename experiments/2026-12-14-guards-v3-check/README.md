@@ -46,10 +46,44 @@ make aou-run SLUG=guards-v3-check
 The scrubbed record is `$RUNS_ROOT/2026-12-14-guards-v3-check/summary.md`.
 
 ## Run log
-<dated entries: launches, failures and their fixes, with commits>
+- 2026-12-14: run by the maintainer at commit "guards-v3: the hierarchy test flags; ...".
+  Completed.
 
 ## Results
-<aggregate figures only (counts of codes and terms; patient figures under the egress floor)>
+
+Standard codes, each setting against guards off (vocabulary-only counts):
+
+| setting | unchanged | retargeted | lost | gained |
+|---|---|---|---|---|
+| only_excluded_xrefs | 142,648 | 387 | 0 | 0 |
+| only_hierarchy_drop | 136,388 | 3,801 | 2,846 | 0 |
+| only_excluded_maps_to | 136,517 | 3,720 | 2,798 | 0 |
+| only_multimap | 143,035 | 0 | 0 | 0 |
+| guards_v2_equivalent | 136,025 | 4,164 | 2,846 | 0 |
+| guards_on (v3) | 136,154 | 4,083 | 2,798 | 0 |
+
+guards_on against guards_v2_equivalent: 140,108 unchanged, 81 retargeted, 48 gained,
+0 lost.
+
+Flags (guards_on): 345 flag-level rows over 318 terms, plus 540 near rows. By review:
+296 declared (all SNOMED rows), 18 excluded, 6 kept, 25 pending (all ICD10CM rows with a
+SNOMED twin, so their links read declared). Links in the release with a flag: 302
+(296 declared, 6 kept); no pending link. Flag-level scores: 142 at 10-19, 97 at 20-49,
+51 at 50-99, 55 at 100 or more.
 
 ## Interpretation
-<what you concluded>
+
+- The expectations hold. `only_hierarchy_drop` reproduces the earlier hierarchy-only
+  comparison exactly (3,801 / 2,846). All 18 curated maps-to entries match the
+  vocabulary. The pending queue of ICD links is empty: the 25 pending rows are the old
+  no-ops, whose links stay through the term's SNOMED xref.
+- guards-v3 differs from the guards-v2 behavior by 129 codes (48 gained, 81 retargeted),
+  all expected from returning the 6 kept links. Whether every one sits under the 6 kept
+  concepts is not yet confirmed (pending a check of `guard_comparison.json`).
+- **Declared SNOMED flags: 296, not about 31.** The earlier runs scored a SNOMED row only
+  if an ICD row reached the same target. guards-v3 scores every exact row. These are
+  Mondo's own declared equivalences; the score marks granularity disagreement
+  (insight 2026-12-14-hierarchy-test-measures-granularity-disagreement), and a wrong
+  one needs an `EXCLUDED_MONDO_XREFS` entry, as for epilepsy and TWIST1 craniosynostosis
+  (guards-v2). They are not reviewed here: they are left for triage in the dashboard
+  rather than reviewed one by one in chat.
