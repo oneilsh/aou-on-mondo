@@ -55,7 +55,12 @@ cd ~/repos/aou-on-mondo && git fetch origin claude/cool-goodall-6tpuld && git ch
 The scrubbed record is `$RUNS_ROOT/2026-12-14-usage-port-guards-off/summary.md`.
 
 ## Run log
-<dated entries: launches, failures and their fixes, with commits>
+- 2026-12-14, run 1: failed after the ladder (16 s) at the first counting query, 403 "User
+  does not have permission to query table ... condition_occurrence". The same table had
+  been queried plainly in the ladder build, so the refusal was of copying CDR rows into a
+  session temp table (`CREATE TEMP TABLE hits AS SELECT ...`). Fix: `hits` is inlined as a
+  subquery in each query; only the vocabulary-only `links` stays a temp table
+  (`BigQueryUsage`).
 
 ## Results
 <aggregate figures only (counts of codes and terms; patient figures under the egress floor)>

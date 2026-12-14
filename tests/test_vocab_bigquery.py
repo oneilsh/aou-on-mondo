@@ -102,7 +102,11 @@ def test_usage_session_loads_links_in_chunks_and_names_tables(monkeypatch):
     assert len(inserts) == 2                                     # 3 rows, chunks of 2
     params = {p.name: p for p in inserts[1][1].query_parameters}
     assert params["c"].values == [3] and params["t"].values == ["HP:1"]
-    hits_sql = calls[-1][0]
-    assert "CREATE OR REPLACE TEMP TABLE hits AS" in hits_sql
-    assert "`proj.cdr.condition_occurrence`" in hits_sql and " links l" in hits_sql
+    # hits is never a table (the workbench refuses copying CDR rows): it is inlined
+    assert not any("TEMP TABLE hits" in c[0] for c in u.client.calls)
+    u.run("SELECT COUNT(*) AS n FROM {t:hits}")
+    sql = u.client.calls[-1][0]
+    assert "FROM (" in sql and "`proj.cdr.condition_occurrence`" in sql
+    assert " links l" in sql and "{t:" not in sql
+    calls = u.client.calls[1:]
     assert all(c[1].connection_properties == [("session_id", "sess-1")] for c in calls)

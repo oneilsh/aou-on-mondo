@@ -288,11 +288,18 @@ class BigQueryUsage:
 
     The link set goes into a session temp table (`links`), filled by parameterized
     INSERTs of at most `chunk` rows, so no named dataset is needed (dashboard spec,
-    decision 6). `hits` is materialized the same way. Results are per-cell and
-    per-concept counts; the caller publishes them only through `publish_cell` /
-    `suppress_count`. Call `close()` to end the session."""
+    decision 6). Results are per-cell and per-concept counts; the caller publishes them
+    only through `publish_cell` / `suppress_count`. Call `close()` to end the session.
 
-    TEMP = {"links", "hits"}
+    CDR rows are never copied into a table: on the AoU workbench a `CREATE TEMP TABLE ...
+    AS SELECT` over `condition_occurrence` is refused (403 "does not have permission to
+    query table", experiment 2026-12-14-usage-port-guards-off, first run), while plain
+    queries are allowed. So `materialize` does not create a table: it keeps the SQL, and
+    every later reference to that name is inlined as a subquery (each query then scans
+    `condition_occurrence` itself). Only `links`, which holds vocabulary rows, is a temp
+    table."""
+
+    TEMP = {"links"}
 
     def __init__(self, cdr_dataset: str | None = None, billing_project: str | None = None,
                  client=None, chunk: int = 20000):
@@ -303,12 +310,16 @@ class BigQueryUsage:
         self.client = client or bigquery.Client(
             project=billing_project or os.environ.get("GOOGLE_PROJECT"))
         self.chunk = chunk
+        self._inline: dict = {}
         job = self.client.query("SELECT 1", job_config=bigquery.QueryJobConfig(
             create_session=True))
         job.result()
         self.session_id = job.session_info.session_id
 
     def table(self, name: str) -> str:
+        if name in self._inline:
+            from aou_mondo.counting import fill_tables
+            return f"({fill_tables(self._inline[name], self.table)})"
         return name if name in self.TEMP else f"`{self.cdr}.{name}`"
 
     def _cfg(self, params=()):
@@ -344,7 +355,9 @@ class BigQueryUsage:
                 bq.ArrayQueryParameter("s", "INT64", [int(x) for x in part["step"]])])
 
     def materialize(self, name: str, sql: str) -> None:
-        self.execute(f"CREATE OR REPLACE TEMP TABLE {name} AS {sql}")
+        """Make `{t:name}` stand for `sql` in later queries (inlined; see the class
+        docstring for why no table is created)."""
+        self._inline[name] = sql
 
     def close(self) -> None:
         try:
