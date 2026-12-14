@@ -14,8 +14,8 @@ dependencies = ["pandas>=1.5"]
 
 [project.optional-dependencies]
 bigquery = ["google-cloud-bigquery>=3", "db-dtypes"]
-dev = ["pytest>=7", "pyyaml>=6.0"]
-test = ["pytest>=7", "pyyaml>=6.0"]
+dev = ["pytest>=7", "pyyaml>=6.0", "duckdb>=1.0"]
+test = ["pytest>=7", "pyyaml>=6.0", "duckdb>=1.0"]
 
 [project.scripts]
 run-experiment = "utilities.cli.run:main"

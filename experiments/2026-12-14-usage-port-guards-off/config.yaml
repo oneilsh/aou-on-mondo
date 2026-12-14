@@ -1,0 +1,7 @@
+# Run configuration for experiment 2026-12-14-usage-port-guards-off.
+# Merged on top of experiments/_defaults.yaml. The equivalence configuration: guards off,
+# HPO first xref per SNOMED code, as CHARMPheno exp 0120 ran.
+entrypoint: python3 scripts/build_usage.py
+guards: "off"
+hpo_first_only: true
+compare_to: "0120"

@@ -1,0 +1,45 @@
+# Publish the Mondo usage dashboard (dashboard/) to GitHub Pages.
+# Only dashboard/ is published: the page, the synthetic sample, and payloads committed
+# there after a disclosure check (AGENTS.md "Egress floor"; dashboard spec phase 5).
+name: Dashboard (Pages)
+on:
+  push:
+    branches: [main]
+    paths: ['dashboard/**', '.github/workflows/pages.yml']
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check every committed payload against the tripwire
+        run: |
+          pip install -e .
+          python - <<'PY'
+          import json, pathlib
+          from aou_mondo.disclosure import assert_cells_safe
+          for p in sorted(pathlib.Path("dashboard").glob("*_usage*.json")):
+              if "sample" in p.name:
+                  continue
+              assert_cells_safe(json.loads(p.read_text())["nodes"])
+              print("safe:", p)
+          PY
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dashboard
+      - id: deployment
+        uses: actions/deploy-pages@v4

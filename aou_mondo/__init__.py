@@ -13,10 +13,13 @@ What lives here (pure Python, flat layout, shippable on Spark `--py-files`):
   * `vocab`        OMOP vocabulary access: BigQuery SQL or in-memory frames;
   * `build`        the guarded build, its guard log and report;
   * `identity`     the mapping identity tuple and version pins;
-  * `disclosure`   the AoU egress floor.
+  * `disclosure`   the AoU egress floor, cell publishing and the tripwire;
+  * `counting`     counting diagnoses on the ladder: link rows, SQL, pandas reference;
+  * `usage`        dashboard payload assembly (ported from CHARMPheno's usage driver);
+  * `usage_run`    one usage run: counts in, payloads and summary out.
 
 Depends on pandas only; `google-cloud-bigquery` is needed only to construct
-`vocab.BigQueryVocab`. Imports nothing from CHARMPheno or spark-vi.
+`vocab.BigQueryVocab` / `vocab.BigQueryUsage`. Imports nothing from CHARMPheno or spark-vi.
 """
 from aou_mondo.identity import (GUARD_VERSION, MONDO_VERSION, HPO_VERSION,  # noqa: F401
                                 PACKAGE_VERSION, MappingIdentity)

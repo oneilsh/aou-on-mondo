@@ -53,6 +53,27 @@ class VocabSource(Protocol):
     def version(self) -> str:
         """The OMOP vocabulary release (`vocabulary` row 'None')."""
 
+    def identities(self, concept_ids: Iterable[int]) -> pd.DataFrame:
+        """(concept_id, vocabulary_id, concept_code) for the given ids, any vocabulary
+        (the dashboard payload's concept identities; never names)."""
+
+    def climb_structure(self, pairs) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """The vocabulary structure for the climb chains of `pairs` (`(std, term, anc,
+        levels)`, `counting.climb_path_pairs`), as the dashboard driver's
+        `collect_climb_paths` gathers it: `concept_ancestor` rows
+        (descendant_concept_id, ancestor_concept_id, min_levels_of_separation) from every
+        node of the climb closure to every target ancestor, and the SNOMED `Is a` edges
+        (concept_id_1 = child, concept_id_2 = parent) inside the closure. The closure of
+        a standard concept is its ancestors closer than its farthest target."""
+
+
+def closure_maxlev(pairs) -> dict:
+    """{std: the largest `levels` among its climb pairs}."""
+    out: dict = {}
+    for std, _t, _a, lev in pairs:
+        out[int(std)] = max(out.get(int(std), 0), int(lev))
+    return out
+
 
 # --------------------------------------------------------------------------- #
 # In-memory frames                                                             #
@@ -113,6 +134,30 @@ class FrameVocab:
 
     def version(self):
         return self._v
+
+    def identities(self, concept_ids):
+        ids = {int(x) for x in concept_ids}
+        c = self._c
+        return c[c["concept_id"].isin(ids)][["concept_id", "vocabulary_id", "concept_code"]]
+
+    def climb_structure(self, pairs):
+        pairs = list(pairs)
+        ca = self._ca
+        maxlev = closure_maxlev(pairs)
+        anc_ids = {int(a) for _s, _t, a, _l in pairs}
+        sub = ca[ca["descendant_concept_id"].isin(set(maxlev))]
+        clos = {int(a) for d, a, lv in zip(sub["descendant_concept_id"],
+                                            sub["ancestor_concept_id"],
+                                            sub["min_levels_of_separation"])
+                if 1 <= int(lv) < maxlev[int(d)]}
+        nodes = clos | set(maxlev) | anc_ids
+        rows = ca[ca["descendant_concept_id"].isin(nodes)
+                  & ca["ancestor_concept_id"].isin(anc_ids)][
+            ["descendant_concept_id", "ancestor_concept_id", "min_levels_of_separation"]]
+        cr = self._cr
+        isa = cr[(cr["relationship_id"] == "Is a") & cr["concept_id_1"].isin(nodes)
+                 & cr["concept_id_2"].isin(nodes)][["concept_id_1", "concept_id_2"]]
+        return rows, isa
 
 
 # --------------------------------------------------------------------------- #
@@ -196,3 +241,113 @@ class BigQueryVocab:
             SELECT vocabulary_version FROM `{self.cdr}.vocabulary`
             WHERE vocabulary_id = 'None'""")
         return str(df["vocabulary_version"].iloc[0]) if len(df) else "unknown"
+
+    def identities(self, concept_ids):
+        return self._query(f"""
+            SELECT concept_id, vocabulary_id, concept_code FROM `{self.cdr}.concept`
+            WHERE concept_id IN UNNEST(@ids)""", ids=set(concept_ids))
+
+    def climb_structure(self, pairs):
+        pairs = list(pairs)
+        maxlev = closure_maxlev(pairs)
+        anc_ids = {int(a) for _s, _t, a, _l in pairs}
+        if not pairs:
+            return (pd.DataFrame(columns=["descendant_concept_id", "ancestor_concept_id",
+                                          "min_levels_of_separation"]),
+                    pd.DataFrame(columns=["concept_id_1", "concept_id_2"]))
+        stds = sorted(maxlev)
+        cfg = self._bq.QueryJobConfig(query_parameters=[
+            self._bq.ArrayQueryParameter("std", "INT64", stds),
+            self._bq.ArrayQueryParameter("maxlev", "INT64", [maxlev[s] for s in stds])])
+        clos = self.client.query(f"""
+            WITH m AS (SELECT s AS std, @maxlev[OFFSET(i)] AS maxlev
+                       FROM UNNEST(@std) s WITH OFFSET i)
+            SELECT DISTINCT ca.ancestor_concept_id AS x
+            FROM `{self.cdr}.concept_ancestor` ca JOIN m ON ca.descendant_concept_id = m.std
+            WHERE ca.min_levels_of_separation >= 1
+              AND ca.min_levels_of_separation < m.maxlev""", job_config=cfg).to_dataframe()
+        nodes = {int(x) for x in clos["x"]} | set(maxlev) | anc_ids
+        rows = self._query(f"""
+            SELECT descendant_concept_id, ancestor_concept_id, min_levels_of_separation
+            FROM `{self.cdr}.concept_ancestor`
+            WHERE descendant_concept_id IN UNNEST(@nodes)
+              AND ancestor_concept_id IN UNNEST(@anc)""", nodes=nodes, anc=anc_ids)
+        isa = self._query(f"""
+            SELECT concept_id_1, concept_id_2 FROM `{self.cdr}.concept_relationship`
+            WHERE relationship_id = 'Is a'
+              AND concept_id_1 IN UNNEST(@nodes) AND concept_id_2 IN UNNEST(@nodes)""",
+                          nodes=nodes)
+        return rows, isa
+
+
+# --------------------------------------------------------------------------- #
+# Counting on BigQuery                                                         #
+# --------------------------------------------------------------------------- #
+class BigQueryUsage:
+    """Runs `aou_mondo.counting`'s SQL in one BigQuery session.
+
+    The link set goes into a session temp table (`links`), filled by parameterized
+    INSERTs of at most `chunk` rows, so no named dataset is needed (dashboard spec,
+    decision 6). `hits` is materialized the same way. Results are per-cell and
+    per-concept counts; the caller publishes them only through `publish_cell` /
+    `suppress_count`. Call `close()` to end the session."""
+
+    TEMP = {"links", "hits"}
+
+    def __init__(self, cdr_dataset: str | None = None, billing_project: str | None = None,
+                 client=None, chunk: int = 20000):
+        import os
+        from google.cloud import bigquery
+        self._bq = bigquery
+        self.cdr = cdr_dataset or os.environ["WORKSPACE_CDR"]
+        self.client = client or bigquery.Client(
+            project=billing_project or os.environ.get("GOOGLE_PROJECT"))
+        self.chunk = chunk
+        job = self.client.query("SELECT 1", job_config=bigquery.QueryJobConfig(
+            create_session=True))
+        job.result()
+        self.session_id = job.session_info.session_id
+
+    def table(self, name: str) -> str:
+        return name if name in self.TEMP else f"`{self.cdr}.{name}`"
+
+    def _cfg(self, params=()):
+        return self._bq.QueryJobConfig(
+            query_parameters=list(params),
+            connection_properties=[self._bq.ConnectionProperty("session_id",
+                                                               self.session_id)])
+
+    def run(self, sql: str, params=()) -> pd.DataFrame:
+        from aou_mondo.counting import fill_tables
+        return self.client.query(fill_tables(sql, self.table),
+                                 job_config=self._cfg(params)).to_dataframe()
+
+    def execute(self, sql: str, params=()) -> None:
+        from aou_mondo.counting import fill_tables
+        self.client.query(fill_tables(sql, self.table), job_config=self._cfg(params)).result()
+
+    def load_links(self, links: pd.DataFrame) -> None:
+        bq = self._bq
+        self.execute("""CREATE OR REPLACE TEMP TABLE links (key_kind STRING,
+            concept_id INT64, axis STRING, target STRING, step INT64)""")
+        for i in range(0, len(links), self.chunk):
+            part = links.iloc[i:i + self.chunk]
+            self.execute("""
+                INSERT INTO links (key_kind, concept_id, axis, target, step)
+                SELECT @k[OFFSET(i)], @c[OFFSET(i)], @a[OFFSET(i)], @t[OFFSET(i)],
+                       @s[OFFSET(i)]
+                FROM UNNEST(GENERATE_ARRAY(0, ARRAY_LENGTH(@k) - 1)) i""", params=[
+                bq.ArrayQueryParameter("k", "STRING", [str(x) for x in part["key_kind"]]),
+                bq.ArrayQueryParameter("c", "INT64", [int(x) for x in part["concept_id"]]),
+                bq.ArrayQueryParameter("a", "STRING", [str(x) for x in part["axis"]]),
+                bq.ArrayQueryParameter("t", "STRING", [str(x) for x in part["target"]]),
+                bq.ArrayQueryParameter("s", "INT64", [int(x) for x in part["step"]])])
+
+    def materialize(self, name: str, sql: str) -> None:
+        self.execute(f"CREATE OR REPLACE TEMP TABLE {name} AS {sql}")
+
+    def close(self) -> None:
+        try:
+            self.execute("CALL BQ.ABORT_SESSION()")
+        except Exception:                                  # noqa: BLE001
+            pass

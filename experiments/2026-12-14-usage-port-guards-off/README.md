@@ -1,0 +1,65 @@
+---
+status: pending
+created: 2026-12-14
+---
+
+# Experiment 2026-12-14 — usage-port-guards-off
+
+## Intent
+
+The equivalence check for the dashboard port (handoff step 3; spec
+[2026-12-14-usage-dashboard-strategies-and-review-design](../../docs/superpowers/specs/2026-12-14-usage-dashboard-strategies-and-review-design.md),
+phase 1; plan
+[2026-12-14-usage-dashboard-phase-1](../../docs/superpowers/plans/2026-12-14-usage-dashboard-phase-1.md)).
+The ported driver (BigQuery plus pandas, fed by our ladder) runs with guards off, in the
+`source_climb` space with the HPO axis, HPO first xref per SNOMED code. It should
+reproduce CHARMPheno exp 0120 run 2
+(`charmpheno:main:docs/experiments/0120-mondo-usage-provenance-split.md`), as quoted in the
+handoff §2a:
+
+| figure | 0120 run 2 |
+|---|---|
+| Mondo terms used | 4,822 |
+| Mondo terms reported | 3,063 |
+| catalog entries (term, code) by step 1 / 2 / 4 | 5,074 / 13,595 / 44,520 |
+| HPO terms used | 1,347 |
+| persons reaching a term by climbing | 322,454 |
+
+The script prints one `[equivalence]` line per figure and writes `equivalence.json`.
+
+What a difference would mean:
+
+- **"Reported" terms will differ** and that is expected: 0120 published exact counts over
+  20, so a term was "reported" when its total exceeded 20; since 0122 a term is "reported"
+  when at least one of its cells is above the floor. Compare "used" instead.
+- **Catalog entries:** we count every (term, code) cell (`catalog_entries_by_step`) and,
+  separately, the entries in the payload after the per-term display cap of 400
+  (`..._in_payload`). Whichever matches 0120 tells us how it counted.
+- **Small differences** are plausible from the CDR or vocabulary having moved, the Mondo
+  cache, or the climb universe (here: standard concepts in `condition_occurrence`; the
+  driver climbed exactly the rows' unmatched concepts, which should be the same set).
+  Large ones mean a rung differs, and are explained or fixed before phase 2.
+
+Disclosure: the run writes payloads to the run directory only. They are not committed or
+published until a disclosure check (spec phase 5). The summary and the `[equivalence]`
+lines carry counts of terms and codes, and cohort-wide person figures suppressed under the
+floor.
+
+## Run
+On the workbench:
+
+```bash
+cd ~/repos/aou-on-mondo && git fetch origin claude/cool-goodall-6tpuld && git checkout claude/cool-goodall-6tpuld && git pull --ff-only
+make aou-run SLUG=usage-port-guards-off
+```
+
+The scrubbed record is `$RUNS_ROOT/2026-12-14-usage-port-guards-off/summary.md`.
+
+## Run log
+<dated entries: launches, failures and their fixes, with commits>
+
+## Results
+<aggregate figures only (counts of codes and terms; patient figures under the egress floor)>
+
+## Interpretation
+<what you concluded>

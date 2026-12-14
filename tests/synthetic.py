@@ -72,7 +72,12 @@ def vocab_frames():
     maps = [(c, c) for c, _ in std] + [
         (I_O903, C_PPCM), (I_O903, C_PREG), (I_O149, C_PREE), (I_O149, C_PREG),
         (I_D6859, C_THR), (I_A213, C_GI)]
-    cr = pd.DataFrame([(a, b, "Maps to") for a, b in maps],
+    # SNOMED 'Is a' (child, parent), for the climb chains: the one-level pairs below
+    isa = [(C_PPCM, C_PREG), (C_PREE, C_PREG), (C_GEST, C_PREG), (C_DVT, C_VT),
+           (C_G1, C_GI), (C_G2, C_GI), (C_G3, C_GI), (C_GI_OTHER, C_GI), (C_PYO, C_SKIN),
+           (C_SKIN_TIE, C_SKIN), (C_SKIN_TIE, C_PYO), (C_HYPOMG, C_SKIN)]
+    cr = pd.DataFrame([(a, b, "Maps to") for a, b in maps]
+                      + [(a, b, "Is a") for a, b in isa],
                       columns=["concept_id_1", "concept_id_2", "relationship_id"])
     anc = [(C_PREG, C_PPCM, 1), (C_PREG, C_PREE, 1), (C_PREG, C_GEST, 1),
            (C_VT, C_DVT, 1),

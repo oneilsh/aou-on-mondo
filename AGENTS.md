@@ -117,14 +117,19 @@ review in `docs/reports/`.
 
 - `aou_mondo/`: the package (flat layout). `__init__.py` lists its modules. The pure core
   is `graph`, `omop_mapping`, `guards`, `ladder`, `hpo`. `vocab` is the only module that
-  touches BigQuery, and `build` wires them together.
+  touches BigQuery, and `build` wires them together. The dashboard side: `disclosure`
+  (cells, the tripwire), `counting` (the counting SQL and its pandas reference), `usage`
+  (payload assembly, ported from CHARMPheno's driver) and `usage_run` (one run).
 - `scripts/`: runnable entry points (thin). `scripts/build_mapping.py` builds the ladder on
-  the workbench.
+  the workbench; `scripts/build_usage.py` counts and writes the dashboard payloads.
+- `dashboard/`: the static page, the synthetic sample, and payloads committed after a
+  disclosure check; published to Pages from `main` by `.github/workflows/pages.yml`.
 - `experiments/`: one folder per run (below).
 - `framework/`: the experiment runner and scaffolders, vendored from aou-research-template
   (`framework/README.md` records what was taken and what was changed).
 - `tests/` and `framework/tests/`: unit tests on synthetic fixtures (`tests/synthetic.py`),
-  run with `make test`. No test needs BigQuery or Spark.
+  run with `make test`. No test needs BigQuery or Spark; the counting SQL runs in DuckDB
+  (a test dependency) against a pandas reference.
 - `make zip` builds the `--py-files` archive; `make build` the wheel. Both stay green.
 
 ## Workbench practices

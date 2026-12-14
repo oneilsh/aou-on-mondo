@@ -58,6 +58,18 @@ terms used 1,347; persons reaching a term by climbing 322,454. Settings: guards 
 2026-06-02, HPO 2026-06-23 first xref per SNOMED code (`hpo_first_only`), climb universe
 `condition_occurrence`.
 
+## Deviations from the driver (recorded as built)
+
+- **Survey person figures in the payload are floored.** The driver wrote the cohort-wide
+  person counts (persons per tier, HPO-probe person mass) into `meta.survey` raw and
+  suppressed them only in the summary. `usage_run.public_survey` writes them as `≤20` when
+  1 to 20. On the CDR they are far above the floor, so the published values do not change.
+- **No per-term distinct-person totals are computed.** In cell mode the driver computed
+  them but never published them; here `n_persons` is 0 and the counts come from cells only.
+- **The climb universe is the standard concepts used in `condition_occurrence`**, where the
+  driver climbed the unmatched concepts of the rows themselves: the same set, given the
+  ladder never climbs an exact or HPO concept.
+
 ## Not in phase 1
 
 Flags in the payload, strategies, the split payload files, Pages: phases 2 to 5.

@@ -63,3 +63,46 @@ def test_nearest_ancestors_windows_in_bigquery_and_takes_a_universe(bq):
 
 def test_version_reads_the_vocabulary_table(bq):
     assert bq.version() == "v5.0 TEST"
+
+
+def test_usage_session_loads_links_in_chunks_and_names_tables(monkeypatch):
+    """BigQueryUsage: one session for every statement, temp tables unqualified, CDR
+    tables qualified, links inserted in parameterized chunks (no named dataset)."""
+    class Client:
+        def __init__(self, project=None):
+            self.calls = []
+
+        def query(self, sql, job_config=None):
+            self.calls.append((sql, job_config))
+            return types.SimpleNamespace(
+                result=lambda: None, to_dataframe=lambda: pd.DataFrame({"n": [1]}),
+                session_info=types.SimpleNamespace(session_id="sess-1"))
+
+    fake = types.ModuleType("google.cloud.bigquery")
+    fake.ArrayQueryParameter = _Param
+    fake.ConnectionProperty = lambda k, v: (k, v)
+    fake.QueryJobConfig = lambda **kw: types.SimpleNamespace(**kw)
+    fake.Client = Client
+    cloud = types.ModuleType("google.cloud")
+    cloud.bigquery = fake
+    monkeypatch.setitem(sys.modules, "google", types.ModuleType("google"))
+    monkeypatch.setitem(sys.modules, "google.cloud", cloud)
+    monkeypatch.setitem(sys.modules, "google.cloud.bigquery", fake)
+    from aou_mondo.counting import HITS_SQL, LINK_COLUMNS
+    from aou_mondo.vocab import BigQueryUsage
+    u = BigQueryUsage("proj.cdr", "bill", client=Client(), chunk=2)
+    assert u.client.calls[0][1].create_session is True and u.session_id == "sess-1"
+    links = pd.DataFrame([("source", 1, "mondo", "M:1", 1), ("standard", 2, "mondo", "M:1", 2),
+                          ("standard", 3, "hpo", "HP:1", 3)], columns=LINK_COLUMNS)
+    u.load_links(links)
+    u.materialize("hits", HITS_SQL)
+    calls = u.client.calls[1:]
+    assert "CREATE OR REPLACE TEMP TABLE links" in calls[0][0]
+    inserts = [c for c in calls if "INSERT INTO links" in c[0]]
+    assert len(inserts) == 2                                     # 3 rows, chunks of 2
+    params = {p.name: p for p in inserts[1][1].query_parameters}
+    assert params["c"].values == [3] and params["t"].values == ["HP:1"]
+    hits_sql = calls[-1][0]
+    assert "CREATE OR REPLACE TEMP TABLE hits AS" in hits_sql
+    assert "`proj.cdr.condition_occurrence`" in hits_sql and " links l" in hits_sql
+    assert all(c[1].connection_properties == [("session_id", "sess-1")] for c in calls)
