@@ -1,0 +1,150 @@
+# AGENTS.md
+
+Orientation for coding agents (and humans) working on **aou-on-mondo**: the Mondo → OMOP
+mapping for All of Us, its counts-only usage dashboard, and the mapping paper built on them.
+Loaded into every session through `CLAUDE.md`.
+
+The founding plan is
+[`docs/reports/2026-12-14-mapping-paper-handoff.md`](docs/reports/2026-12-14-mapping-paper-handoff.md).
+Read it before writing code: it holds the harvest map, the design, and the open decisions.
+
+---
+
+## Start here
+
+- **What this repository owns:** the mapping pipeline (Mondo `same_as` → OMOP concept →
+  Maps to → standard Condition, the rung ladder, and the guards), a released mapping table,
+  and the counts-only dashboard of Mondo usage in AoU.
+- **What it does not own:** the topic model. That is CHARMPheno, which will eventually
+  *import* this mapping as a package.
+- **Split rule:** this repo answers "who has which (rare) disease in AoU, and what is recorded
+  about them", model-free. CHARMPheno answers "what structure the records have, given that
+  label space".
+
+### Harvesting from CHARMPheno
+
+Code and history come from `https://github.com/oneilsh/CHARMPheno`, two lines that do not
+share recent history:
+
+- `main`: the counts dashboard (`analysis/cloud/mondo_usage_cloud.py`,
+  `mondo_to_omop_mapping.py`, `mondo-usage-dashboard/`).
+- `claude/dismech-ribbon`: the topic-model mapping (`charmpheno/charmpheno/mondo/`), the
+  newest copy, carrying the three guards.
+
+Rules:
+
+- **Never edit CHARMPheno from this repository's sessions.** Copy what you harvest. Its
+  `charmpheno/mondo/*.py` modules are source-hashed into CHARMPheno's cache keys.
+- **Always cite CHARMPheno material as `charmpheno:<branch>:<path>`.** Its experiment and
+  insight numbers collide between branches, and they are a different namespace from ours.
+- When a file is ported, record its origin (branch, path, commit) in the module docstring
+  and the commit message.
+
+## Operational invariants
+
+### Egress floor (All of Us)
+
+- **Any cell < 20 is not disclosable.** One constant (`EGRESS_FLOOR = 20`), defined once.
+- Published payloads and tables carry three-state (unused / <20 / exact) or banded counts
+  only. No `frac` fields derived from suppressed cells.
+- Never publish per-code patient counts, or differences that reconstruct a suppressed cell
+  (this includes guard before/after deltas: band both sides, then difference).
+- The dashboard's two-sided tripwire (`assert_diff_safe`) is the reference implementation.
+  Reuse it; don't write a second one.
+- Committed reports and docs carry pooled figures and counts of terms only.
+
+### No patient-level data, ever
+
+- Nothing patient-level enters the tree: not in `tests/`, not in `docs/`, not in a notebook
+  output. Test fixtures are synthetic, under `tests/**/data/`, at most ~50 rows per file.
+- `data/` and `runs/` are gitignored. Run outputs are copied into the repo only after a
+  disclosure check.
+
+### Mapping identity
+
+Every released table, payload and run directory records the identity tuple:
+
+`(package version, Mondo version, HPO-source version, OMOP vocabulary version, guard version)`
+
+A change to any rung or guard that can change a mapping bumps the guard version in the same
+commit, with a changelog line. Downstream consumers (CHARMPheno's caches) key on this tuple,
+not on our module source hashes.
+
+### Version pins (the shared basis with the clinical paper)
+
+| Input | Pin |
+|---|---|
+| AoU CDR | v9 |
+| Mondo | 2026-06-02 |
+| HPO | 2026-06-23 (the last release with inline `SNOMEDCT_US` xrefs; fail loudly on zero xrefs) |
+
+Changing a pin is an ADR.
+
+### Packaging
+
+- **Pure Python, flat layout.** The package must ship on Spark `--py-files`: no C extensions,
+  no build-time code generation, no import-time optional dependencies.
+- PySpark is a runtime dependency of the Spark-facing modules only. Pure helpers (ladder
+  logic, disclosure, payload assembly, ontology parsing) must import and test without it.
+- No dependency on spark-vi or charmpheno. Copy small helpers (e.g. a transitive-closure
+  `descendants`) instead.
+
+### Rungs and guards are switchable
+
+One ladder implementation. Each rung (source-exact, standard-exact, HPO-exact, climb) and
+each guard (multi-map, hierarchy-consistency, curated exclusions) is a switch, so consumers
+pick what their input frame can express (the dashboard on `condition_occurrence`: all rungs;
+the model on `condition_era`: no source-exact). Guards default **on**. Turning a guard off
+is for before/after comparison, not for production tables.
+
+## Cluster practices
+
+Runs happen on the AoU workbench: BigQuery + Spark on Dataproc. Agents have no access; the
+maintainer runs commands and reports back.
+
+- Every command handed to the maintainer for the cluster starts with a preamble that checks
+  out the active branch and fast-forwards:
+
+  ```bash
+  cd ~/repos/aou-on-mondo && git fetch origin <branch> && git checkout <branch> && git pull --ff-only
+  ```
+
+  The active branch is currently **`claude/cool-goodall-6tpuld`**. Update this line when it
+  changes.
+- **Nothing durable goes in `~` or `/tmp` on the cluster.** Logs and outputs go in the run
+  directory on the workspace's persistent disk.
+- HDFS caches die with the cluster.
+- **Don't guess bucket names.** Ask the maintainer for the current in-boundary bucket.
+- Size the master for driver collects (n2-standard-8 or larger); the default n2-standard-2
+  master OOMs on whole-CDR work.
+- Before handing over a cluster command, run the full local test suite.
+
+## Docs discipline
+
+Every non-obvious choice or observation leaves a durable, numbered artifact in `docs/`
+([`docs/META_process.md`](docs/META_process.md)):
+
+- [`docs/decisions/`](docs/decisions/): ADRs (why X over Y).
+- [`docs/insights/`](docs/insights/): empirical findings, with setting context.
+- [`docs/experiments/`](docs/experiments/): one numbered doc per run, front matter as the
+  single source of truth for its configuration.
+- [`docs/superpowers/`](docs/superpowers/): specs and plans.
+- [`docs/reports/`](docs/reports/): dated analyses, scouting notes and handoffs.
+
+Supersession is recorded, never overwritten. Numbering here starts at 0001 and is
+independent of CHARMPheno's.
+
+**Review log:** `docs/REVIEW_LOG.md` records human sign-off from maintainer-led
+walkthroughs only. An agent never adds an entry on its own.
+
+## Rendering
+
+The maintainer reads agent output as plain text: no LaTeX in chat. Markdown and code fences
+render.
+
+## When you finish a change
+
+- Tests pass (synthetic fixtures; no Spark needed for the pure tier).
+- An identity-changing edit bumps the guard version and says so in the commit.
+- Docs updated: an ADR for a decision, an experiment/insight/report for a run.
+- Nothing staged that is data, a secret, or a large binary; outputs within the egress floor.
