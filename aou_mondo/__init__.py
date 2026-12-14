@@ -17,6 +17,7 @@ What lives here (pure Python, flat layout, shippable on Spark `--py-files`):
   * `counting`     counting diagnoses on the ladder: link rows, SQL, pandas reference;
   * `usage`        dashboard payload assembly (ported from CHARMPheno's usage driver);
   * `usage_run`    one usage run: counts in, payloads and summary out.
+  * `review`       the link-review queue: term flags, link impact, its tripwire.
 
 Depends on pandas only; `google-cloud-bigquery` is needed only to construct
 `vocab.BigQueryVocab` / `vocab.BigQueryUsage`. Imports nothing from CHARMPheno or spark-vi.

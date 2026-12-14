@@ -295,14 +295,15 @@ def reference_counts(cond: pd.DataFrame, links: pd.DataFrame) -> dict:
 # Cells -> per-term catalog                                                    #
 # --------------------------------------------------------------------------- #
 def source_catalog(cells: pd.DataFrame, identity: dict, *, paths_of=None,
-                   min_cell: int | None = None) -> tuple[dict, dict]:
+                   min_cell: int | None = None, flag_of=None) -> tuple[dict, dict]:
     """Per-term catalog of originating codes, as the driver's `assemble_axis` builds it,
     from one axis's cells. `identity`: `{concept_id: (vocabulary_id, concept_code)}`;
     `paths_of`: `{(std, term): (chain | None, ambiguous)}` for climbed pairs.
 
     Returns `(source_codes_of, concept_ids)`: `{term: {"list": [rec], "n": k}}`, where each
     rec carries `id, vocab, code, step` and the PUBLISHED cell `n` (`publish_cell`), plus
-    `std` / `multi_std` (steps 2 to 4) and `path` / `path_ambiguous` (step 4); and the set
+    `std` / `multi_std` (steps 2 to 4) and `path` / `path_ambiguous` (step 4), and
+    `flag` (`[n_unrelated, level, review]`, steps 2 and 4) when `flag_of(std, term, step)` returns one; and the set
     of concepts the recs reference (for the payload's `concepts` table)."""
     from aou_mondo.disclosure import EGRESS_FLOOR, publish_cell
     min_cell = EGRESS_FLOOR if min_cell is None else min_cell
@@ -319,6 +320,10 @@ def source_catalog(cells: pd.DataFrame, identity: dict, *, paths_of=None,
             concept_ids.add(std)
             if not pd.isna(r.n_std) and int(r.n_std) > 1:
                 rec["multi_std"] = True
+        if flag_of is not None and step in (2, 4) and std is not None:
+            f = flag_of(std, mid, step)
+            if f:
+                rec["flag"] = [int(f[0]), str(f[1]), str(f[2])]
         if step == 4 and std is not None:
             chain, amb = (paths_of or {}).get((std, mid), (None, False))
             rec["path"] = chain

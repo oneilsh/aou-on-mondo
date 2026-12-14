@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 import pandas as pd
 
 from aou_mondo import counting as K
+from aou_mondo import review as R
 from aou_mondo import usage as U
 from aou_mondo.disclosure import EGRESS_FLOOR, suppress_count
 
@@ -53,6 +54,9 @@ class UsageRun:
     summary_md: str = ""
     log: list = field(default_factory=list)          # suppressed run-log lines
     equivalence: dict = field(default_factory=dict)  # figures comparable with exp 0120
+    # the counted cells (patient-derived: in memory only, never written; review impact
+    # is computed from their published values)
+    cells: object = None
 
 
 def run_usage(build, mondo, vocab, backend, *, hpo: HpoAxis | None = None,
@@ -73,6 +77,7 @@ def run_usage(build, mondo, vocab, backend, *, hpo: HpoAxis | None = None,
     counts = K.parse_counts(K.decode_targets(
         backend.run(K.count_sql(sample_pct), label="counts"), target_of))
     cells, hpo_std = counts["cells"], counts["hpo_std"]
+    run.cells = cells
     by_axis, by_step = counts["persons_by_axis"], counts["persons_by_step"]
     n_total = int(backend.run(K.TOTAL_SQL, label="persons")["n"].iloc[0])
     n_coded = counts["persons_coded"]
@@ -126,6 +131,11 @@ def run_usage(build, mondo, vocab, backend, *, hpo: HpoAxis | None = None,
         "hpo": _hpo_probe(hpo, vocab, ladder, counts["persons_by_std"], mondo.label_of),
     }
 
+    def flag_of(std, term, step):
+        if step == 2:
+            return ladder.flag_of(std, term)
+        return ladder.flag_of(std, term, via=ladder.climb_via.get(int(std), (None, []))[1])
+
     common = dict(meta_base=meta_base, min_cell=min_cell, generated_utc=generated_utc,
                   n_total=n_total, n_coded=n_coded, ident=ident)
     mondo_res = _assemble_axis(
@@ -133,7 +143,8 @@ def run_usage(build, mondo, vocab, backend, *, hpo: HpoAxis | None = None,
         has_child=has_child, label_of=mondo.label_of, rare_of=rare_of,
         rare_src_of=rare_src_of, term_match=term_match, codes_of=codes_of,
         codes_by_vocab_of=codes_by_vocab_of, paths_of=paths_of, survey=survey,
-        n_on=by_axis.get("mondo", 0), out_name="mondo_usage.json", **common)
+        n_on=by_axis.get("mondo", 0), out_name="mondo_usage.json", flag_of=flag_of,
+        term_flag=R.term_flags(build.flags) if build.flags is not None else {}, **common)
     run.results.append(mondo_res)
 
     if hpo is not None and ladder.rungs.hpo_exact:
@@ -174,11 +185,11 @@ def run_usage(build, mondo, vocab, backend, *, hpo: HpoAxis | None = None,
 def _assemble_axis(run, cells, *, axis, parent_adj, has_child, label_of, rare_of,
                    rare_src_of, term_match, codes_of, codes_by_vocab_of, paths_of, survey,
                    n_on, out_name, meta_base, min_cell, generated_utc, n_total, n_coded,
-                   ident) -> dict:
+                   ident, flag_of=None, term_flag=None) -> dict:
     """The driver's `assemble_axis`, from this axis's cells."""
     is_mondo = axis == "mondo"
     source_codes_of, concept_ids = K.source_catalog(cells, ident, paths_of=paths_of,
-                                                    min_cell=min_cell)
+                                                    min_cell=min_cell, flag_of=flag_of)
     concepts = {str(c): [ident.get(c, ("?", ""))[0], ident.get(c, ("?", ""))[1]]
                 for c in sorted(concept_ids)}
 
@@ -232,6 +243,10 @@ def _assemble_axis(run, cells, *, axis, parent_adj, has_child, label_of, rare_of
         meta["survey"] = public_survey(survey, min_cell)
     payload = U.assemble_payload(meta=meta, term_rows=term_rows, min_cell=min_cell,
                                  concepts=concepts, catalog_cap=CATALOG_CAP)
+    for nd in payload["nodes"]:
+        f = (term_flag or {}).get(nd["id"])
+        if f:
+            nd["flag"] = dict(f)
     run.payloads[out_name] = payload
     run.node_tsvs[out_name[:-5] + "_nodes.tsv"] = _nodes_tsv(payload)
     _ont = "Mondo" if is_mondo else "HPO"

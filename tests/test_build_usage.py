@@ -63,3 +63,35 @@ def test_build_usage_writes_safe_payloads(monkeypatch, tmp_path, capsys):
     assert "[equivalence] persons_climbed: ours \"\u226420\"" in out   # never raw
     assert (tmp_path / "mondo_usage_nodes.tsv").exists()
     assert json.loads((tmp_path / "identity.json").read_text())["guard_version"]
+
+
+def test_build_usage_counts_strategies_and_writes_the_review_queue(monkeypatch, tmp_path,
+                                                                   capsys):
+    mod = _script(monkeypatch)
+    assert mod.main(["--out", str(tmp_path), "--hpo-first-only", "--strategies",
+                     "aou_mondo,aou_mondo_guards_off,aou_mondo_v2"]) == 0
+    for s in ("aou_mondo", "aou_mondo_guards_off", "aou_mondo_v2"):
+        p = json.loads((tmp_path / s / "mondo_usage.json").read_text())
+        assert_cells_safe(p["nodes"])
+        assert p["meta"]["strategy"] == s
+    m = json.loads((tmp_path / "aou_mondo" / "mondo_usage.json").read_text())
+    tul = {nd["id"]: nd for nd in m["nodes"]}[W.TUL]
+    # the term carries its flagged link; the code climbed through it inherits the flag
+    assert tul["flag"] == {"n": 3, "level": "near", "review": "pending"}
+    climbed = [c for c in tul["source_codes"] if c["step"] == 4]
+    assert climbed and all(c["flag"] == [3, "near", "pending"] for c in climbed)
+    off = json.loads((tmp_path / "aou_mondo_guards_off" / "mondo_usage.json").read_text())
+    assert not any("flag" in nd for nd in off["nodes"])     # guards off: no hierarchy test
+    rv = json.loads((tmp_path / "review.json").read_text())
+    (row,) = rv["rows"]
+    assert (row["mondo_id"], row["standard_concept_id"], row["review"]) == (W.TUL, 5000,
+                                                                           "pending")
+    assert row["in_release"] and row["impact_from"] == "aou_mondo"
+    assert row["impact"] == {"codes": 1, "codes_exact": 0, "codes_climbed": 1,
+                             "diagnoses": 10}
+    st = json.loads((tmp_path / "strategies.json").read_text())
+    assert set(st) == {"aou_mondo", "aou_mondo_guards_off", "aou_mondo_v2"}
+    assert st["aou_mondo_guards_off"]["guards"] == []
+    out = capsys.readouterr().out
+    assert "[review] 1 flagged link rows: near/pending 1" in out
+    assert "[strategy] aou_mondo_v2:" in out

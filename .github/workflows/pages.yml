@@ -33,10 +33,16 @@ jobs:
           python - <<'PY'
           import json, pathlib
           from aou_mondo.disclosure import assert_cells_safe
-          for p in sorted(pathlib.Path("dashboard").glob("*_usage*.json")):
+          from aou_mondo.review import assert_review_safe
+          for p in sorted(pathlib.Path("dashboard").glob("**/*_usage*.json")):
               if "sample" in p.name:
                   continue
               assert_cells_safe(json.loads(p.read_text())["nodes"])
+              print("safe:", p)
+          for p in sorted(pathlib.Path("dashboard").glob("**/review*.json")):
+              if "sample" in p.name:
+                  continue
+              assert_review_safe(json.loads(p.read_text()))
               print("safe:", p)
           PY
       - uses: actions/configure-pages@v5

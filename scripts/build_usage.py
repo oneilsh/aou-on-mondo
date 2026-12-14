@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Build the Mondo usage dashboard payloads on the workbench (BigQuery, no Spark).
 
-Builds the ladder (`build_mapping`, `source_climb` rungs plus HPO), counts diagnoses per
-(term, source code) over `condition_occurrence` in one BigQuery session
-(`aou_mondo.counting`, `aou_mondo.vocab.BigQueryUsage`), and assembles the payloads in the
-CHARMPheno driver's 0122 format (`aou_mondo.usage_run`). Plan:
-docs/superpowers/plans/2026-12-14-usage-dashboard-phase-1.md.
+For each strategy (a guard setting), builds the ladder (`build_mapping`, `source_climb`
+rungs plus HPO), counts diagnoses per (term, source code) over `condition_occurrence` in
+one BigQuery query (`aou_mondo.counting`, `aou_mondo.vocab.BigQueryUsage`), and assembles
+the payloads in the CHARMPheno driver's 0122 format (`aou_mondo.usage_run`). Plans:
+docs/superpowers/plans/2026-12-14-usage-dashboard-phase-1.md and -phase-2.md.
 
-Outputs (in --out):
+Outputs, per strategy (in --out, or in --out/<strategy>/ with --strategies):
   mondo_usage.json, hpo_usage.json      the dashboard payloads (cells at AoU bin midpoints;
                                         `assert_cells_safe` checked)
   mondo_usage_nodes.tsv, hpo_usage_nodes.tsv
@@ -17,7 +17,13 @@ Outputs (in --out):
   equivalence.json                      (--compare-to 0120) the figures to check against
                                         CHARMPheno exp 0120 run 2 / 0122
 
-`--guards off` is the equivalence configuration (handoff step 3).
+And in --out:
+  review.json                           (strategy aou_mondo counted, with flags) the link-
+                                        review queue: flagged links and their impact
+                                        (`aou_mondo.review`; tripwire checked)
+  strategies.json                       (several strategies) figures side by side
+
+`--guards off` alone is phase 1's equivalence configuration (handoff step 3).
 
 Usually run through the experiment runner (`make aou-run SLUG=<slug>`), which passes
 `--config <run dir>/config.yaml`: every key matching an option below sets it, and `out_dir`
@@ -34,6 +40,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from collections import Counter  # noqa: E402
+
+from aou_mondo import review as R  # noqa: E402
 from aou_mondo.build import GUARD_SETTINGS, GUARDS_OFF, Guards, build_mapping  # noqa: E402
 from aou_mondo.identity import HPO_VERSION, MONDO_VERSION  # noqa: E402
 from aou_mondo.ladder import COUNT_SPACES  # noqa: E402
@@ -53,12 +62,16 @@ REFERENCE_0120 = {"cdr": "R2024Q3R8",
                   "catalog_entries_by_step_in_payload": {"1": 5074, "2": 13595, "4": 44520},
                   "hpo_used_terms": 1347, "persons_climbed": 322454}
 
+# The link sets the dashboard compares (spec "A link set (strategy)").
+STRATEGIES = {"aou_mondo": Guards(), "aou_mondo_guards_off": GUARDS_OFF,
+              "aou_mondo_v2": GUARD_SETTINGS["guards_v2_equivalent"]}
+
 _FLAGS = ("hpo_first_only",)
 _KNOWN = {"out_dir": "out", "cdr": "cdr", "billing": "billing", "guards": "guards",
           "mondo_version": "mondo_version", "mondo_cache": "mondo_cache",
           "hpo_version": "hpo_version", "hpo_first_only": "hpo_first_only",
           "compare_to": "compare_to", "sample_pct": "sample_pct", "max_gb": "max_gb",
-          "timeout_min": "timeout_min"}
+          "timeout_min": "timeout_min", "strategies": "strategies"}
 
 
 def config_argv(path) -> list[str]:
@@ -113,7 +126,11 @@ def main(argv=None) -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--cdr", default=None, help="project.dataset (default $WORKSPACE_CDR)")
     ap.add_argument("--billing", default=None, help="default $GOOGLE_PROJECT")
-    ap.add_argument("--guards", choices=sorted(GUARD_SETTINGS) + ["on", "off"], default="on")
+    ap.add_argument("--guards", choices=sorted(GUARD_SETTINGS) + ["on", "off"], default="on",
+                    help="the one strategy counted when --strategies is not given")
+    ap.add_argument("--strategies", default=None,
+                    help="comma-separated strategies to count, each into <out>/<name>/ "
+                         f"(known: {', '.join(STRATEGIES)})")
     ap.add_argument("--mondo-version", default=MONDO_VERSION)
     ap.add_argument("--mondo-cache", default="data/mondo")
     ap.add_argument("--hpo-version", default=HPO_VERSION)
@@ -130,32 +147,93 @@ def main(argv=None) -> int:
     print(f"[usage] options: {vars(a)}")
 
     t0 = time.time()
-    guards = {"on": Guards(), "off": GUARDS_OFF}.get(a.guards) or GUARD_SETTINGS[a.guards]
+    if a.strategies:
+        names = [x.strip() for x in a.strategies.split(",") if x.strip()]
+        unknown = [x for x in names if x not in STRATEGIES]
+        if unknown:
+            ap.error(f"unknown strategies {unknown}; known: {sorted(STRATEGIES)}")
+        plan = [(x, STRATEGIES[x], True) for x in names]
+    else:                                # phase 1: one strategy from --guards, in --out
+        g = {"on": Guards(), "off": GUARDS_OFF}.get(a.guards) or GUARD_SETTINGS[a.guards]
+        plan = [("aou_mondo" if a.guards == "on" else f"guards_{a.guards}", g, False)]
     vocab = make_vocab(a.cdr, a.billing)
     mondo = load_mondo(a.mondo_version, a.mondo_cache)
     sssom, hpo = load_hpo(a.hpo_version)
-    b = build_mapping(mondo, vocab, guards=guards, rungs=COUNT_SPACES["source_climb_hpo"],
-                      hpo_sssom=sssom, hpo_first_only=a.hpo_first_only,
-                      climb_universe="condition_occurrence")
-    print(f"[usage] ladder built in {time.time() - t0:.0f}s: {b.identity.key()}")
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
+    done = {}                            # strategy -> (build, run)
     backend = make_backend(a.cdr, a.billing, a.max_gb, a.timeout_min)
     try:
-        meta_base = {"mondo_version": a.mondo_version, "cdr": getattr(vocab, "cdr", None),
-                     "source_table": "condition_occurrence", "hpo_version": hpo.version,
-                     "identity": b.identity.as_dict()}
-        if a.sample_pct:
-            meta_base["sample_pct"] = a.sample_pct      # a trial: never publish these
-
-        run = run_usage(b, mondo, vocab, backend, hpo=hpo, meta_base=meta_base,
-                        generated_utc=datetime.now(timezone.utc).strftime(
-                            "%Y-%m-%dT%H:%M:%SZ"), sample_pct=a.sample_pct or None)
+        for name, guards, subdir in plan:
+            t1 = time.time()
+            b = build_mapping(mondo, vocab, guards=guards,
+                              rungs=COUNT_SPACES["source_climb_hpo"], hpo_sssom=sssom,
+                              hpo_first_only=a.hpo_first_only,
+                              climb_universe="condition_occurrence")
+            print(f"[usage] {name}: ladder built in {time.time() - t1:.0f}s: "
+                  f"{b.identity.key()}")
+            meta_base = {"mondo_version": a.mondo_version,
+                         "cdr": getattr(vocab, "cdr", None),
+                         "source_table": "condition_occurrence", "hpo_version": hpo.version,
+                         "identity": b.identity.as_dict(), "strategy": name}
+            if a.sample_pct:
+                meta_base["sample_pct"] = a.sample_pct      # a trial: never publish these
+            run = run_usage(b, mondo, vocab, backend, hpo=hpo, meta_base=meta_base,
+                            generated_utc=stamp, sample_pct=a.sample_pct or None)
+            _write_strategy(out / name if subdir else out, b, run)
+            done[name] = (b, run)
     finally:
         backend.close()
         print(f"[bq] run total: {backend.gb_billed:.1f} GB billed, "
               f"{backend.slot_hours:.2f} slot-hours")
 
-    out = Path(a.out)
+    first_build, first_run = done[plan[0][0]]
+    for line in first_run.log:
+        print(line)
+    print(first_run.summary_md)
+
+    # --- the review queue: flagged links of the guards-on build, with impact ------------
+    if "aou_mondo" in done and len(done["aou_mondo"][0].flags):
+        b_on, r_on = done["aou_mondo"]
+        off = done.get("aou_mondo_guards_off")
+        review = R.review_payload(
+            b_on.flags, meta={"identity": b_on.identity.as_dict(), "generated_utc": stamp,
+                              "cdr": getattr(vocab, "cdr", None),
+                              **({"sample_pct": a.sample_pct} if a.sample_pct else {})},
+            release=(r_on.cells, b_on.ladder),
+            unguarded=(off[1].cells, off[0].ladder) if off else None)
+        R.assert_review_safe(review)
+        (out / "review.json").write_text(json.dumps(review, ensure_ascii=False))
+        rows = review["rows"]
+        by = Counter((r["level"], r["review"]) for r in rows)
+        print(f"[review] {len(rows)} flagged link rows: " + ", ".join(
+            f"{lvl}/{rv} {n}" for (lvl, rv), n in sorted(by.items())))
+        flagged = [r for r in rows if r["level"] == "flag" and r["impact"]]
+        print(f"[review] flag-level rows with codes riding on them: "
+              f"{sum(1 for r in flagged if r['impact']['codes'])} of {len(flagged)}")
+
+    # --- strategies side by side (counts of terms and codes; pooled persons floored) ---
+    if len(done) > 1:
+        cmp = {name: _strategy_stats(b, r) for name, (b, r) in done.items()}
+        (out / "strategies.json").write_text(json.dumps(cmp, indent=2,
+                                                        ensure_ascii=False) + "\n")
+        for name, st in cmp.items():
+            print(f"[strategy] {name}: " + json.dumps(st, ensure_ascii=False))
+
+    if a.compare_to == "0120":
+        eq = {"reference_0120": REFERENCE_0120, "ours": first_run.equivalence}
+        (out / "equivalence.json").write_text(json.dumps(eq, indent=2) + "\n")
+        for k, ref in REFERENCE_0120.items():
+            print(f"[equivalence] {k}: ours "
+                  f"{json.dumps(first_run.equivalence.get(k), ensure_ascii=False)} | "
+                  f"0120 {json.dumps(ref)}")
+    print(f"[usage] done in {time.time() - t0:.0f}s; wrote {out}")
+    return 0
+
+
+def _write_strategy(out: Path, b, run) -> None:
     out.mkdir(parents=True, exist_ok=True)
     for name, payload in run.payloads.items():
         (out / name).write_text(json.dumps(payload))
@@ -163,18 +241,22 @@ def main(argv=None) -> int:
         df.to_csv(out / name, sep="\t", index=False)
     (out / "mondo_usage_summary.md").write_text(run.summary_md)
     (out / "identity.json").write_text(json.dumps(b.identity.as_dict(), indent=2) + "\n")
-    for line in run.log:
-        print(line)
-    print(run.summary_md)
-    if a.compare_to == "0120":
-        eq = {"reference_0120": REFERENCE_0120, "ours": run.equivalence}
-        (out / "equivalence.json").write_text(json.dumps(eq, indent=2) + "\n")
-        for k, ref in REFERENCE_0120.items():
-            print(f"[equivalence] {k}: ours {json.dumps(run.equivalence.get(k), ensure_ascii=False)} | "
-                  f"0120 {json.dumps(ref)}")
-    print(f"[usage] done in {time.time() - t0:.0f}s; wrote {out}")
-    return 0
 
+
+def _strategy_stats(b, run) -> dict:
+    """One strategy's comparable figures: counts of terms, codes and links, and the
+    pooled persons-climbed figure as published (floored)."""
+    eq = run.equivalence
+    return {"guard_version": b.identity.guard_version, "guards": list(b.identity.guards),
+            "mapped_terms": eq["mondo_mapped_terms"], "used_terms": eq["mondo_used_terms"],
+            "reported_terms": eq["mondo_reported_terms"],
+            "catalog_entries_by_step": eq["catalog_entries_by_step"],
+            "standard_exact_links": sum(len(v) for v in b.ladder.standard_exact.values()),
+            "climbed_codes": len(b.ladder.climbed),
+            "flagged_links_in_release_by_review":
+                b.report.get("flagged_links_in_release_by_review", {}),
+            "hpo_used_terms": eq["hpo_used_terms"],
+            "persons_climbed": eq["persons_climbed"]}
 
 if __name__ == "__main__":
     sys.exit(main())
