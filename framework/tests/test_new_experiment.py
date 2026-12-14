@@ -49,3 +49,9 @@ def test_real_template_scaffolds_runnable_files(tmp_path):
     cfg = yaml.safe_load((out / "config.yaml").read_text())
     script = cfg["entrypoint"].split()[1]          # "python <script>"
     assert (root / script).exists(), f"entrypoint points at missing {script}"
+
+
+def test_scaffold_puts_the_time_in_the_name(tmp_path):
+    exp = tmp_path / "experiments"
+    out = scaffold("timed", exp, _tmpl(tmp_path), today="2026-12-14", hhmm="1930")
+    assert out.name == "2026-12-14-1930-timed"

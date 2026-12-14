@@ -23,7 +23,9 @@ import yaml
 from .config import effective_config, read_frontmatter
 from .sanitize import DROP_PATTERNS, run_subprocess_tee_sanitize
 
-_DIR_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})-.+$")
+# `YYYY-MM-DD-HHMM-<slug>` (since 2026-12-14; HHMM in UTC, so folders sort by time within a
+# day) or the older `YYYY-MM-DD-<slug>`. ADR 2026-12-14-experiment-folders-carry-a-time.
+_DIR_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})-(?:([01]\d[0-5]\d|2[0-3][0-5]\d)-)?(.+)$")
 
 
 def _experiments(experiments_dir: Path) -> list[Path]:
@@ -33,7 +35,9 @@ def _experiments(experiments_dir: Path) -> list[Path]:
 
 
 def _slug_of(name: str) -> str:
-    return name[11:]  # strip the "YYYY-MM-DD-" prefix
+    """The slug: the name without its "YYYY-MM-DD-" or "YYYY-MM-DD-HHMM-" prefix."""
+    m = _DIR_RE.match(name)
+    return m.group(3) if m else name[11:]
 
 
 def find_by_slug(experiments_dir: Path, slug: str) -> Path:

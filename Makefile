@@ -11,7 +11,7 @@ help:
 	@echo "  install        editable install with the runner and pytest (FORCE=1 to redo)"
 	@echo "  test           unit tests (synthetic fixtures; no BigQuery, no Spark)"
 	@echo "  build / zip    wheel + sdist / flat --py-files archive of aou_mondo"
-	@echo "  new-exp        scaffold experiments/YYYY-MM-DD-<slug>/: SLUG=<slug>"
+	@echo "  new-exp        scaffold experiments/YYYY-MM-DD-HHMM-<slug>/: SLUG=<slug>"
 	@echo "  run-exp        run an experiment: SLUG=<slug> (or the next pending one)"
 	@echo "  aou-run        workbench: pull, install, test, run SLUG=<slug> into RUNS_ROOT"
 	@echo "  new-decision   dated ADR in docs/decisions/: SLUG=<slug>"

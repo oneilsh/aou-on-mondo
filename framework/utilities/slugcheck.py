@@ -1,6 +1,6 @@
 """Detect experiment slugs reused across different dates (a warning-level check).
 
-A folder name is `YYYY-MM-DD-<slug>`. The filesystem and git already prevent two
+A folder name is `YYYY-MM-DD-HHMM-<slug>` (or the older `YYYY-MM-DD-<slug>`). The filesystem and git already prevent two
 folders with the identical name, so this only surfaces the harmless-but-usually-
 accidental case of the same slug under two different dates.
 """
@@ -10,7 +10,9 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-_DIR_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})-(.+)$")
+# `YYYY-MM-DD-HHMM-<slug>` (since 2026-12-14; HHMM in UTC, so folders sort by time within a
+# day) or the older `YYYY-MM-DD-<slug>`. ADR 2026-12-14-experiment-folders-carry-a-time.
+_DIR_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})-(?:([01]\d[0-5]\d|2[0-3][0-5]\d)-)?(.+)$")
 
 
 def duplicate_slugs(experiments_dir: Path) -> dict[str, list[str]]:
@@ -20,5 +22,5 @@ def duplicate_slugs(experiments_dir: Path) -> dict[str, list[str]]:
             continue
         m = _DIR_RE.match(p.name)
         if m:
-            by_slug[m.group(2)].append(p.name)
+            by_slug[m.group(3)].append(p.name)
     return {slug: sorted(names) for slug, names in by_slug.items() if len(names) > 1}

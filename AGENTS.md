@@ -142,7 +142,9 @@ repository is checked out at `~/repos/aou-on-mondo`.
 **Experiments** follow [aou-research-template](https://github.com/oneilsh/aou-research-template)
 (runner vendored in `framework/`):
 
-- Each experiment is a folder `experiments/YYYY-MM-DD-<slug>/`, scaffolded with
+- Each experiment is a folder `experiments/YYYY-MM-DD-HHMM-<slug>/` (UTC time of
+  scaffolding, so folders sort by time within a day; folders before 2026-12-14 lack the
+  HHMM; ADR `2026-12-14-experiment-folders-carry-a-time`), scaffolded with
   `make new-exp SLUG=<slug>`. It holds a `README.md` (front matter `status`
   pending/done/abandoned and `created`; then Intent, Run, Run log, Results,
   Interpretation) and a `config.yaml`, the single source of truth for the run's
@@ -150,7 +152,7 @@ repository is checked out at `~/repos/aou-on-mondo`.
   version pins live.
 - `make aou-run SLUG=<slug>` is the one workbench command: it fast-forwards, installs,
   runs the tests, and runs the entrypoint with `--config`. Outputs, and a scrubbed
-  `summary.md` of the run's output, go to `$RUNS_ROOT/YYYY-MM-DD-<slug>/`.
+  `summary.md` of the run's output, go to `$RUNS_ROOT/<experiment folder>/`.
 - Cite an experiment by its folder name; a slug is unique across dates.
 
 - Every command handed to the maintainer for the workbench starts with a preamble that checks
@@ -163,7 +165,7 @@ repository is checked out at `~/repos/aou-on-mondo`.
 
   The active branch is currently **`claude/cool-goodall-6tpuld`**. Update this line when it
   changes.
-- Run outputs go in `$RUNS_ROOT/YYYY-MM-DD-<slug>/` (the runner does this). `RUNS_ROOT`
+- Run outputs go in `$RUNS_ROOT/<experiment folder>/` (the runner does this). `RUNS_ROOT`
   defaults in the Makefile to
   `$HOME/workspace/dataproc-staging-bayesian-phenotyping-for-rare-disease-v9/aou-on-mondo-runs`
   (in the workspace's staging bucket; CHARMPheno's runs live beside it in `runs/`, so never

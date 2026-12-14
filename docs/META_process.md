@@ -95,7 +95,8 @@ what was reviewed, what shipped, which pre-existing issues were caught.
 ## The fourth system: experiments (already built in)
 
 Experiment *runs* are this template's core loop, not an add-on: `make new-exp
-SLUG=<slug>` scaffolds a dated `experiments/YYYY-MM-DD-<slug>/`, and `make
+SLUG=<slug>` scaffolds a dated `experiments/YYYY-MM-DD-HHMM-<slug>/` (UTC; ADR
+2026-12-14-experiment-folders-carry-a-time), and `make
 run-exp` dispatches it and captures scrubbed output. See the top-level
 `README.md` and `GETTING_STARTED.md`. The three optional systems above make the
 *reasoning* around those runs durable the same way the runner makes the runs

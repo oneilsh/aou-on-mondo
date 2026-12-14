@@ -103,3 +103,15 @@ def test_summary_reports_scrubbed_line_count(tmp_path, monkeypatch):
     summary = (d / "runs" / "summary.md").read_text()
     assert "2 line(s) scrubbed" in summary
     assert "person_id" not in summary
+
+
+def test_find_by_slug_with_a_time_in_the_name(tmp_path):
+    exp = tmp_path / "experiments"
+    for name in ("2026-12-14-old-style", "2026-12-14-1930-new-style", "2026-12-14-0905-early"):
+        (exp / name).mkdir(parents=True)
+    assert find_by_slug(exp, "new-style").name == "2026-12-14-1930-new-style"
+    assert find_by_slug(exp, "old-style").name == "2026-12-14-old-style"
+    assert find_by_slug(exp, "2026-12-14-0905-early").name == "2026-12-14-0905-early"
+    # a slug that merely starts with digits is not mistaken for a time
+    (exp / "2026-12-14-2460-x").mkdir()
+    assert find_by_slug(exp, "2460-x").name == "2026-12-14-2460-x"

@@ -29,3 +29,10 @@ def test_repo_experiments_slugs_unique():
     dups = duplicate_slugs(ROOT / "experiments")
     if dups:
         warnings.warn(f"experiment slugs reused across dates: {dups}", stacklevel=2)
+
+
+def test_duplicates_across_name_forms(tmp_path):
+    from utilities.slugcheck import duplicate_slugs
+    for name in ("2026-12-14-run", "2026-12-15-1000-run", "2026-12-15-1100-other"):
+        (tmp_path / name).mkdir()
+    assert duplicate_slugs(tmp_path) == {"run": ["2026-12-14-run", "2026-12-15-1000-run"]}
