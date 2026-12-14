@@ -172,6 +172,15 @@ repository is checked out at `~/repos/aou-on-mondo`.
   the cluster.
 - **Don't guess bucket names.** Ask the maintainer for the current in-boundary bucket.
 - Before handing over a workbench command, run the full local test suite.
+- **BigQuery efficiency** (insight `2026-12-14-bigquery-query-efficiency`; one query
+  once burned 634 slot-hours). On CDR event tables:
+  - collapse to distinct keys before joining;
+  - read the table once, in one statement;
+  - write anti-joins as `LEFT JOIN ... IS NULL` or `NOT EXISTS`, never
+    `NOT IN (subquery)`;
+  - send every query through the dry-run, byte-cap and timeout guard rails
+    (`BigQueryUsage`);
+  - try new SQL on a `--sample-pct` trial before the full run.
 
 ## Docs discipline
 
