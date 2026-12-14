@@ -195,6 +195,15 @@ def unrelated_counts(pairs, subsumed_terms, parent_adj) -> dict:
     return out
 
 
+def unrelated_terms(m, tc, subsumed_terms, parent_adj, memo=None) -> list:
+    """The Mondo terms behind `unrelated_counts[(m, tc)]`, sorted: those whose own exact
+    concepts SNOMED places strictly under `tc` but which Mondo does not place under `m`."""
+    anc = memo or AncestorMemo(parent_adj)
+    m = str(m)
+    return sorted(u for u in subsumed_terms.get(int(tc), ())
+                  if u != m and not anc.is_ancestor(m, u))
+
+
 class OverbroadResult(NamedTuple):
     kept: list            # rows kept
     dropped: list         # rows dropped

@@ -82,6 +82,38 @@ def link_impact(cells, climb_via, scores, min_cell: int = EGRESS_FLOOR) -> dict:
     return out
 
 
+def _unrelated(r) -> list:
+    """The Mondo terms behind a row's score (at most build.UNRELATED_EXAMPLES of
+    `n_unrelated`), as [[id, label], ...]: Mondo text only, publishable."""
+    ids = getattr(r, "unrelated_terms", None)
+    if ids is None or _isna(ids) or not str(ids).strip():
+        return []
+    ids = str(ids).split()
+    labs = getattr(r, "unrelated_labels", None)
+    labs = [] if labs is None or _isna(labs) else str(labs).split(" | ")
+    return [[u, labs[i] if i < len(labs) else u] for i, u in enumerate(ids)]
+
+
+def with_concept_names(review: dict, flags_df) -> dict:
+    """A copy of `review` whose rows also carry `standard_concept_name` and
+    `source_concept_name`. SNOMED CT names are licensed: the result is for the
+    workbench-only review.html, never for review.json or anything under dashboard/."""
+    names = {}
+    for m, sc, tc, sn, srn in zip(flags_df["mondo_id"], flags_df["source_concept_id"],
+                                  flags_df["standard_concept_id"],
+                                  flags_df["standard_concept_name"],
+                                  flags_df.get("source_concept_name",
+                                               [None] * len(flags_df))):
+        names[(str(m), int(sc), int(tc))] = (None if _isna(sn) else str(sn),
+                                             None if _isna(srn) else str(srn))
+    rows = []
+    for r in review["rows"]:
+        sn, srn = names.get((str(r["mondo_id"]), int(r["source_concept_id"]),
+                             int(r["standard_concept_id"])), (None, None))
+        rows.append({**r, "standard_concept_name": sn, "source_concept_name": srn})
+    return {**review, "meta": {**review["meta"], "local_only": True}, "rows": rows}
+
+
 def review_payload(flags_df, *, meta: dict, release=None, unguarded=None, guard_log=None,
                    min_cell: int = EGRESS_FLOOR) -> dict:
     """`review.json`: one row per flag row of the guards-on build, with its link's impact.
@@ -119,7 +151,8 @@ def review_payload(flags_df, *, meta: dict, release=None, unguarded=None, guard_
                               min_cell)
     zero = {"codes": 0, "codes_exact": 0, "codes_climbed": 0, "diagnoses": 0}
     rows = []
-    for r in flags_df[REVIEW_COLUMNS].itertuples(index=False):
+    extra = [c for c in ("unrelated_terms", "unrelated_labels") if c in flags_df.columns]
+    for r in flags_df[REVIEW_COLUMNS + extra].itertuples(index=False):
         k = (int(r.standard_concept_id), str(r.mondo_id))
         if release is not None and k in alive:
             impact, src = imp_rel.get(k, zero), "aou_mondo"
@@ -135,6 +168,7 @@ def review_payload(flags_df, *, meta: dict, release=None, unguarded=None, guard_
         if row["in_release"] is False:
             row["removed_by"] = sorted(removed.get(
                 (str(r.mondo_id), int(r.source_concept_id), int(r.standard_concept_id)), ()))
+        row["unrelated"] = _unrelated(r)
         row["impact"] = dict(impact) if impact is not None else None
         row["impact_from"] = src
         rows.append(row)

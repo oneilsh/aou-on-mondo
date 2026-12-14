@@ -44,6 +44,15 @@ jobs:
                   continue
               assert_review_safe(json.loads(p.read_text()))
               print("safe:", p)
+          # concept names (SNOMED CT text is licensed) live only in the workbench copy,
+          # review.html; nothing published may carry them
+          for p in sorted(pathlib.Path("dashboard").rglob("*")):
+              if not p.is_file() or p.name == "index.html":
+                  continue
+              assert p.suffix != ".html", f"{p}: only index.html is published"
+              t = p.read_text(errors="ignore")
+              for key in ('"standard_concept_name"', '"source_concept_name"', '"local_only"'):
+                  assert key not in t, f"{p}: carries {key}"
           PY
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

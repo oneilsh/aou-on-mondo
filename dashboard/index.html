@@ -261,6 +261,9 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--flag-pending:#f0645a;--flag-declared:#e0a640;--flag-kept:#8a96a1;--flag-excluded:#6d7883}}
 .gflag{font-weight:700;paint-order:stroke;stroke:var(--surface);stroke-width:2.6px;pointer-events:none}
 .flagmk{font-size:11px;margin-left:3px;cursor:help}
+.queuedlg details.why{text-align:left}
+.queuedlg details.why summary{cursor:pointer;text-align:right}
+.queuedlg details.why ul{margin:4px 0 0;padding-left:14px;font-size:11px;min-width:16em;max-height:14em;overflow:auto}
 .queuedlg{border:1px solid var(--border-strong);border-radius:12px;background:var(--surface);color:var(--ink);
   padding:0;width:min(1200px,96vw);height:min(860px,92vh);box-shadow:var(--shadow)}
 .queuedlg[open]{display:flex;flex-direction:column}
@@ -1866,7 +1869,8 @@ function queueRows(){
     (r.n_unrelated>=QF.minScore) &&
     (QF.decided==="all"||(QF.decided==="decided")===!!(dec[rowKey(r)]&&dec[rowKey(r)].decision)) &&
     (!q||(r.mondo_label||"").toLowerCase().includes(q)||r.mondo_id.toLowerCase().includes(q)
-       ||String(r.source_concept_code).toLowerCase().includes(q)||String(r.standard_concept_id).includes(q)));
+       ||String(r.source_concept_code).toLowerCase().includes(q)||String(r.standard_concept_id).includes(q)
+       ||(r.standard_concept_name||"").toLowerCase().includes(q)||(r.source_concept_name||"").toLowerCase().includes(q)));
   const by={impact:(a,b)=>impactScore(b)-impactScore(a),
             score:(a,b)=>b.n_unrelated-a.n_unrelated,
             diagnoses:(a,b)=>((b.impact||{}).diagnoses||0)-((a.impact||{}).diagnoses||0),
@@ -1881,7 +1885,7 @@ function openQueue(term){
   const counts={}; for(const r of REVIEW.rows) if(r.level==="flag") counts[r.review]=(counts[r.review]||0)+1;
   const meta=REVIEW.meta||{};
   dlg.innerHTML=`<div class="qh"><div><h3 id="queuedlg-h">⚑ Link review queue${meta.sample?' <span style="color:var(--flag-pending);font-size:12px">SAMPLE DATA</span>':""}</h3>
-      <div class="qsub">Standard-exact links (term ← source code → SNOMED concept) that the hierarchy-consistency test flagged. Score = Mondo terms SNOMED places under the concept that Mondo does not place under the term. Impact = codes resolving through the link (exact or climbed) and the sum of their published diagnosis counts. Flag level: ${FLAG_STATES.map(s=>`<span style="color:${FLAG_COLOR[s]}">⚑ ${s} ${fmt(counts[s]||0)}</span>`).join(" · ")}. Guard version ${esc(String((meta.identity||{}).guard_version||"?"))}.</div></div>
+      <div class="qsub">Standard-exact links (term ← source code → SNOMED concept) that the hierarchy-consistency test flagged. Score = Mondo terms SNOMED places under the concept that Mondo does not place under the term (open a score to list them): a long list of unrelated diseases means the code captures more than the term (over-broad); a list of the term's own subtypes or close variants means SNOMED only splits the disease more finely than Mondo does (granularity), and the link is fine.${meta.local_only?" Concept names are shown: this copy is for the workbench only (SNOMED CT text is licensed).":""} Impact = codes resolving through the link (exact or climbed) and the sum of their published diagnosis counts. Flag level: ${FLAG_STATES.map(s=>`<span style="color:${FLAG_COLOR[s]}">⚑ ${s} ${fmt(counts[s]||0)}</span>`).join(" · ")}. Guard version ${esc(String((meta.identity||{}).guard_version||"?"))}.</div></div>
       <button class="close" id="queuedlg-x" aria-label="Close">×</button></div>
     <div class="qf">
       <span id="qf-term"></span>
@@ -1924,13 +1928,13 @@ function renderQueue(){
     const k=rowKey(r), d=dec[k]||{}, im=r.impact;
     const imp=im?`${fmt(im.diagnoses)}<div style="color:var(--muted);font-size:11px">${fmt(im.codes)} code${im.codes===1?"":"s"}${im.codes?` (${fmt(im.codes_exact)} exact, ${fmt(im.codes_climbed)} climbed)`:""}</div>`:`<span style="color:var(--muted)" title="this link is excluded and the unguarded strategy was not counted">—</span>`;
     const opts=DECISIONS.map(([v,l])=>`<option value="${v}" ${d.decision===v?"selected":""} ${v==="exclude_maps_to"&&r.review==="declared"?"disabled":""}>${l}</option>`).join("");
-    const nih=NIH_EP[r.source_vocabulary_id]?`<div class="nm" style="color:var(--muted);font-size:11px" data-nihname="${esc(r.source_vocabulary_id)}:${esc(String(r.source_concept_code))}"></div>`:"";
+    const nih=r.source_concept_name?`<div style="color:var(--muted);font-size:11px">${esc(r.source_concept_name)}</div>`:NIH_EP[r.source_vocabulary_id]?`<div class="nm" style="color:var(--muted);font-size:11px" data-nihname="${esc(r.source_vocabulary_id)}:${esc(String(r.source_concept_code))}"></div>`:"";
     const src=r.source_concept_id?`<a href="${athena(r.source_concept_id)}" target="_blank" rel="noopener">${esc(r.source_vocabulary_id)} ${esc(String(r.source_concept_code))}</a>`:`${esc(r.source_vocabulary_id)} ${esc(String(r.source_concept_code))}`;
     return `<tr data-i="${i}" class="${d.decision?"decided":""}">
       <td>${byId.has(r.mondo_id)?`<a href="#" data-term="${esc(r.mondo_id)}">${esc(r.mondo_label||r.mondo_id)}</a>`:esc(r.mondo_label||r.mondo_id)}<div style="color:var(--muted);font-size:11px">${esc(r.mondo_id)}</div></td>
       <td>${src}${nih}</td>
-      <td>${ath(r.standard_concept_id)}${r.snomed_twin?`<div style="color:var(--muted);font-size:11px" title="the term also declares this SNOMED concept as same_as">SNOMED twin</div>`:""}</td>
-      <td class="num">${fmt(r.n_unrelated)}<div style="color:var(--muted);font-size:11px">${esc(r.level)}</div></td>
+      <td>${ath(r.standard_concept_id)}${r.standard_concept_name?`<div style="font-size:12px">${esc(r.standard_concept_name)}</div>`:""}${r.snomed_twin?`<div style="color:var(--muted);font-size:11px" title="the term also declares this SNOMED concept as same_as">SNOMED twin</div>`:""}</td>
+      <td class="num">${(r.unrelated||[]).length?`<details class="why"><summary title="The Mondo terms SNOMED files under this concept that Mondo does not file under the term">${fmt(r.n_unrelated)}</summary><ul>${r.unrelated.map(([u,l])=>`<li>${byId.has(u)?`<a href="#" data-term="${esc(u)}">${esc(l)}</a>`:esc(l)} <span style="color:var(--muted)">${esc(u)}</span></li>`).join("")}${r.n_unrelated>r.unrelated.length?`<li style="color:var(--muted)">… ${fmt(r.n_unrelated-r.unrelated.length)} more</li>`:""}</ul></details>`:fmt(r.n_unrelated)}<div style="color:var(--muted);font-size:11px">${esc(r.level)}</div></td>
       <td><span class="rv" style="color:${FLAG_COLOR[r.review]}">⚑ ${esc(r.review)}</span>${r.link_review&&r.link_review!==r.review?`<div style="color:var(--muted);font-size:11px" title="Another source code (a SNOMED same_as, or a kept row) makes the same link; excluding this row's Maps to would not remove it">link: ${esc(r.link_review)}</div>`:""}${r.in_release===false?`<div style="color:var(--muted);font-size:11px">not in release${(r.removed_by||[]).length?` · removed by ${esc(r.removed_by.join(", "))}`:""}</div>`:""}</td>
       <td class="num">${imp}</td>
       <td><select data-k="${esc(k)}" aria-label="Decision">${opts}</select></td>

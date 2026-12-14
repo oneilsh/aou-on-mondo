@@ -20,7 +20,11 @@ midpoints, every aggregate a sum of published cells) and the mapping provenance.
   each code that resolves through a flagged link, and a note in its mapping-path dialog),
   and the **review queue** (the ⚑ Review button): the flagged links from `review.json`
   with their impact, filters, a decision and reason per link kept in the browser, and a
-  TSV export, the review record that becomes `aou_mondo/guards.py` entries. The header no
+  TSV export, the review record that becomes `aou_mondo/guards.py` entries. Each score
+  opens to list the Mondo terms behind it (from `review.json`). The run's `review.html`
+  (the page with both payloads embedded) also shows the source and standard concept
+  names: it stays on the workbench, since SNOMED CT text is licensed; `review.json` and
+  everything here carry no names, and the Pages workflow refuses any file that does. The header no
   longer names the CDR version; the footer shows the payload's.
 - View locally: `python3 -m http.server` in this folder, then http://localhost:8000/.
 

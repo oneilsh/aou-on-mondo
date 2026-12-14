@@ -84,6 +84,10 @@ def test_hierarchy_flag_mode_keeps_the_link_and_flags_it():
     assert (r.n_unrelated, r.level, r.review, bool(r.snomed_twin)) == (
         3, "flag", "pending", False)
     assert r.mondo_label == "tularemia" and r.standard_concept_name == "concept 5000"
+    # the terms behind the score: n_unrelated of them, with their labels
+    assert len(r.unrelated_terms.split()) == 3
+    assert len(r.unrelated_labels.split(" | ")) == 3
+    assert r.source_concept_name is not None
     # the flag rides on the ladder rows: the exact link, and the code climbing through it
     _src, std = b.ladder.tables()
     flagged = std[std["flag_level"].notna()].set_index("standard_concept_id")

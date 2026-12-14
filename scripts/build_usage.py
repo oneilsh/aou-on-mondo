@@ -209,8 +209,10 @@ def main(argv=None) -> int:
             guard_log=b_on.guard_log)
         R.assert_review_safe(review)
         (out / "review.json").write_text(json.dumps(review, ensure_ascii=False))
+        # review.html stays on the workbench: it alone carries the concept names
+        # (SNOMED CT text is licensed; review.json may be published and has none)
         (out / "review.html").write_text(_inline_page(
-            r_on.payloads["mondo_usage.json"], review))
+            r_on.payloads["mondo_usage.json"], R.with_concept_names(review, b_on.flags)))
         rows = review["rows"]
         by = Counter((r["level"], r["review"]) for r in rows)
         print(f"[review] {len(rows)} flagged link rows: " + ", ".join(

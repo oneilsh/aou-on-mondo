@@ -88,7 +88,11 @@ GUARD_LOG_COLUMNS = ["guard", "mondo_id", "source_vocabulary_id", "source_concep
 
 FLAG_COLUMNS = ["mondo_id", "mondo_label", "source_vocabulary_id", "source_concept_id",
                 "source_concept_code", "standard_concept_id", "standard_concept_name",
-                "n_unrelated", "level", "snomed_twin", "review"]
+                "n_unrelated", "level", "snomed_twin", "review", "source_concept_name",
+                "unrelated_terms", "unrelated_labels"]
+# how many of the terms behind a score a flag row lists: `unrelated_terms` (space-separated
+# ids) and `unrelated_labels` (their Mondo labels, joined by " | ")
+UNRELATED_EXAMPLES = 25
 
 # One build per guard alone, for attributing each code's change to a guard (handoff §7.1),
 # plus the guards-v2 behavior, to compare the release against (guards-v3: the two differ
@@ -175,10 +179,11 @@ def build_mapping(mondo, vocab, *, rungs: Rungs = Rungs(), guards: Guards = Guar
         # applied to its rows too (logged once, above).
         mapping, _ = G.drop_excluded_xrefs(mapping)
 
-    flags = []
+    flags, unrelated_of = [], {}
     if guards.hierarchy:
-        mapping, flags = _hierarchy_guard(mapping, vocab, parent_adj, guards, log, report,
-                                          excluded_maps_to, reviewed_keep_maps_to)
+        mapping, flags, unrelated_of = _hierarchy_guard(
+            mapping, vocab, parent_adj, guards, log, report,
+            excluded_maps_to, reviewed_keep_maps_to)
     if guards.excluded_maps_to:
         mapping, bad = G.drop_excluded_maps_to(mapping, excluded_maps_to)
         report["n_maps_to_excluded"] = len(bad)
@@ -237,8 +242,12 @@ def build_mapping(mondo, vocab, *, rungs: Rungs = Rungs(), guards: Guards = Guar
              "standard_concept_name": cname.get(int(t)), "n_unrelated": n}
             for m, t, n in report["snomed_suspects"]]
 
+    def behind(m, tc):
+        us = unrelated_of.get((m, tc), [])[:UNRELATED_EXAMPLES]
+        return " ".join(us), " | ".join(str(mondo.label_of.get(u) or u) for u in us)
     flags_df = pd.DataFrame(
-        [(m, mondo.label_of.get(m), v, sc, c, tc, cname.get(tc), n, lvl, tw, rv)
+        [(m, mondo.label_of.get(m), v, sc, c, tc, cname.get(tc), n, lvl, tw, rv,
+          cname.get(int(sc)), *behind(m, tc))
          for m, v, sc, c, tc, n, lvl, tw, rv in flags], columns=FLAG_COLUMNS)
     link_flags = _link_flags(flags_df, mapping)
     report["n_flagged_links_in_release"] = sum(
@@ -295,11 +304,12 @@ def _hierarchy_guard(mapping, vocab, parent_adj, guards, log, report, excluded, 
     """Score every exact row (the hierarchy-consistency test); in "drop" mode also drop
     the non-SNOMED rows at or over the threshold (guards-v1/v2). Returns the mapping and
     the flag rows (n_unrelated >= HIERARCHY_NEAR_FLOOR), each
-    (m, vocab, source id, source code, target, n, level, snomed_twin, review)."""
+    (m, vocab, source id, source code, target, n, level, snomed_twin, review), and
+    `{(m, target): [the Mondo terms behind the score]}` for the flagged pairs."""
     cand = sorted({int(x) for x in mapping["standard_concept_id"]})
     report["n_hierarchy_dropped"] = 0
     if not cand:
-        return mapping, []
+        return mapping, [], {}
     terms_of = {}
     for c, m in zip(mapping["standard_concept_id"], mapping["mondo_id"]):
         terms_of.setdefault(int(c), set()).add(str(m))
@@ -322,6 +332,9 @@ def _hierarchy_guard(mapping, vocab, parent_adj, guards, log, report, excluded, 
                           v != "SNOMED" and (m, tc) in snomed_links,
                           G.link_review(m, v, code_of.get(sc), tc,
                                         excluded=excluded, kept=kept)))
+    memo = G.AncestorMemo(parent_adj)
+    unrelated_of = {(f[0], f[4]): G.unrelated_terms(f[0], f[4], subsumed, parent_adj, memo)
+                    for f in flags}
     fl = [f for f in flags if f[6] == "flag"]
     report["n_hierarchy_flagged_rows"] = len(fl)
     report["n_hierarchy_flagged_terms"] = len({f[0] for f in fl})
@@ -329,7 +342,7 @@ def _hierarchy_guard(mapping, vocab, parent_adj, guards, log, report, excluded, 
     report["hierarchy_flagged_by_review"] = _count_by(f[8] for f in fl)
     report["n_hierarchy_flagged_snomed_twin"] = sum(1 for f in fl if f[7])
     if guards.hierarchy_mode == "flag":
-        return mapping, flags
+        return mapping, flags, unrelated_of
 
     res = G.overbroad_exact_rows(rows, subsumed, parent_adj, min_unrelated=hi)
     bad = {(m, sc, tc) for m, _v, sc, tc in res.dropped}
@@ -344,7 +357,7 @@ def _hierarchy_guard(mapping, vocab, parent_adj, guards, log, report, excluded, 
         ((m, t, n) for (m, t), n in res.snomed_suspects.items()), key=lambda x: -x[2])
     keep = [(str(m), int(sc), int(tc)) not in bad for m, sc, tc in
             zip(mapping["mondo_id"], mapping["concept_id"], mapping["standard_concept_id"])]
-    return mapping[keep], flags
+    return mapping[keep], flags, unrelated_of
 
 
 def _multimap_guard(mapping, vocab, parent_adj, log, report):

@@ -28,8 +28,14 @@ SAMPLE = ROOT / "dashboard" / "mondo_usage.sample.json"
 OUT = ROOT / "dashboard" / "review.sample.json"
 
 
+def d_nodes():
+    return [n for n in json.loads(SAMPLE.read_text())["nodes"] if n.get("kind") != "root"]
+
+
 def main() -> int:
     rnd = random.Random(20261214)
+    rnd_u = random.Random(14)             # the listed terms; separate, so the rest holds still
+    pool = [(n["id"], n["label"]) for n in d_nodes()]
     d = json.loads(SAMPLE.read_text())
     rows = []
     terms = [n for n in d["nodes"] if n.get("codes") and n.get("std_concepts")
@@ -53,6 +59,7 @@ def main() -> int:
                 "n_unrelated": score, "level": level, "snomed_twin": c["vocab"] != "SNOMED"
                 and rnd.random() < 0.3, "review": review,
                 "in_release": review != "excluded",
+                "unrelated": [list(t) for t in rnd_u.sample(pool, min(score, 25))],
                 "impact": {"codes": codes, "codes_exact": exact, "codes_climbed": codes - exact,
                            "diagnoses": diag},
                 "impact_from": "aou_mondo" if review != "excluded" else "aou_mondo_guards_off",

@@ -78,6 +78,25 @@ def test_review_rows_carry_no_concept_names():
     assert all("standard_concept_name" not in r for r in rv["rows"])
 
 
+def test_rows_list_the_terms_behind_their_score():
+    f = FLAGS.assign(unrelated_terms=["MONDO:7 MONDO:8", "", None, "MONDO:9"],
+                     unrelated_labels=["seven | eight", "", None, "nine"])
+    by = {r["source_concept_code"]: r for r in R.review_payload(f, meta={})["rows"]}
+    assert by["A1"]["unrelated"] == [["MONDO:7", "seven"], ["MONDO:8", "eight"]]
+    assert by["S1"]["unrelated"] == [] and by["B2"]["unrelated"] == []
+    assert by["B3"]["unrelated"] == [["MONDO:9", "nine"]]
+
+
+def test_concept_names_join_only_the_local_copy():
+    f = FLAGS.assign(standard_concept_name="licensed", source_concept_name="src name")
+    rv = R.review_payload(f, meta={})
+    local = R.with_concept_names(rv, f)
+    assert local["meta"]["local_only"] and "local_only" not in rv["meta"]
+    assert all(r["standard_concept_name"] == "licensed" and
+               r["source_concept_name"] == "src name" for r in local["rows"])
+    assert all("standard_concept_name" not in r for r in rv["rows"])
+
+
 def test_rows_outside_the_release_name_the_guard_that_removed_them():
     rel = Lad({500: {"MONDO:1"}, 501: {"MONDO:1"}}, {})
     log = pd.DataFrame([("multimap", "MONDO:2", 14, 600), ("excluded_maps_to", "MONDO:2", 13, 600),
