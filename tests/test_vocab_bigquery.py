@@ -112,11 +112,10 @@ def test_usage_runs_one_plain_query_with_links_as_int_arrays_and_guard_rails(mon
     assert dry.dry_run and dry_sql == sql
     assert cfg.maximum_bytes_billed == 10e9 and cfg.job_timeout_ms == 300_000
     assert "TEMP TABLE" not in sql and "session" not in str(vars(cfg))
-    assert "`proj.cdr.condition_occurrence`" in sql and "UNNEST(@lc)" in sql
+    assert "`proj.cdr.condition_occurrence`" in sql and "UNNEST(@lk)" in sql and " JOIN UNNEST" not in sql
     assert "{t:" not in sql and "{sample}" not in sql
     p = {x.name: x for x in cfg.query_parameters}
-    # target * 4 + step - 1
-    assert p["lc"].values == [5, 6] and p["lp"].values == [4, 10]
+    assert p["lk"].values == [((5 << 24) + 1) * 4, ((6 << 24) + 2) * 4 + 2]
     assert u.gb_billed == 3.0 and u.slot_hours == 2.0
 
 
@@ -127,3 +126,21 @@ def test_usage_refuses_a_query_over_the_byte_cap(monkeypatch):
     with pytest.raises(RuntimeError, match="over the cap"):
         u.run("SELECT 1 FROM {t:person}")
     assert len(u.client.calls) == 1                   # the dry run only
+
+
+def test_packed_links_unpack_in_sql():
+    """LINKS_SQL's arithmetic inverts pack_links (checked in DuckDB, whose DIV/MOD on
+    non-negative integers agree with BigQuery's)."""
+    duckdb = pytest.importorskip("duckdb")
+    from aou_mondo.vocab import BigQueryUsage, pack_links
+    enc = pd.DataFrame({"concept_id": [0, 45_000_000, 2_100_000_123],
+                        "target": [1, 9_999_999, 2917], "step": [1, 4, 3]})
+    ks = ", ".join(str(k) for k in pack_links(enc))
+    con = duckdb.connect()
+    con.execute("CREATE MACRO div(a, b) AS a // b")       # BigQuery's DIV
+    sql = BigQueryUsage.LINKS_SQL.replace(
+        "UNNEST(@lk) AS k", f"(SELECT UNNEST([{ks}]::BIGINT[]) AS k)")
+    got = con.execute(f"SELECT * FROM {sql} ORDER BY concept_id").df()
+    assert got.values.tolist() == enc.values.tolist()
+    with pytest.raises(ValueError):
+        pack_links(enc.assign(target=2 ** 24))

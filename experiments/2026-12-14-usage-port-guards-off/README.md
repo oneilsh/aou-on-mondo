@@ -74,6 +74,15 @@ The scrubbed record is `$RUNS_ROOT/2026-12-14-usage-port-guards-off/summary.md`.
   standard) first; anti-joins are LEFT JOIN ... IS NULL; each query is dry-run, capped in
   bytes billed (`max_gb`) and timed out by BigQuery (`timeout_min`). Run 4 is a trial on
   about 1% of persons (`sample_pct: 1`), to measure bytes and slot time before the full run.
+- 2026-12-14, run 4 (1% trial): completed. Dry run 4.1 GB; billed 4.1 GB, 9.19
+  slot-hours, 701 s, for about 1% of persons. Ladder: 54,503 links (step 1: 10,814;
+  2: 9,248; 3: 2,635; 4: 31,806). Too slow for 1% of the data: the cost came from the
+  sample-independent part, the `links` subquery, which joined two 54k-element arrays
+  on their offsets and was re-evaluated at each reference. Fix: one packed INT64 array
+  (`vocab.pack_links`), no join. Run 5 repeats the 1% trial; its slot-hours times 100
+  bound the full run. Trial figures are not compared with 0120 (a sample). The HPO
+  probe's climbed concepts with an exact HPO term are 0 by construction: the HPO rung
+  takes precedence over the climb (as in 0120, handoff section 3).
 
 ## Results
 <aggregate figures only (counts of codes and terms; patient figures under the egress floor)>

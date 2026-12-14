@@ -24,6 +24,15 @@ compute (slot time), from how the SQL was written:
   the table. Now a single statement returns every figure in a long format keyed by
   `kind` (`aou_mondo.counting.COUNT_SQL`, parsed by `parse_counts`).
 
+**Run 4 (a 1% trial of the rewrite) still used 9.19 slot-hours in 701 s.** The rest
+of the query had shrunk with the sample; the link table had not. It was passed as two
+54k-element arrays and rebuilt with `UNNEST(a) WITH OFFSET JOIN UNNEST(b) WITH OFFSET ON
+offsets equal`. That is a join of two arrays, and BigQuery re-evaluates a CTE at every
+reference, so it ran several times. Pass a parameter table as ONE array (pack the columns
+into an INT64, or use an ARRAY of STRUCT), never as parallel arrays joined on offset. A
+cost that stays the same when the sample shrinks is a fixed cost: a sample trial
+exposes it, which is a second reason to run one.
+
 **Guard rails, now standard for any query over CDR event tables (`BigQueryUsage`):**
 
 - a dry run first, printing the bytes it would read;
