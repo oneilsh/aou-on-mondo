@@ -1,0 +1,7 @@
+# Run configuration for experiment 2026-12-14-guards-v3-check.
+# Merged on top of experiments/_defaults.yaml: every guard setting, including the
+# guards-v2 behavior, and guards-v3 (guards_on) against it.
+entrypoint: python3 scripts/build_mapping.py
+space: source_climb
+universe: all
+compare_guards: true

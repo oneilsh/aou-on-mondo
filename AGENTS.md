@@ -99,6 +99,20 @@ pick what their input frame can express (the dashboard on `condition_occurrence`
 the model on `condition_era`: no source-exact). Guards default **on**. Turning a guard off
 is for before/after comparison, not for production tables.
 
+Since guards-v3 (ADR `2026-12-14-hierarchy-test-flags-not-drops`) the hierarchy-consistency
+test **flags** links and drops nothing; mapping decisions are curated data in
+`aou_mondo/guards.py`:
+
+- a wrong Mondo xref goes in `EXCLUDED_MONDO_XREFS` (removes the xref from both exact rungs);
+- a wrong OMOP 'Maps to' from a correct xref goes in `EXCLUDED_MAPS_TO` (removes only the
+  standard-exact link);
+- a flagged link reviewed as correct goes in `REVIEWED_KEEP_MAPS_TO` (changes nothing but
+  the review state).
+
+Each entry carries a comment (term, code name, target, reason), and any change to these
+lists bumps the guard version. Agents propose entries; the maintainer decides. Record the
+review in `docs/reports/`.
+
 ## Code layout
 
 - `aou_mondo/`: the package (flat layout). `__init__.py` lists its modules. The pure core

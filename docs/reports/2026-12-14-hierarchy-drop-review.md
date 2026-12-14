@@ -4,7 +4,9 @@
 **Source:** experiment
 [2026-12-14-guards-one-at-a-time](../../experiments/2026-12-14-guards-one-at-a-time/README.md),
 the guards-on guard log (CDR v9 vocabulary v5.0 30-AUG-24, Mondo 2026-06-02, guards-v1).
-**Status:** awaiting maintainer decisions.
+**Status:** decided 2026-12-14 (maintainer): 18 dropped, 6 kept, as proposed. Implemented
+as guards-v3 (ADR
+[2026-12-14-hierarchy-test-flags-not-drops](../decisions/2026-12-14-hierarchy-test-flags-not-drops.md)).
 
 ## Why
 
@@ -76,4 +78,27 @@ flagged with their scores on the dashboard).
 
 ## Decisions
 
-(maintainer: confirm or override each row; then this becomes guards-v3)
+**2026-12-14, maintainer:** the proposal is accepted as it stands: the 18 rows marked Drop
+and the 6 marked Keep. The maintainer reviewed the table with ICD-10-CM names, source
+vocabulary and mapping path, and approved it ("Go ahead"). The review was by concept
+name, not by an expert curator.
+
+Where each decision lives:
+
+- **The 18 Drop rows** are `aou_mondo.guards.EXCLUDED_MAPS_TO`, one commented entry each
+  (Mondo term, ICD-10-CM name, standard target, reason). The build removes only the
+  standard-exact link, so each ICD code still matches its own Mondo term directly
+  (source-exact). Each dropped row is logged as guard `excluded_maps_to`.
+- **The 6 Keep rows** are `aou_mondo.guards.REVIEWED_KEEP_MAPS_TO`. They are ordinary
+  links again and change no mapping; the flag stays visible with review state `kept`.
+- **The 25 no-op drops** (SNOMED twin) need no decision. Their links stay, reached
+  through the term's own SNOMED xref, and are listed in `flags.tsv` with
+  `snomed_twin = True`.
+- **The hierarchy test** now only flags (guards-v3). Any link it flags from here on that is
+  in neither list shows as `pending` until someone reviews it.
+
+Upstream follow-up (open): report the three loose Mondo xrefs (periodontitis K05.4,
+polyp N84, cystic fibrosis-related diabetes E13) to Mondo.
+
+Check on the workbench: experiment
+[2026-12-14-guards-v3-check](../../experiments/2026-12-14-guards-v3-check/README.md).

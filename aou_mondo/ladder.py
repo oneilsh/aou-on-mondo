@@ -141,6 +141,9 @@ class CodeLadder:
     hpo_exact       {standard_concept_id: {hp_id}} (codes with no exact Mondo term)
     climbed         {standard_concept_id: [mondo_id]} (tie-reduced; no exact, no HPO)
     climb_via       {standard_concept_id: (level, [mapped ancestor concept ids])}
+    link_flags      {(standard_concept_id, mondo_id): (n_unrelated, level, review)}
+                    the hierarchy test's flags on standard-exact links (guards-v3;
+                    level "flag" or "near", review as `guards.link_review`)
     """
     rungs: Rungs
     source_exact: dict = field(default_factory=dict)
@@ -148,6 +151,17 @@ class CodeLadder:
     hpo_exact: dict = field(default_factory=dict)
     climbed: dict = field(default_factory=dict)
     climb_via: dict = field(default_factory=dict)
+    link_flags: dict = field(default_factory=dict)
+
+    def flag_of(self, standard_concept_id, mondo_id, via=None):
+        """The flag (n_unrelated, level, review) a row inherits, or None: a
+        standard-exact row its own link's; a climbed row the highest-scoring flag among
+        the links (anchor, term) it climbed through."""
+        if via is None:
+            return self.link_flags.get((int(standard_concept_id), str(mondo_id)))
+        fs = [self.link_flags.get((int(a), str(mondo_id))) for a in via]
+        fs = [f for f in fs if f]
+        return max(fs, key=lambda f: f[0]) if fs else None
 
     def resolve(self, source_concept_id, standard_concept_id) -> Resolution | None:
         """The first rung (in precedence order, among those switched on) that resolves a
@@ -173,31 +187,36 @@ class CodeLadder:
 
         source:   source_concept_id, target_id, step, via, axis
         standard: standard_concept_id, target_id, step, via, axis, climb_level,
-                  climb_ancestor_ids
-        Only rungs switched on are emitted."""
+                  climb_ancestor_ids, flag_n_unrelated, flag_level, flag_review
+        Only rungs switched on are emitted. The flag columns are empty for rows that no
+        flagged link reaches (`flag_of`)."""
         import pandas as pd
         r = self.rungs
         src_rows = ([(c, t, 1, "source_exact", "mondo") for c, ts in
                      sorted(self.source_exact.items()) for t in sorted(ts)]
                     if r.source_exact else [])
         std_rows = []
+        none = (None, None, None)
         if r.standard_exact:
-            std_rows += [(c, t, 2, "standard_exact", "mondo", None, None) for c, ts in
-                         sorted(self.standard_exact.items()) for t in sorted(ts)]
+            std_rows += [(c, t, 2, "standard_exact", "mondo", None, None,
+                          *(self.flag_of(c, t) or none))
+                         for c, ts in sorted(self.standard_exact.items()) for t in sorted(ts)]
         if r.hpo_exact:
-            std_rows += [(c, t, 3, "hpo_exact", "hpo", None, None) for c, ts in
+            std_rows += [(c, t, 3, "hpo_exact", "hpo", None, None, *none) for c, ts in
                          sorted(self.hpo_exact.items()) for t in sorted(ts)]
         if r.climb:
             for c, ts in sorted(self.climbed.items()):
                 lev, ancs = self.climb_via.get(c, (None, []))
                 for t in ts:
                     std_rows.append((c, t, 4, "climbed", "mondo", lev,
-                                     " ".join(str(a) for a in ancs)))
+                                     " ".join(str(a) for a in ancs),
+                                     *(self.flag_of(c, t, via=ancs) or none)))
         src = pd.DataFrame(src_rows, columns=["source_concept_id", "target_id", "step",
                                               "via", "axis"])
         std = pd.DataFrame(std_rows, columns=["standard_concept_id", "target_id", "step",
                                               "via", "axis", "climb_level",
-                                              "climb_ancestor_ids"])
+                                              "climb_ancestor_ids", "flag_n_unrelated",
+                                              "flag_level", "flag_review"])
         return src, std
 
 

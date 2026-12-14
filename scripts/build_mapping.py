@@ -8,11 +8,15 @@ Runs on an AoU workbench Jupyter VM (no Spark): BigQuery does the joins, pandas 
 Outputs (all vocabulary-only: concept ids and Mondo / HPO ids, no patient data):
   <out>/<label>/ladder_source.tsv     source_concept_id -> Mondo term (rung 1)
   <out>/<label>/ladder_standard.tsv   standard_concept_id -> term (rungs 2-4) + climb provenance
+                                      + the hierarchy flag each row inherits
   <out>/<label>/guard_log.tsv         every mapping row a guard dropped
+  <out>/<label>/flags.tsv             every exact row the hierarchy test scored >= 3, with
+                                      its level (flag / near) and review state
   <out>/<label>/identity.json         the mapping identity tuple
   <out>/<label>/report.json           counts of codes and terms
   <out>/guard_comparison.json         (--compare-guards) codes moved by each guard alone
-                                      and by all of them, against guards off
+                                      and by all of them, against guards off, and
+                                      guards on against the guards-v2 behavior
 
 `--universe` bounds which standard concepts are climbed: `all` (every standard Condition
 concept, the default: a vocabulary-only table), or `condition_occurrence` /
@@ -37,7 +41,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from dataclasses import replace  # noqa: E402
 
-from aou_mondo.build import GUARD_SETTINGS, GUARDS_OFF, Guards, build_mapping  # noqa: E402
+from aou_mondo.build import (GUARD_COMPARISONS, GUARD_SETTINGS, GUARDS_OFF,  # noqa: E402
+                             HIERARCHY_MODES, Guards, build_mapping)
 from aou_mondo.identity import HPO_VERSION, MONDO_VERSION  # noqa: E402
 from aou_mondo.ladder import COUNT_SPACES, compare_ladders  # noqa: E402
 from aou_mondo.ontology import load_mondo  # noqa: E402
@@ -49,10 +54,11 @@ def write_build(b, d: Path):
     src.to_csv(d / "ladder_source.tsv", sep="\t", index=False)
     std.to_csv(d / "ladder_standard.tsv", sep="\t", index=False)
     b.guard_log.to_csv(d / "guard_log.tsv", sep="\t", index=False)
+    b.flags.to_csv(d / "flags.tsv", sep="\t", index=False)
     (d / "identity.json").write_text(json.dumps(b.identity.as_dict(), indent=2) + "\n")
     (d / "report.json").write_text(json.dumps(b.report, indent=2, default=str) + "\n")
     print(f"[build] {d}: {len(src)} source rows, {len(std)} standard rows, "
-          f"{len(b.guard_log)} guard drops")
+          f"{len(b.guard_log)} guard drops, {len(b.flags)} flag rows")
 
 
 _FLAGS = ("compare_guards", "hpo_first_only")
@@ -66,7 +72,8 @@ def config_argv(path) -> list[str]:
     known = {"out_dir": "out", "cdr": "cdr", "billing": "billing", "space": "space",
              "universe": "universe", "mondo_version": "mondo_version",
              "mondo_cache": "mondo_cache", "hpo_version": "hpo_version",
-             "hierarchy_min_unrelated": "hierarchy_min_unrelated", "guards": "guards",
+             "hierarchy_min_unrelated": "hierarchy_min_unrelated",
+             "hierarchy_mode": "hierarchy_mode", "guards": "guards",
              "compare_guards": "compare_guards", "hpo_first_only": "hpo_first_only"}
     out = []
     for key, opt in known.items():
@@ -98,10 +105,12 @@ def main(argv=None) -> int:
     ap.add_argument("--hpo-first-only", action="store_true",
                     help="one HPO term per SNOMED code (reproduces charmpheno:main exp 0120)")
     ap.add_argument("--hierarchy-min-unrelated", type=int, default=None)
+    ap.add_argument("--hierarchy-mode", choices=HIERARCHY_MODES, default="flag",
+                    help="flag (guards-v3) or drop (the guards-v2 behavior), for --guards on")
     ap.add_argument("--guards", choices=["on", "off"], default="on")
     ap.add_argument("--compare-guards", action="store_true",
-                    help="build with guards off, each guard alone, and all on; write the "
-                         "comparison against guards off")
+                    help="build with guards off, each guard alone, the guards-v2 "
+                         "behavior and all on; write the comparisons")
     a = ap.parse_args(argv)
     print(f"[build] options: {vars(a)}")
 
@@ -114,8 +123,9 @@ def main(argv=None) -> int:
     if rungs.hpo_exact:
         from aou_mondo.hpo import load_hpo_obo, xrefs_to_sssom
         hpo = xrefs_to_sssom(load_hpo_obo(a.hpo_version, "data/hpo"))
-    on = Guards() if a.hierarchy_min_unrelated is None else Guards(
-        hierarchy_min_unrelated=a.hierarchy_min_unrelated)
+    on = Guards(hierarchy_mode=a.hierarchy_mode)
+    if a.hierarchy_min_unrelated is not None:
+        on = replace(on, hierarchy_min_unrelated=a.hierarchy_min_unrelated)
     universe = None if a.universe == "all" else a.universe
     kw = dict(rungs=rungs, hpo_sssom=hpo, hpo_first_only=a.hpo_first_only,
               climb_universe=universe)
@@ -133,21 +143,30 @@ def main(argv=None) -> int:
             {k: v for k, v in b.report.items() if isinstance(v, int)}))
     if a.compare_guards:
         comparison = {}
-        for label in builds:
-            if label == "guards_off":
-                continue
-            d = compare_ladders(builds["guards_off"].ladder, builds[label].ladder)
+        pairs = ([("guards_off", lb) for lb in builds if lb != "guards_off"]
+                 + list(GUARD_COMPARISONS))
+        for before, after in pairs:
+            d = compare_ladders(builds[before].ladder, builds[after].ladder)
             changed = d.pop("changed")
             d["changed_codes"] = {str(c): [list(x) if x else None for x in v]
                                   for c, v in changed.items()}
-            comparison[label] = d
-            print(f"[compare] {label} vs guards_off, standard codes: " + json.dumps(
+            key = after if before == "guards_off" else f"{after}_vs_{before}"
+            comparison[key] = d
+            print(f"[compare] {after} vs {before}, standard codes: " + json.dumps(
                 {k: d[k] for k in ("unchanged", "retargeted", "lost", "gained")}))
         (out / "guard_comparison.json").write_text(json.dumps(comparison, indent=2) + "\n")
-    sus = builds[settings[-1][0]].report.get("snomed_suspects") or []
-    for r in sus:
-        print(f"[suspect] {r['mondo_id']} {r['mondo_label']} -> {r['standard_concept_id']} "
-              f"{r['standard_concept_name']} (unrelated {r['n_unrelated']})")
+    last = builds[settings[-1][0]]
+    print(f"[flags] {settings[-1][0]}: " + json.dumps(
+        {k: v for k, v in last.report.items() if k.startswith(("n_hierarchy", "hierarchy_",
+                                                               "n_flagged", "flagged_"))}))
+    # The review queue: flagged links nobody has reviewed, and SNOMED (declared) links,
+    # whose remedy is an xref exclusion.
+    f = last.flags
+    for r in f[(f["level"] == "flag") & f["review"].isin(["pending", "declared"])
+               & ~f["snomed_twin"].astype(bool)].itertuples():
+        print(f"[flag] {r.review} {r.mondo_id} {r.mondo_label} | {r.source_vocabulary_id} "
+              f"{r.source_concept_code} -> {r.standard_concept_id} {r.standard_concept_name}"
+              f" (unrelated {r.n_unrelated})")
     print(f"[build] identity: {builds[settings[-1][0]].identity.key()}")
     print(f"[build] done in {time.time() - t0:.0f}s")
     return 0

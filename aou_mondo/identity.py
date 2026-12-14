@@ -18,13 +18,22 @@ guards-v2 (2026-12-14): two curated exclusions added, reviewed from the hierarch
     SNOMED suspects: epilepsy with generalized tonic-clonic seizures -> SCTID 352818000
     ('Epilepsy'), TWIST1-related craniosynostosis -> SCTID 57219006 ('Craniosynostosis
     syndrome'). Experiment 2026-12-14-guards-one-at-a-time.
+guards-v3 (2026-12-14): the hierarchy-consistency test FLAGS instead of dropping
+    (`Guards.hierarchy_mode = "flag"`; "drop" reproduces v2). Its 24 effective v2 drops
+    were reviewed with the maintainer: 18 are dropped by the new curated 'Maps to'
+    exclusions (`guards.EXCLUDED_MAPS_TO`, a new guard "excluded_maps_to"), 6 are kept
+    (`guards.REVIEWED_KEEP_MAPS_TO`: anencephaly, macular degeneration, proteinuria,
+    ITP, cleft palate, syndactyly), so 6 links return relative to v2. Hierarchy scores
+    are now computed for every exact row, SNOMED rows included, and are published as
+    flags on the ladder tables. ADR 2026-12-14-hierarchy-test-flags-not-drops; report
+    2026-12-14-hierarchy-drop-review.
 """
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 
 PACKAGE_VERSION = "0.1.0"
-GUARD_VERSION = "guards-v2"
+GUARD_VERSION = "guards-v3"
 
 # The shared basis with the clinical paper (AGENTS.md "Version pins"). Changing one is
 # an ADR.

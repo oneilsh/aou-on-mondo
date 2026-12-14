@@ -4,6 +4,11 @@
 **Topic:** guards
 **Status:** Tentative
 
+> **Acted on 2026-12-14:** the review of the 24 effective drops found 18 over-broad and 6
+> correct equivalents. The test now flags rather than drops (guards-v3, ADR
+> [2026-12-14-hierarchy-test-flags-not-drops](../decisions/2026-12-14-hierarchy-test-flags-not-drops.md);
+> review [2026-12-14-hierarchy-drop-review](../reports/2026-12-14-hierarchy-drop-review.md)).
+
 **What the test computes.** For a mapping row of Mondo term m to standard concept t, the
 hierarchy-consistency test (`aou_mondo.guards.overbroad_exact_rows`) counts the Mondo terms
 whose own exact concepts SNOMED places under t, but which Mondo does not place under m. It

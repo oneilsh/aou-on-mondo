@@ -5,11 +5,24 @@ Ported from `charmpheno:claude/dismech-ribbon:charmpheno/charmpheno/mondo/native
 never a database handle, so its decisions can be tested and reported on directly.
 
   1. `drop_excluded_xrefs`: reviewed wrong Mondo `same_as` xrefs (`EXCLUDED_MONDO_XREFS`).
-  2. `overbroad_exact_rows`: the hierarchy-consistency test on non-SNOMED exact rows.
+  2. `overbroad_exact_rows` / `unrelated_counts`: the hierarchy-consistency test. Since
+     guards-v3 it FLAGS links for review (`link_review`) instead of dropping them; the
+     links reviewed as wrong are dropped through `EXCLUDED_MAPS_TO`, and the ones reviewed
+     as right are recorded in `REVIEWED_KEEP_MAPS_TO`. ADR
+     2026-12-14-hierarchy-test-flags-not-drops.
   3. `drop_ancestor_multimap_targets`: the multi-map guard on one-to-many 'Maps to'.
 
-The order the build applies them in is the CHARMPheno order: exclusions, then the
-hierarchy test, then the multi-map guard (`aou_mondo.build`).
+The build applies them in this order (`aou_mondo.build`): xref exclusions, hierarchy
+scores (computed on the mapping before the curated link exclusions, so scores do not
+depend on the review), curated 'Maps to' exclusions, multi-map guard.
+
+Two kinds of curated entry, because there are two kinds of error:
+
+- a WRONG XREF (Mondo says term = code, and it is not): `EXCLUDED_MONDO_XREFS` removes
+  the xref, so the code matches the term by neither exact step;
+- a WRONG 'MAPS TO' (the xref is right, but OMOP maps the code to a broader standard
+  concept): `EXCLUDED_MAPS_TO` removes only that standard-exact link, so the code still
+  matches the term directly (source-exact).
 
 API change from CHARMPheno: `overbroad_exact_rows` returns its SNOMED suspects in its
 result instead of stashing them on a function attribute.
@@ -56,10 +69,130 @@ def drop_excluded_xrefs(same_as_df, excluded=EXCLUDED_MONDO_XREFS):
 
 
 # --------------------------------------------------------------------------- #
-# 2. Hierarchy-consistency test                                                #
+# 2. Hierarchy-consistency test, and the reviewed links                        #
 # --------------------------------------------------------------------------- #
 HIERARCHY_MIN_UNRELATED = 10
 HIERARCHY_NEAR_FLOOR = 3
+
+# The curated 'Maps to' decisions, keyed (mondo_id, source vocabulary_id, source
+# concept_code, standard concept_id). Each link is: Mondo term -(Mondo same_as)->
+# source code -(OMOP 'Maps to')-> standard SNOMED concept. Standard concept ids are OMOP
+# ids (stable across OMOP releases); names are as in the CDR v9 vocabulary
+# (v5.0 30-AUG-24). Adding, moving or removing an entry bumps GUARD_VERSION.
+#
+# Review of 2026-12-14 (guards-v3): the 24 links the hierarchy test dropped under
+# guards-v1/v2 that changed the mapping (25 more were no-ops: the term reached the same
+# concept through its own SNOMED xref). Reviewed by concept name with the maintainer,
+# not by expert curation. Record: docs/reports/2026-12-14-hierarchy-drop-review.md;
+# experiment 2026-12-14-guards-one-at-a-time; ADR 2026-12-14-hierarchy-test-flags-not-drops.
+# Each entry: Mondo term | ICD-10-CM name | standard target, and why.
+EXCLUDED_MAPS_TO = frozenset({
+    # lymphocytic colitis | Lymphocytic colitis | Colitis: subtype -> class
+    ("MONDO:0000704", "ICD10CM", "K52.832", 4272488),
+    # cornea plana | Other congenital corneal malformations |
+    #   Congenital structural abnormality of cornea: broad class
+    ("MONDO:0000733", "ICD10CM", "Q13.4", 4134614),
+    # vertebral artery occlusion | Occlusion and stenosis of vertebral artery |
+    #   Finding of head and neck region: body-region context
+    ("MONDO:0001258", "ICD10CM", "I65.0", 255919),
+    #   ... | Disease of non-coronary systemic artery: broad class
+    ("MONDO:0001258", "ICD10CM", "I65.0", 43022059),
+    # gastrointestinal tularemia | Gastrointestinal tularemia |
+    #   Disorder of gastrointestinal tract: organ system (the case that motivated the test,
+    #   charmpheno:claude/dismech-ribbon exp 0137)
+    ("MONDO:0001916", "ICD10CM", "A21.3", 4000610),
+    # dystrophies primarily involving the RPE | (same) | Retinal dystrophy: subset -> parent
+    ("MONDO:0001924", "ICD10CM", "H35.54", 380395),
+    # anal margin basal cell carcinoma | Basal cell carcinoma of anal skin |
+    #   Basal cell carcinoma of skin: one site -> all sites
+    ("MONDO:0002940", "ICD10CM", "C44.510", 4112752),
+    # dermatophytosis of scalp or beard | Tinea barbae and tinea capitis |
+    #   Disorder of head: body-region context
+    ("MONDO:0002967", "ICD10CM", "B35.0", 4042836),
+    # periodontitis | Periodontosis | Periodontal disease: broad class. The xref itself is
+    #   loose (periodontosis is not periodontitis): report to Mondo.
+    ("MONDO:0005076", "ICD10CM", "K05.4", 134398),
+    # polyp | Polyp of female genital tract | Mass of female genital structure. The xref
+    #   itself is loose (generic polyp -> female genital polyp): report to Mondo.
+    ("MONDO:0005079", "ICD10CM", "N84", 4115107),
+    # multiple carboxylase deficiency | Biotin-dependent carboxylase deficiency |
+    #   Enzymopathy: broad class
+    ("MONDO:0015454", "ICD10CM", "D81.81", 442575),
+    # tick-borne encephalitis | Tick-borne viral encephalitis | Viral encephalitis
+    ("MONDO:0017572", "ICD10CM", "A84", 372547),
+    # osteochondrosis | Spinal osteochondrosis | Disorder of vertebral column
+    ("MONDO:0018381", "ICD10CM", "M42", 44782549),
+    # acute myelomonocytic leukemia M4 | Acute myelomonocytic leukemia |
+    #   Acute myeloid leukemia, disease: subtype -> parent
+    ("MONDO:0018871", "ICD10CM", "C92.5", 140352),
+    # congenital mitral valve insufficiency and/or stenosis | Congenital malformations of
+    #   aortic and mitral valves | Congenital anomaly of heart valve: all valves
+    ("MONDO:0019817", "ICD10CM", "Q23", 4322316),
+    # apocrine sweat gland disorder | Disorders of apocrine sweat glands |
+    #   Disorder of sweat gland: apocrine and eccrine
+    ("MONDO:0024467", "ICD10CM", "L75", 441655),
+    # indeterminate sex and/or pseudohermaphroditism | Indeterminate sex and
+    #   pseudohermaphroditism | Congenital malformation of genital organs: broad class
+    ("MONDO:0024665", "ICD10CM", "Q56", 76797),
+    # cystic fibrosis-related diabetes | Other specified diabetes mellitus |
+    #   Diabetes mellitus: broad class. The xref itself is loose (E13 is a catch-all):
+    #   report to Mondo.
+    ("MONDO:7770003", "ICD10CM", "E13", 201820),
+})
+
+# Links the hierarchy test flags that were reviewed and KEPT: the target is the disease's
+# own concept, which SNOMED subdivides more finely than Mondo (same review as above).
+# Recorded so a review is not repeated; the dashboard shows them as reviewed.
+REVIEWED_KEEP_MAPS_TO = frozenset({
+    ("MONDO:0000819", "ICD10CM", "Q00.0", 377368),     # anencephaly | Anencephalus
+    ("MONDO:0002175", "ICD10CM", "H35.3", 42537727),   # degeneration of macula and
+                                                       # posterior pole | Degeneration of
+                                                       # posterior pole of eye
+    ("MONDO:0003634", "ICD10CM", "R80", 75650),        # proteinuria | Proteinuria
+    ("MONDO:0008558", "ICD10CM", "D69.3", 4103532),    # autoimmune thrombocytopenic
+                                                       # purpura | Immune thrombocytopenia
+    ("MONDO:0016064", "ICD10CM", "Q35", 135923),       # cleft palate | Cleft palate
+    ("MONDO:0021002", "ICD10CM", "Q70", 4162283),      # syndactyly | Syndactyly
+})
+
+
+def maps_to_key(mondo_id, vocabulary_id, concept_code, standard_concept_id) -> tuple:
+    return (str(mondo_id), str(vocabulary_id), str(concept_code), int(standard_concept_id))
+
+
+def drop_excluded_maps_to(mapping_df, excluded=EXCLUDED_MAPS_TO):
+    """`mapping_df` (build_mondo_to_omop rows) minus the curated wrong 'Maps to' links.
+    Returns `(kept_df, dropped_df)`."""
+    bad = [maps_to_key(m, v, c, t) in excluded for m, v, c, t in
+           zip(mapping_df["mondo_id"], mapping_df["vocabulary_id"],
+               mapping_df["concept_code"], mapping_df["standard_concept_id"])]
+    keep = [not b for b in bad]
+    return mapping_df[keep], mapping_df[bad]
+
+
+def link_review(mondo_id, vocabulary_id, concept_code, standard_concept_id, *,
+                excluded=EXCLUDED_MAPS_TO, kept=REVIEWED_KEEP_MAPS_TO) -> str:
+    """The review state of one flagged link: `declared` (a SNOMED `same_as`: Mondo's own
+    equivalent, reviewed only through `EXCLUDED_MONDO_XREFS`), `excluded`, `kept`, or
+    `pending`."""
+    if str(vocabulary_id) == "SNOMED":
+        return "declared"
+    k = maps_to_key(mondo_id, vocabulary_id, concept_code, standard_concept_id)
+    return "excluded" if k in excluded else "kept" if k in kept else "pending"
+
+
+def unrelated_counts(pairs, subsumed_terms, parent_adj) -> dict:
+    """`{(mondo_id, standard_concept_id): n}`: for each (term m, target t), the number of
+    Mondo terms whose own exact concepts SNOMED places strictly under t but which Mondo
+    does not place under m. The hierarchy test's score; it depends only on (m, t)."""
+    anc = AncestorMemo(parent_adj)
+    out = {}
+    for m, tc in pairs:
+        m, tc = str(m), int(tc)
+        if (m, tc) not in out:
+            out[(m, tc)] = sum(1 for u in subsumed_terms.get(tc, ())
+                               if u != m and not anc.is_ancestor(m, u))
+    return out
 
 
 class OverbroadResult(NamedTuple):
@@ -72,7 +205,8 @@ class OverbroadResult(NamedTuple):
 def overbroad_exact_rows(rows, subsumed_terms, parent_adj, *,
                          min_unrelated=HIERARCHY_MIN_UNRELATED,
                          near_floor=HIERARCHY_NEAR_FLOOR) -> OverbroadResult:
-    """Hierarchy-consistency test on exact-map rows.
+    """Hierarchy-consistency test on exact-map rows, in DROP mode (guards-v1/v2; since
+    guards-v3 the build only flags, unless `Guards.hierarchy_mode == "drop"`).
 
     `rows` are `(mondo_id, source_vocabulary_id, source_concept_id,
     standard_concept_id)`. `subsumed_terms` is `{standard_concept_id t: {mondo_id}}`:
@@ -98,14 +232,19 @@ def overbroad_exact_rows(rows, subsumed_terms, parent_adj, *,
     SNOMED subdivides more finely than Mondo clears 3 (Down syndrome, acute kidney
     injury, ITP, acne were lost at 3). Default 10. `near_counts` reports every
     non-SNOMED row at or above `near_floor`, so the borderline band is visible and
-    the threshold is calibrated on data."""
+    the threshold is calibrated on data.
+
+    Limitation (insight 2026-12-14-hierarchy-test-measures-granularity-disagreement): the
+    score cannot tell an over-broad target from the disease's own concept that SNOMED
+    subdivides more finely than Mondo (osteoarthritis, proteinuria, cleft palate). Hence
+    flag-and-review in guards-v3."""
     rows = [(str(m), str(v), int(sc), int(tc)) for m, v, sc, tc in rows]
-    anc = AncestorMemo(parent_adj)
+    score = unrelated_counts([(m, tc) for m, _v, _sc, tc in rows], subsumed_terms,
+                             parent_adj)
     kept, dropped, near, suspects = [], [], {}, {}
     for r in rows:
         m, v, _sc, tc = r
-        n_un = sum(1 for u in subsumed_terms.get(tc, ())
-                   if u != m and not anc.is_ancestor(m, u))
+        n_un = score[(m, tc)]
         if v == "SNOMED":
             if n_un >= int(min_unrelated):
                 suspects[(m, tc)] = n_un

@@ -125,3 +125,8 @@ instead.
   - TWIST1-related craniosynostosis -> Craniosynostosis syndrome.
 
   Both were accepted by the maintainer and added as guards-v2 (2026-12-14).
+- **Follow-up (2026-12-14):** the 24 hierarchy drops that changed the mapping were reviewed
+  ([2026-12-14-hierarchy-drop-review](../../docs/reports/2026-12-14-hierarchy-drop-review.md)):
+  18 dropped by curated entry, 6 kept. The test now flags instead of dropping (guards-v3,
+  ADR [2026-12-14-hierarchy-test-flags-not-drops](../../docs/decisions/2026-12-14-hierarchy-test-flags-not-drops.md)).
+  The `only_hierarchy` setting here is `only_hierarchy_drop` from guards-v3 on.

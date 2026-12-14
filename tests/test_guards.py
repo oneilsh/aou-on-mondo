@@ -67,3 +67,30 @@ def test_curated_xref_exclusion_and_snomed_suspects():
     r = overbroad_exact_rows(rows, {777: {f"MONDO:{i}" for i in range(20, 32)}}, {})
     assert r.dropped == [] and r.kept == rows
     assert r.snomed_suspects == {("MONDO:9", 777): 12}
+
+
+def test_curated_maps_to_lists_are_well_formed_and_disjoint():
+    from aou_mondo.guards import EXCLUDED_MAPS_TO, REVIEWED_KEEP_MAPS_TO
+    assert len(EXCLUDED_MAPS_TO) == 18 and len(REVIEWED_KEEP_MAPS_TO) == 6
+    assert not EXCLUDED_MAPS_TO & REVIEWED_KEEP_MAPS_TO
+    for m, v, c, t in EXCLUDED_MAPS_TO | REVIEWED_KEEP_MAPS_TO:
+        assert m.startswith("MONDO:") and v == "ICD10CM" and isinstance(t, int)
+        assert v != "SNOMED"          # SNOMED xrefs are curated in EXCLUDED_MONDO_XREFS
+    # the motivating case: gastrointestinal tularemia -> Disorder of GI tract
+    assert ("MONDO:0001916", "ICD10CM", "A21.3", 4000610) in EXCLUDED_MAPS_TO
+
+
+def test_drop_excluded_maps_to_and_link_review():
+    from aou_mondo.guards import drop_excluded_maps_to, link_review
+    df = pd.DataFrame({"mondo_id": ["M:1", "M:1", "M:2"],
+                       "vocabulary_id": ["ICD10CM", "SNOMED", "ICD10CM"],
+                       "concept_code": ["A1", "s1", "B2"],
+                       "standard_concept_id": [10, 10, 20]})
+    bad = {("M:1", "ICD10CM", "A1", 10)}
+    kept, dropped = drop_excluded_maps_to(df, bad)
+    assert list(dropped["concept_code"]) == ["A1"] and len(kept) == 2
+    assert link_review("M:1", "ICD10CM", "A1", 10, excluded=bad, kept=set()) == "excluded"
+    assert link_review("M:1", "SNOMED", "s1", 10, excluded=bad, kept=set()) == "declared"
+    assert link_review("M:2", "ICD10CM", "B2", 20, excluded=bad,
+                       kept={("M:2", "ICD10CM", "B2", 20)}) == "kept"
+    assert link_review("M:2", "ICD10CM", "B2", 21, excluded=bad, kept=set()) == "pending"

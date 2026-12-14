@@ -3,7 +3,8 @@
 Each guard is checked by what it changes: with guards off the three documented failure
 modes appear (every pregnancy code climbs to peripartum CM, every DVT code to
 thrombophilia, tularemia captures GI-tract codes); with each guard on, its failure goes
-away and nothing else moves."""
+away and nothing else moves. Since guards-v3 the hierarchy test only flags the
+tularemia capture; it goes away when the link is curated into `excluded_maps_to`."""
 import pytest
 
 import synthetic as W
@@ -12,6 +13,7 @@ from aou_mondo.hpo import xrefs_to_sssom
 from aou_mondo.ladder import COUNT_SPACES, Rungs
 
 ON = Guards(hierarchy_min_unrelated=3)      # the synthetic GI capture has 3 unrelated
+TUL_GI = (W.TUL, "ICD10CM", "A21.3", W.C_GI)  # the tularemia -> GI-tract 'Maps to' link
 
 
 def _build(guards=ON, rungs=Rungs(), **kw):
@@ -51,18 +53,71 @@ def test_exclusion_removes_venous_thrombosis_from_both_exact_rungs():
     assert b.report["n_xref_excluded"] == 1
 
 
-def test_hierarchy_test_removes_the_tularemia_gi_capture():
-    b = _build(Guards(excluded_xrefs=False, hierarchy=True, multimap=False,
-                      hierarchy_min_unrelated=3))
+ONLY_HIER = dict(excluded_xrefs=False, excluded_maps_to=False, multimap=False)
+
+
+def test_hierarchy_drop_mode_removes_the_tularemia_gi_capture():
+    """The guards-v1/v2 behavior, kept for comparison."""
+    b = _build(Guards(**ONLY_HIER, hierarchy_mode="drop", hierarchy_min_unrelated=3))
     assert _std(b, W.C_GI) is None and _std(b, W.C_GI_OTHER) is None
     assert _std(b, W.C_G1) == ("standard_exact", (W.G1,))
     # the ICD code itself is still tularemia's own xref: source-exact keeps it
     assert b.ladder.resolve(W.I_A213, W.C_GI).targets == (W.TUL,)
     assert b.report["n_hierarchy_dropped"] == 1
+    assert set(b.guard_log["guard"]) == {"hierarchy"}
     # at the default threshold (10) the synthetic capture is kept and reported as near
-    b10 = _build(Guards(excluded_xrefs=False, hierarchy=True, multimap=False))
+    b10 = _build(Guards(**ONLY_HIER, hierarchy_mode="drop"))
     assert _std(b10, W.C_GI) == ("standard_exact", (W.TUL,))
     assert b10.report["n_hierarchy_near_kept"] == 1
+
+
+def test_hierarchy_flag_mode_keeps_the_link_and_flags_it():
+    b = _build(Guards(**ONLY_HIER, hierarchy_min_unrelated=3))
+    assert _std(b, W.C_GI) == ("standard_exact", (W.TUL,))
+    assert _std(b, W.C_GI_OTHER) == ("climbed", (W.TUL,))
+    assert len(b.guard_log) == 0 and b.report["n_hierarchy_dropped"] == 0
+    f = b.flags
+    assert len(f) == 1
+    r = f.iloc[0]
+    assert (r.mondo_id, r.source_concept_code, r.standard_concept_id) == (
+        W.TUL, "A21.3", W.C_GI)
+    assert (r.n_unrelated, r.level, r.review, bool(r.snomed_twin)) == (
+        3, "flag", "pending", False)
+    assert r.mondo_label == "tularemia" and r.standard_concept_name == "concept 5000"
+    # the flag rides on the ladder rows: the exact link, and the code climbing through it
+    _src, std = b.ladder.tables()
+    flagged = std[std["flag_level"].notna()].set_index("standard_concept_id")
+    assert set(flagged.index) == {W.C_GI, W.C_GI_OTHER}
+    assert flagged.loc[W.C_GI_OTHER, "flag_review"] == "pending"
+    assert flagged.loc[W.C_GI_OTHER, "flag_n_unrelated"] == 3
+    assert b.report["flagged_links_in_release_by_review"] == {"pending": 1}
+    # below the threshold the row is still listed, as "near"
+    b10 = _build(Guards(**ONLY_HIER))
+    assert list(b10.flags["level"]) == ["near"]
+    assert b10.report["n_flagged_links_in_release"] == 0
+
+
+def test_curated_maps_to_exclusion_drops_only_the_standard_link():
+    g = Guards(excluded_xrefs=False, multimap=False, hierarchy_min_unrelated=3)
+    b = _build(g, excluded_maps_to={TUL_GI})
+    assert _std(b, W.C_GI) is None and _std(b, W.C_GI_OTHER) is None
+    assert b.ladder.resolve(W.I_A213, W.C_GI).targets == (W.TUL,)   # xref stays
+    log = b.guard_log
+    assert list(log["guard"]) == ["excluded_maps_to"]
+    assert list(log["source_concept_code"]) == ["A21.3"]
+    assert b.report["n_maps_to_excluded"] == 1
+    # the score is computed before the exclusion, so the review is visible
+    assert list(b.flags["review"]) == ["excluded"]
+    assert b.ladder.link_flags == {}
+    # the curated keep list marks a flag as reviewed, and changes nothing else
+    k = _build(g, reviewed_keep_maps_to={TUL_GI}, excluded_maps_to=set())
+    assert list(k.flags["review"]) == ["kept"]
+    assert _std(k, W.C_GI) == ("standard_exact", (W.TUL,))
+
+
+def test_hierarchy_modes_are_checked():
+    with pytest.raises(ValueError):
+        Guards(hierarchy_mode="maybe")
 
 
 def test_all_guards_on_and_the_climb_ties():
@@ -70,8 +125,13 @@ def test_all_guards_on_and_the_climb_ties():
     assert _std(b, W.C_SKIN_TIE) == ("climbed", (W.PYO,))         # nested tie reduced
     assert _std(b, W.C_HYPOMG) == ("climbed", (W.SKIN,))
     assert b.ladder.climb_via[W.C_SKIN_TIE] == (1, [W.C_SKIN, W.C_PYO])
-    assert set(b.guard_log["guard"]) == {"excluded_xrefs", "hierarchy", "multimap"}
-    assert b.identity.guards == ("excluded_xrefs", "hierarchy@3", "multimap")
+    assert set(b.guard_log["guard"]) == {"excluded_xrefs", "multimap"}
+    assert b.identity.guards == ("excluded_xrefs", "hierarchy-flag@3", "excluded_maps_to",
+                                 "multimap")
+    assert Guards().names() == ("excluded_xrefs", "hierarchy-flag", "excluded_maps_to",
+                                "multimap")
+    assert Guards(hierarchy_mode="drop", excluded_maps_to=False).names() == (
+        "excluded_xrefs", "hierarchy-drop", "multimap")
 
 
 def test_source_exact_claims_a_decomposed_icd_record():
@@ -106,15 +166,24 @@ def test_identity_records_versions_and_switches():
     i = b.identity
     assert (i.mondo_version, i.omop_vocabulary_version) == ("synthetic", "v-synthetic")
     assert i.rungs == ("standard_exact", "climb")
-    assert "guards=guards-v2" in i.key() and "hpo=none" in i.key()
+    assert "guards=guards-v3" in i.key() and "hpo=none" in i.key()
     src, std = b.ladder.tables()
     assert len(src) == 0 and set(std["step"]) == {2, 4}
 
 
 def test_compare_ladders_counts_what_the_guards_moved():
     from aou_mondo.ladder import compare_ladders
-    d = compare_ladders(_build(GUARDS_OFF).ladder, _build().ladder)
-    # lost: PREG, GEST (multi-map), VT, DVT (exclusion), GI, GI_OTHER (hierarchy)
-    assert d["lost"] == 6 and d["gained"] == 0 and d["retargeted"] == 0
-    assert set(d["changed"]) == {W.C_PREG, W.C_GEST, W.C_VT, W.C_DVT, W.C_GI,
-                                 W.C_GI_OTHER}
+    off = _build(GUARDS_OFF).ladder
+    d = compare_ladders(off, _build().ladder)
+    # lost: PREG, GEST (multi-map), VT, DVT (exclusion); GI only flagged
+    assert d["lost"] == 4 and d["gained"] == 0 and d["retargeted"] == 0
+    assert set(d["changed"]) == {W.C_PREG, W.C_GEST, W.C_VT, W.C_DVT}
+    # with the GI link curated out, guards-v3 equals the guards-v2 behavior
+    v3 = _build(excluded_maps_to={TUL_GI}).ladder
+    v2 = _build(Guards(excluded_maps_to=False, hierarchy_mode="drop",
+                       hierarchy_min_unrelated=3)).ladder
+    d = compare_ladders(off, v3)
+    assert d["lost"] == 6 and set(d["changed"]) == {W.C_PREG, W.C_GEST, W.C_VT, W.C_DVT,
+                                                    W.C_GI, W.C_GI_OTHER}
+    assert compare_ladders(v2, v3)["unchanged"] == len(
+        set(v2.standard_exact) | set(v2.climbed))

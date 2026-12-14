@@ -23,18 +23,25 @@ def test_compare_guards_writes_every_setting_and_attributes_changes(monkeypatch,
     mod = _script(monkeypatch)
     assert mod.main(["--out", str(tmp_path), "--compare-guards",
                      "--hierarchy-min-unrelated", "3"]) == 0
-    for label in ("guards_off", "only_excluded_xrefs", "only_hierarchy", "only_multimap",
-                  "guards_on"):
+    labels = ("guards_off", "only_excluded_xrefs", "only_hierarchy_drop",
+              "only_excluded_maps_to", "only_multimap", "guards_v2_equivalent", "guards_on")
+    for label in labels:
         assert (tmp_path / label / "ladder_standard.tsv").exists()
+        assert (tmp_path / label / "flags.tsv").exists()
         assert json.loads((tmp_path / label / "identity.json").read_text())
     cmp = json.loads((tmp_path / "guard_comparison.json").read_text())
-    assert set(cmp) == {"only_excluded_xrefs", "only_hierarchy", "only_multimap",
-                        "guards_on"}
+    assert set(cmp) == set(labels[1:]) | {"guards_on_vs_guards_v2_equivalent"}
     assert set(cmp["only_multimap"]["changed_codes"]) == {str(W.C_PREG), str(W.C_GEST)}
-    assert cmp["guards_on"]["lost"] == 6
-    log = (tmp_path / "guards_on" / "guard_log.tsv").read_text()
+    assert cmp["guards_v2_equivalent"]["lost"] == 6
+    assert cmp["guards_on"]["lost"] == 4           # the GI capture is flagged, not dropped
+    assert cmp["guards_on_vs_guards_v2_equivalent"]["gained"] == 2
+    log = (tmp_path / "guards_v2_equivalent" / "guard_log.tsv").read_text()
     assert "tularemia" in log and "concept 5000" in log
-    assert "[compare] only_hierarchy" in capsys.readouterr().out
+    flags = (tmp_path / "guards_on" / "flags.tsv").read_text()
+    assert "tularemia" in flags and "pending" in flags
+    out = capsys.readouterr().out
+    assert "[compare] only_hierarchy_drop" in out
+    assert "[flag] pending MONDO:0000020 tularemia" in out
 
 
 def test_runner_config_sets_options_and_the_command_line_wins(monkeypatch, tmp_path):

@@ -27,3 +27,6 @@ the old reasoning readable as the historical record. Cross-reference by filename
   BigQuery SQL and pandas, not Spark, for the mapping build. (Was 0001.)
 - [2026-12-14-the-ladder-is-a-vocabulary-only-table](2026-12-14-the-ladder-is-a-vocabulary-only-table.md):
   the ladder is a vocabulary-only table; count spaces are rung settings. (Was 0002.)
+- [2026-12-14-hierarchy-test-flags-not-drops](2026-12-14-hierarchy-test-flags-not-drops.md):
+  the hierarchy test flags links for review; curated `EXCLUDED_MAPS_TO` /
+  `REVIEWED_KEEP_MAPS_TO` lists do the dropping (guards-v3).
