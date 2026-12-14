@@ -21,6 +21,8 @@ And in --out:
   review.json                           (strategy aou_mondo counted, with flags) the link-
                                         review queue: flagged links and their impact
                                         (`aou_mondo.review`; tripwire checked)
+  review.html                           the page with the release payload and the queue
+                                        embedded, for triage on the workbench
   strategies.json                       (several strategies) figures side by side
 
 `--guards off` alone is phase 1's equivalence configuration (handoff step 3).
@@ -203,14 +205,21 @@ def main(argv=None) -> int:
                               "cdr": getattr(vocab, "cdr", None),
                               **({"sample_pct": a.sample_pct} if a.sample_pct else {})},
             release=(r_on.cells, b_on.ladder),
-            unguarded=(off[1].cells, off[0].ladder) if off else None)
+            unguarded=(off[1].cells, off[0].ladder) if off else None,
+            guard_log=b_on.guard_log)
         R.assert_review_safe(review)
         (out / "review.json").write_text(json.dumps(review, ensure_ascii=False))
+        (out / "review.html").write_text(_inline_page(
+            r_on.payloads["mondo_usage.json"], review))
         rows = review["rows"]
         by = Counter((r["level"], r["review"]) for r in rows)
         print(f"[review] {len(rows)} flagged link rows: " + ", ".join(
             f"{lvl}/{rv} {n}" for (lvl, rv), n in sorted(by.items())))
         flagged = [r for r in rows if r["level"] == "flag" and r["impact"]]
+        gone = Counter((r["review"], ",".join(r.get("removed_by") or ["?"])) for r in rows
+                       if r.get("in_release") is False)
+        print("[review] rows whose link is not in the release (state, removed by): " +
+              (", ".join(f"{rv}/{g} {n}" for (rv, g), n in sorted(gone.items())) or "none"))
         print(f"[review] flag-level rows with codes riding on them: "
               f"{sum(1 for r in flagged if r['impact']['codes'])} of {len(flagged)}")
 
@@ -231,6 +240,23 @@ def main(argv=None) -> int:
                   f"0120 {json.dumps(ref)}")
     print(f"[usage] done in {time.time() - t0:.0f}s; wrote {out}")
     return 0
+
+
+def _inline_page(payload: dict, review: dict) -> str:
+    """The dashboard page with the release payload and the review queue embedded: one
+    file to open on the workbench (Jupyter: open it and choose "Trust HTML") for triage,
+    without a server. The Mondo axis only (the HPO axis is fetched, not embedded)."""
+    page = (Path(__file__).resolve().parent.parent / "dashboard" / "index.html").read_text()
+
+    def blob(d):                          # JSON inside <script>: no "</" may close it
+        return json.dumps(d, ensure_ascii=False).replace("</", "<\\/")
+    for tag, d in (("mondo-data", payload), ("review-data", review)):
+        old = f'<script id="{tag}" type="application/json">null</script>'
+        if page.count(old) != 1:
+            raise RuntimeError(f"dashboard/index.html: no single {tag} slot")
+        page = page.replace(old, f'<script id="{tag}" type="application/json">'
+                                 f'{blob(d)}</script>')
+    return page
 
 
 def _write_strategy(out: Path, b, run) -> None:

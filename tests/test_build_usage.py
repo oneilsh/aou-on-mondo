@@ -94,4 +94,7 @@ def test_build_usage_counts_strategies_and_writes_the_review_queue(monkeypatch, 
     assert st["aou_mondo_guards_off"]["guards"] == []
     out = capsys.readouterr().out
     assert "[review] 1 flagged link rows: near/pending 1" in out
+    page = (tmp_path / "review.html").read_text()
+    assert '<script id="review-data" type="application/json">{' in page
+    assert '<script id="mondo-data" type="application/json">{' in page
     assert "[strategy] aou_mondo_v2:" in out

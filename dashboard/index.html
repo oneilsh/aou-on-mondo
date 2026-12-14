@@ -444,6 +444,7 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
 <dialog class="queuedlg" id="queuedlg" aria-labelledby="queuedlg-h"></dialog>
 
 <script id="mondo-data" type="application/json">null</script>
+<script id="review-data" type="application/json">null</script>
 <script>
 "use strict";
 const CATS = [
@@ -549,7 +550,8 @@ async function boot(){
       const h=$("#brand-h1"); if(h) h.textContent="Counting Diagnoses: AllOfUs on Mondo + HPO";
     }catch(e){ DUAL=false; console.warn("[axes] hpo payload present but combine failed; Mondo-only",e); } }
   load(d);
-  REVIEW=await tryFetch(isSample?"review.sample.json":"review.json");
+  try{const raw=$("#review-data").textContent.trim(); if(raw&&raw!=="null") REVIEW=JSON.parse(raw);}catch(e){}
+  if(!REVIEW) REVIEW=await tryFetch(isSample?"review.sample.json":"review.json");
   initReview();
   console.log(DUAL?"[axes] mondo + hpo (one canvas)":"[axes] mondo only");
 }
@@ -1849,7 +1851,7 @@ const QF={states:new Set(["pending","declared"]),level:"flag",vocab:"",minScore:
 function initReview(){
   const b=$("#review-btn"); if(!b) return;
   if(!REVIEW||!(REVIEW.rows||[]).length){ b.hidden=true; return; }
-  const pend=REVIEW.rows.filter(r=>r.level==="flag"&&r.review==="pending").length;
+  const pend=REVIEW.rows.filter(r=>r.level==="flag"&&r.review==="pending"&&r.in_release!==false).length;
   $("#review-n").textContent=pend?`(${fmt(pend)} pending)`:"";
   b.hidden=false; b.onclick=()=>openQueue("");
 }
@@ -1929,7 +1931,7 @@ function renderQueue(){
       <td>${src}${nih}</td>
       <td>${ath(r.standard_concept_id)}${r.snomed_twin?`<div style="color:var(--muted);font-size:11px" title="the term also declares this SNOMED concept as same_as">SNOMED twin</div>`:""}</td>
       <td class="num">${fmt(r.n_unrelated)}<div style="color:var(--muted);font-size:11px">${esc(r.level)}</div></td>
-      <td><span class="rv" style="color:${FLAG_COLOR[r.review]}">⚑ ${esc(r.review)}</span>${r.in_release===false?`<div style="color:var(--muted);font-size:11px">not in release</div>`:""}</td>
+      <td><span class="rv" style="color:${FLAG_COLOR[r.review]}">⚑ ${esc(r.review)}</span>${r.in_release===false?`<div style="color:var(--muted);font-size:11px">not in release${(r.removed_by||[]).length?` · removed by ${esc(r.removed_by.join(", "))}`:""}</div>`:""}</td>
       <td class="num">${imp}</td>
       <td><select data-k="${esc(k)}" aria-label="Decision">${opts}</select></td>
       <td><input type="text" data-kr="${esc(k)}" value="${esc(d.reason||"")}" placeholder="reason" aria-label="Reason"></td></tr>`;}).join("");

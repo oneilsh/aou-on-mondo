@@ -75,3 +75,15 @@ def test_review_tripwire_rejects_a_raw_count():
 def test_review_rows_carry_no_concept_names():
     rv = R.review_payload(FLAGS.assign(standard_concept_name="licensed text"), meta={})
     assert all("standard_concept_name" not in r for r in rv["rows"])
+
+
+def test_rows_outside_the_release_name_the_guard_that_removed_them():
+    rel = Lad({500: {"MONDO:1"}, 501: {"MONDO:1"}}, {})
+    log = pd.DataFrame([("multimap", "MONDO:2", 14, 600), ("excluded_maps_to", "MONDO:2", 13, 600),
+                        ("excluded_xrefs", "MONDO:9", None, None)],
+                       columns=["guard", "mondo_id", "source_concept_id", "standard_concept_id"])
+    rv = R.review_payload(FLAGS, meta={}, release=(_cells([]), rel), guard_log=log)
+    by = {r["source_concept_code"]: r for r in rv["rows"]}
+    assert by["B3"]["removed_by"] == ["multimap"]
+    assert by["B2"]["removed_by"] == ["excluded_maps_to"]
+    assert "removed_by" not in by["A1"]

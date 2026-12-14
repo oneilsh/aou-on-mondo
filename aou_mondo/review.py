@@ -82,13 +82,23 @@ def link_impact(cells, climb_via, scores, min_cell: int = EGRESS_FLOOR) -> dict:
     return out
 
 
-def review_payload(flags_df, *, meta: dict, release=None, unguarded=None,
+def review_payload(flags_df, *, meta: dict, release=None, unguarded=None, guard_log=None,
                    min_cell: int = EGRESS_FLOOR) -> dict:
     """`review.json`: one row per flag row of the guards-on build, with its link's impact.
     `release` / `unguarded`: `(cells, ladder)` of the `aou_mondo` and
     `aou_mondo_guards_off` strategies (either may be None). A link in the release takes
     its impact from the release; an excluded link (absent from the release ladder) from
-    the unguarded strategy; otherwise impact is null."""
+    the unguarded strategy; otherwise impact is null. `guard_log` (the guards-on build's)
+    names, for a row whose link is not in the release, the guards that removed it
+    (`removed_by`): such a row needs no review, whatever its review state."""
+    removed: dict = {}
+    if guard_log is not None and len(guard_log):
+        for g, m, sc, tc in zip(guard_log["guard"], guard_log["mondo_id"],
+                                guard_log["source_concept_id"],
+                                guard_log["standard_concept_id"]):
+            if tc is None or tc != tc or sc is None or sc != sc:
+                continue
+            removed.setdefault((str(m), int(sc), int(tc)), set()).add(str(g))
     scores: dict = {}
     for m, tc, n in zip(flags_df["mondo_id"], flags_df["standard_concept_id"],
                         flags_df["n_unrelated"]):
@@ -117,6 +127,9 @@ def review_payload(flags_df, *, meta: dict, release=None, unguarded=None,
             impact, src = None, None
         row = {c: (None if _isna(v) else _plain(v)) for c, v in zip(REVIEW_COLUMNS, r)}
         row["in_release"] = k in alive if release is not None else None
+        if row["in_release"] is False:
+            row["removed_by"] = sorted(removed.get(
+                (str(r.mondo_id), int(r.source_concept_id), int(r.standard_concept_id)), ()))
         row["impact"] = dict(impact) if impact is not None else None
         row["impact_from"] = src
         rows.append(row)
