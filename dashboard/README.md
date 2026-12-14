@@ -13,6 +13,6 @@ midpoints, every aggregate a sum of published cells) and the mapping provenance.
   publishing.
 - View locally: `python3 -m http.server` in this folder, then http://localhost:8000/.
 
-Published from `main` by `.github/workflows/pages.yml`. Design and the work still to come
+Published from the default branch by `.github/workflows/pages.yml`. Design and the work still to come
 (flags and review, strategies, comparison):
 `docs/superpowers/specs/2026-12-14-usage-dashboard-strategies-and-review-design.md`.

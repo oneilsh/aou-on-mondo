@@ -4,7 +4,9 @@
 name: Dashboard (Pages)
 on:
   push:
-    branches: [main]
+    # The repository's default branch is the working branch for now; Pages' default
+    # environment rule allows deploys from the default branch only.
+    branches: [main, claude/cool-goodall-6tpuld]
     paths: ['dashboard/**', '.github/workflows/pages.yml']
   workflow_dispatch: {}
 permissions:

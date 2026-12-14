@@ -123,7 +123,7 @@ review in `docs/reports/`.
 - `scripts/`: runnable entry points (thin). `scripts/build_mapping.py` builds the ladder on
   the workbench; `scripts/build_usage.py` counts and writes the dashboard payloads.
 - `dashboard/`: the static page, the synthetic sample, and payloads committed after a
-  disclosure check; published to Pages from `main` by `.github/workflows/pages.yml`.
+  disclosure check; published to Pages from the default branch by `.github/workflows/pages.yml`.
 - `experiments/`: one folder per run (below).
 - `framework/`: the experiment runner and scaffolders, vendored from aou-research-template
   (`framework/README.md` records what was taken and what was changed).
