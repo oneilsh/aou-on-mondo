@@ -95,6 +95,9 @@ def load_hpo(version):
 
 
 def main(argv=None) -> int:
+    # the runner pipes our output through a sanitizing tee: flush line by line so progress
+    # shows while the BigQuery counting runs
+    sys.stdout.reconfigure(line_buffering=True)
     argv = list(sys.argv[1:] if argv is None else argv)
     if "--config" in argv:
         i = argv.index("--config")

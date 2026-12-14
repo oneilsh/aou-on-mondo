@@ -313,6 +313,8 @@ class BigQueryUsage:
         self._inline: dict = {}
         self._params: list = []
         self._target_of: dict = {}
+        self.gb_billed = 0.0          # bytes billed by this run's counting queries, in GB
+        self.n_queries = 0
 
     def table(self, name: str) -> str:
         from aou_mondo.counting import fill_tables
@@ -349,8 +351,18 @@ class BigQueryUsage:
         from aou_mondo.counting import fill_tables
         text = fill_tables(sql, self.table)
         ps = list(params) + (self._params if "@lc" in text else [])
-        df = self.client.query(text, job_config=self._bq.QueryJobConfig(
-            query_parameters=ps)).to_dataframe()
+        import sys
+        import time
+        t0 = time.time()
+        job = self.client.query(text, job_config=self._bq.QueryJobConfig(
+            query_parameters=ps))
+        df = job.to_dataframe()
+        gb = (getattr(job, "total_bytes_billed", None) or 0) / 1e9
+        self.gb_billed += gb
+        sys.stderr.write(f"[bq] query {self.n_queries + 1}: {gb:.1f} GB billed, "
+                         f"{time.time() - t0:.0f} s (run total {self.gb_billed:.1f} GB)\n")
+        sys.stderr.flush()
+        self.n_queries += 1
         if "target" in df.columns:
             df["target"] = [self._target_of[int(x)] for x in df["target"]]
         return df
