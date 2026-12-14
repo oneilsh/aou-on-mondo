@@ -6,10 +6,10 @@ import pytest
 from aou_mondo import review as R
 
 FLAGS = pd.DataFrame(
-    [("MONDO:1", "one", "ICD10CM", 11, "A1", 500, "c500", 12, "flag", False, "pending"),
-     ("MONDO:1", "one", "SNOMED", 12, "S1", 501, "c501", 4, "near", True, "declared"),
-     ("MONDO:2", "two", "ICD10CM", 13, "B2", 600, "c600", 15, "flag", False, "excluded"),
-     ("MONDO:2", "two", "ICD10CM", 14, "B3", 600, "c600", 15, "flag", False, "kept")],
+    [("MONDO:1", "one", "ICD10CM", 11, "A1", 500, 12, "flag", False, "pending"),
+     ("MONDO:1", "one", "SNOMED", 12, "S1", 501, 4, "near", True, "declared"),
+     ("MONDO:2", "two", "ICD10CM", 13, "B2", 600, 15, "flag", False, "excluded"),
+     ("MONDO:2", "two", "ICD10CM", 14, "B3", 600, 15, "flag", False, "kept")],
     columns=R.REVIEW_COLUMNS)
 
 
@@ -70,3 +70,8 @@ def test_review_tripwire_rejects_a_raw_count():
                 {"codes": 1, "diagnoses": 10, "persons": 3}):
         with pytest.raises(AssertionError):
             R.assert_review_safe({"rows": [{"impact": bad}]})
+
+
+def test_review_rows_carry_no_concept_names():
+    rv = R.review_payload(FLAGS.assign(standard_concept_name="licensed text"), meta={})
+    assert all("standard_concept_name" not in r for r in rv["rows"])

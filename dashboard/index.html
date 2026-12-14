@@ -255,6 +255,36 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
 .gmore text{fill:var(--accent);font-family:var(--mono);font-weight:700}
 .gmore:hover rect{fill:color-mix(in srgb,var(--accent) 34%,var(--surface))}
 .gicon{fill:none;stroke:#fff;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;opacity:.95}
+/* link flags (hierarchy test) and the review queue: glyph + colour, never colour alone */
+:root{--flag-pending:#c9372c;--flag-declared:#b7791f;--flag-kept:#6d7883;--flag-excluded:#98a2ab}
+:root[data-theme="dark"]{--flag-pending:#f0645a;--flag-declared:#e0a640;--flag-kept:#8a96a1;--flag-excluded:#6d7883}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--flag-pending:#f0645a;--flag-declared:#e0a640;--flag-kept:#8a96a1;--flag-excluded:#6d7883}}
+.gflag{font-weight:700;paint-order:stroke;stroke:var(--surface);stroke-width:2.6px;pointer-events:none}
+.flagmk{font-size:11px;margin-left:3px;cursor:help}
+.queuedlg{border:1px solid var(--border-strong);border-radius:12px;background:var(--surface);color:var(--ink);
+  padding:0;width:min(1200px,96vw);height:min(860px,92vh);box-shadow:var(--shadow)}
+.queuedlg[open]{display:flex;flex-direction:column}
+.queuedlg::backdrop{background:rgba(10,15,20,.45)}
+.queuedlg .qh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:14px 18px 8px;border-bottom:1px solid var(--border)}
+.queuedlg .qh h3{margin:0;font-size:16px}
+.queuedlg .qsub{color:var(--ink-2);font-size:12.5px;margin-top:3px}
+.queuedlg .qf{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--border);font-size:12.5px}
+.queuedlg .qf label{display:inline-flex;gap:5px;align-items:center;color:var(--ink-2)}
+.queuedlg .qf input[type=search],.queuedlg .qf input[type=text],.queuedlg .qf select,.queuedlg .qf input[type=number]{
+  font:inherit;background:var(--surface-2);color:var(--ink);border:1px solid var(--border);border-radius:6px;padding:3px 6px}
+.queuedlg .qb{overflow:auto;flex:1}
+.queuedlg table{font-size:12.5px}
+.queuedlg th{position:sticky;top:0;background:var(--surface);text-align:left;font-weight:600;color:var(--ink-2);
+  border-bottom:1px solid var(--border);padding:7px 8px;white-space:nowrap}
+.queuedlg td{border-bottom:1px solid var(--border);padding:6px 8px;vertical-align:top}
+.queuedlg td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.queuedlg td select,.queuedlg td input{font:inherit;font-size:12px;background:var(--surface-2);color:var(--ink);
+  border:1px solid var(--border);border-radius:6px;padding:2px 4px}
+.queuedlg td input{width:100%;min-width:140px}
+.queuedlg .rv{display:inline-block;border-radius:10px;padding:0 7px;font-size:11.5px;white-space:nowrap;
+  border:1px solid currentColor}
+.queuedlg .qfoot{padding:8px 18px;border-top:1px solid var(--border);color:var(--muted);font-size:12px;display:flex;gap:12px;align-items:center}
+.queuedlg tr.decided td{background:color-mix(in srgb,var(--accent) 6%,transparent)}
 .grare{fill:#f5b301;font-weight:700;paint-order:stroke;stroke:var(--surface);stroke-width:2.6px;pointer-events:none}
 /* per-node menu dot (hover, or right-click anywhere on the node) */
 .gmenu{opacity:0;pointer-events:none;transition:opacity .12s;cursor:pointer}
@@ -352,9 +382,10 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
   <header class="top">
     <div class="brand">
       <h1 id="brand-h1">Counting Diagnoses: AllOfUs on Mondo</h1>
-      <p>Diagnosis counts from the AllOfUs EHR database (v8) mapped to the Mondo disease and HPO phenotype ontologies. Counts are of diagnoses (a participant with a given source code, counted once); each code's count is shown as the middle of its 20-wide range (1&ndash;20 as 10, 21&ndash;40 as 30, &hellip;), and totals add those up. Similar counts may be found at the <a href="https://databrowser.researchallofus.org/" target="_blank" rel="noopener">AllOfUs Public Data Browser</a>. <span id="interim-note" hidden><b>Interim data:</b> some exact counts are temporarily shown as ranges, and the rolled-up view shows a bracket, while a stricter small-cell protection is applied; full detail returns with the next data refresh. </span><span class="mtip" tabindex="0">Methods details<span class="tip" role="tooltip"><span>Each participant's coded conditions in the AllOfUs <em>condition_occurrence</em> table are routed to a single best-home term by a ladder, taking the most specific reachable: (1) the <em>source</em> code (e.g. ICD) is one of a Mondo term's <em>same&nbsp;as</em> cross-references; else (2) its standardized SNOMED concept maps to a Mondo term via OMOP <em>Maps&nbsp;to</em>; else (3) the concept is an exact <b>HPO</b> phenotype term (used when Mondo has no specific term); else (4) it is rolled up the SNOMED hierarchy to the nearest Mondo ancestor. Mondo (diseases) is preferred, so HPO (phenotypes) claims only what Mondo would otherwise over-generalize &mdash; headache, nausea, lab abnormalities, and the like. Each count is of <em>diagnoses</em>: a participant with a given source code, counted once however often it was recorded. A term's count adds up its codes' counts, and its named / climbed-only split adds up the codes of each kind. Each code's count is shown as the middle of its 20-wide range &mdash; 1&ndash;20 as <b>10*</b>, 21&ndash;40 as 30, 41&ndash;60 as 50, and so on, the same ranges the AllOfUs Data Browser uses &mdash; and every total adds those values up.</span><span>The two ontologies are drawn together but <b>unlinked</b>: Mondo diseases grow rightward from the center, HPO phenotypes leftward, their roots meeting in the middle. Both keep their real branch structure &mdash; a grouping term with no code of its own is retained when it is a genuine <em>branch point</em> (two or more children lead to used terms); purely linear pass-through levels are collapsed.</span><span>A single coded condition can legitimately reach several terms in one ontology at once — its SNOMED concept is shared by several terms (OMOP's ICD&rarr;SNOMED <em>Maps&nbsp;to</em> is one-to-many), or it rolled up to several equally-near ancestors in Mondo's poly-hierarchy. So a term's own count answers "how many participants touch this term," and these per-term counts are not meant to be added together. A subtree roll-up adds the diagnoses of every term beneath it, counting each source code once even when it reaches several of those terms.</span><span>Two node-size views are available. <em>Per-term</em> sizes each node by its own count, so a broad classification can look small while its specific children are large. <em>Rolled up</em> sizes each node by its subtree's diagnoses.</span><span>In a term's panel each source code is marked by the ladder step that placed it &mdash; <b style="color:var(--step1)">&equiv;</b>&nbsp;same-as, <b style="color:var(--step2)">&rarr;</b>&nbsp;via SNOMED, <b style="color:var(--step3)">&#9670;</b>&nbsp;HPO, <b style="color:var(--step4)">&uarr;</b>&nbsp;climbed &mdash; and clicking a code opens its mapping path, with each concept linked to Athena. The <em>Count</em> toggle splits each term's patients into those with at least one code that names the term (steps 1&ndash;3) and those reached only by climbing (step 4).</span><span><b>Note that many Mondo disease entries do not have corresponding codes that would be found in an EHR; others do, but there is no direct mapping between them. Small counts or counts of 0 should thus be interpreted as absence of evidence, rather than evidence of absence.</b></span></span></span></p>
+      <p>Diagnosis counts from the AllOfUs EHR database mapped to the Mondo disease and HPO phenotype ontologies. Counts are of diagnoses (a participant with a given source code, counted once); each code's count is shown as the middle of its 20-wide range (1&ndash;20 as 10, 21&ndash;40 as 30, &hellip;), and totals add those up. Similar counts may be found at the <a href="https://databrowser.researchallofus.org/" target="_blank" rel="noopener">AllOfUs Public Data Browser</a>. <span id="interim-note" hidden><b>Interim data:</b> some exact counts are temporarily shown as ranges, and the rolled-up view shows a bracket, while a stricter small-cell protection is applied; full detail returns with the next data refresh. </span><span class="mtip" tabindex="0">Methods details<span class="tip" role="tooltip"><span>Each participant's coded conditions in the AllOfUs <em>condition_occurrence</em> table are routed to a single best-home term by a ladder, taking the most specific reachable: (1) the <em>source</em> code (e.g. ICD) is one of a Mondo term's <em>same&nbsp;as</em> cross-references; else (2) its standardized SNOMED concept maps to a Mondo term via OMOP <em>Maps&nbsp;to</em>; else (3) the concept is an exact <b>HPO</b> phenotype term (used when Mondo has no specific term); else (4) it is rolled up the SNOMED hierarchy to the nearest Mondo ancestor. Mondo (diseases) is preferred, so HPO (phenotypes) claims only what Mondo would otherwise over-generalize &mdash; headache, nausea, lab abnormalities, and the like. Each count is of <em>diagnoses</em>: a participant with a given source code, counted once however often it was recorded. A term's count adds up its codes' counts, and its named / climbed-only split adds up the codes of each kind. Each code's count is shown as the middle of its 20-wide range &mdash; 1&ndash;20 as <b>10*</b>, 21&ndash;40 as 30, 41&ndash;60 as 50, and so on, the same ranges the AllOfUs Data Browser uses &mdash; and every total adds those values up.</span><span>The two ontologies are drawn together but <b>unlinked</b>: Mondo diseases grow rightward from the center, HPO phenotypes leftward, their roots meeting in the middle. Both keep their real branch structure &mdash; a grouping term with no code of its own is retained when it is a genuine <em>branch point</em> (two or more children lead to used terms); purely linear pass-through levels are collapsed.</span><span>A single coded condition can legitimately reach several terms in one ontology at once — its SNOMED concept is shared by several terms (OMOP's ICD&rarr;SNOMED <em>Maps&nbsp;to</em> is one-to-many), or it rolled up to several equally-near ancestors in Mondo's poly-hierarchy. So a term's own count answers "how many participants touch this term," and these per-term counts are not meant to be added together. A subtree roll-up adds the diagnoses of every term beneath it, counting each source code once even when it reaches several of those terms.</span><span>Two node-size views are available. <em>Per-term</em> sizes each node by its own count, so a broad classification can look small while its specific children are large. <em>Rolled up</em> sizes each node by its subtree's diagnoses.</span><span>In a term's panel each source code is marked by the ladder step that placed it &mdash; <b style="color:var(--step1)">&equiv;</b>&nbsp;same-as, <b style="color:var(--step2)">&rarr;</b>&nbsp;via SNOMED, <b style="color:var(--step3)">&#9670;</b>&nbsp;HPO, <b style="color:var(--step4)">&uarr;</b>&nbsp;climbed &mdash; and clicking a code opens its mapping path, with each concept linked to Athena. The <em>Count</em> toggle splits each term's patients into those with at least one code that names the term (steps 1&ndash;3) and those reached only by climbing (step 4).</span><span><b>Note that many Mondo disease entries do not have corresponding codes that would be found in an EHR; others do, but there is no direct mapping between them. Small counts or counts of 0 should thus be interpreted as absence of evidence, rather than evidence of absence.</b></span></span></span></p>
     </div>
     <div class="toolbar">
+      <button class="btn" id="review-btn" hidden title="Link review queue: standard-exact links the hierarchy test flagged, with what rides on them">⚑ Review <span id="review-n"></span></button>
       <button class="btn ic" id="theme" title="Toggle theme" aria-label="Toggle color theme">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v3M12 20v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M1 12h3M20 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
     </div>
@@ -410,6 +441,7 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
 <div class="ctx-menu" id="ctxmenu" hidden></div>
 <div class="tip" id="tip"></div>
 <dialog class="pathdlg" id="pathdlg" aria-labelledby="pathdlg-h"><div id="pathdlg-body"></div></dialog>
+<dialog class="queuedlg" id="queuedlg" aria-labelledby="queuedlg-h"></dialog>
 
 <script id="mondo-data" type="application/json">null</script>
 <script>
@@ -505,8 +537,9 @@ function promoteSpineRoot(nodes, rid){
 async function boot(){
   let d=null;
   try{const raw=$("#mondo-data").textContent.trim(); if(raw&&raw!=="null") d=JSON.parse(raw);}catch(e){}
+  let isSample=false;
   if(!d) d=await tryFetch("mondo_usage.json");
-  if(!d) d=await tryFetch("mondo_usage.sample.json");
+  if(!d){ d=await tryFetch("mondo_usage.sample.json"); isSample=!!d; }
   if(!d){document.querySelector(".panel").innerHTML=
     '<div class="hint">No data found. Place a <code>mondo_usage.json</code> next to this page (or the bundled <code>mondo_usage.sample.json</code>).</div>';return;}
   const hpo=await tryFetch("hpo_usage.json");
@@ -516,6 +549,8 @@ async function boot(){
       const h=$("#brand-h1"); if(h) h.textContent="Counting Diagnoses: AllOfUs on Mondo + HPO";
     }catch(e){ DUAL=false; console.warn("[axes] hpo payload present but combine failed; Mondo-only",e); } }
   load(d);
+  REVIEW=await tryFetch(isSample?"review.sample.json":"review.json");
+  initReview();
   console.log(DUAL?"[axes] mondo + hpo (one canvas)":"[axes] mondo only");
 }
 async function tryFetch(u){try{const r=await fetch(u);if(!r.ok)return null;return await r.json();}catch(e){return null;}}
@@ -1313,6 +1348,7 @@ function buildNode(id,n){
   pl.appendChild(svgEl("path",{class:"gplus-sign"}));
   g.appendChild(pl);
   const rm=svgEl("text",{class:"grare","text-anchor":"middle",opacity:0}); rm.textContent="✦"; g.appendChild(rm);
+  const fm=svgEl("text",{class:"gflag","text-anchor":"middle",opacity:0}); fm.textContent="⚑"; g.appendChild(fm);
   const mn=svgEl("g",{class:"gmenu"});                  // hover menu dot (top-right)
   mn.appendChild(svgEl("circle",{class:"gmenu-bg",r:7.5,cx:0,cy:0}));
   for(const dx of [-3,0,3]) mn.appendChild(svgEl("circle",{class:"gmenu-dots",r:1,cx:dx,cy:0}));
@@ -1332,7 +1368,8 @@ function buildNode(id,n){
     gNodeDrag={id,startY:e.clientY,moved:false}; });
   g.addEventListener("mouseenter",()=>{ if(!gNodeDrag) peekOn(id); });
   g.addEventListener("mousemove",e=>{ if(gNodeDrag&&gNodeDrag.moved)return;
-    showTip(e,`${byId.get(id).label} · ${graphCountText(id)||'0'}`);});
+    const fl=byId.get(id).flag;
+    showTip(e,`${byId.get(id).label} · ${graphCountText(id)||'0'}`+(fl?`\n⚑ ${flagWords(fl)}`:""));});
   g.addEventListener("mouseleave",()=>{hideTip();peekOff();});
   return g;
 }
@@ -1360,6 +1397,11 @@ function updateNode(g,id,n,c){
   rm.setAttribute("x",-bx); rm.setAttribute("y",-by+4);
   rm.setAttribute("font-size",Math.max(10,Math.min(15,c.r*0.9)));
   g.querySelector(".gmenu").setAttribute("transform",`translate(${bx},${-by})`);
+  const fm=g.querySelector(".gflag"), fl=n.flag;     // badge only at level "flag"; "near" on hover
+  fm.setAttribute("opacity",fl&&fl.level==="flag"?1:0);
+  if(fl){ fm.setAttribute("fill",FLAG_COLOR[fl.review]||"var(--muted)");
+    fm.setAttribute("x",-bx); fm.setAttribute("y",by+4);
+    fm.setAttribute("font-size",Math.max(10,Math.min(14,c.r*0.85))); }
 }
 function applyGT(g){if(g)g.setAttribute("transform",`translate(${gz.x},${gz.y}) scale(${gz.k})`);}
 function graphFit(){
@@ -1544,6 +1586,7 @@ function select(id,quiet){
       <button class="close" id="dfocus" title="Focus this node in the graph" aria-label="Focus in graph" style="font-size:15px">⌖</button>
       <button class="close" aria-label="Close">×</button></div></div><div class="body">`;
   html+=`<span class="pill" style="color:${cat.color};background:color-mix(in srgb,${cat.color} 15%,transparent)">${cat.label}</span>`;
+  if(n.flag) html+=` <span class="pill" style="color:${FLAG_COLOR[n.flag.review]};background:color-mix(in srgb,${FLAG_COLOR[n.flag.review]} 14%,transparent);cursor:pointer" data-queue="${esc(n.id)}" title="Open this term's links in the review queue">⚑ ${esc(flagWords(n.flag))}</span>`;
   if(n.rare) html+=` <span class="pill" style="color:var(--rare);background:color-mix(in srgb,var(--rare) 15%,transparent)" title="Mondo rare-disease designation">✦ rare · ${(n.rare_src||["Mondo"]).join(", ")}</span>`;
   html+=`<dl class="kv" style="margin-top:14px">
     <dt>${CELLS?"Diagnoses":"Patients"}${partLbl}</dt><dd style="font-size:15px;color:${n.state==="reported"?cat.color:"var(--ink)"}">${disp}${withheldWhy}${CELLS&&n.imputed?`<div style="font-size:11.5px;color:var(--muted);margin-top:2px">* includes ${fmt(n.imputed)} code${n.imputed===1?"":"s"} with 1–20 diagnoses, each shown as 10</div>`:""}</dd>
@@ -1582,6 +1625,7 @@ function select(id,quiet){
   inner.querySelector(".close[aria-label='Close']").onclick=closeDrawer;
   const df=inner.querySelector("#dfocus"); if(df) df.onclick=()=>focusNode(id);
   inner.querySelectorAll("[data-goto]").forEach(a=>a.onclick=()=>{const t=a.getAttribute("data-goto");select(t);});
+  inner.querySelectorAll("[data-queue]").forEach(a=>a.onclick=()=>openQueue(a.getAttribute("data-queue")));
   renderGraph();
   // (pan-to-center on select intentionally disabled — the view stays put)
   if(!quiet && matchMedia("(max-width:900px)").matches) $("#drawer").scrollIntoView({behavior:"smooth",block:"nearest"});
@@ -1670,7 +1714,7 @@ function sourceCatalogRow(n){
   const link=c=>{const st=stepOf(c), S=STEPS[st];
     const href=c.id?athena(c.id):athenaSearch(c.code);
     const v=c.n!=null?(c.n===10?"10*":fmt(c.n)):c.band;     // diagnoses (cells) or legacy band
-    const b=v?` <span style="font-size:10px;color:var(--muted)">${v}</span>`:"";
+    const b=(v?` <span style="font-size:10px;color:var(--muted)">${v}</span>`:"")+codeFlagMark(c);
     const mk=`<span class="stepmk" style="color:${S.color}" aria-hidden="true">${S.mk}</span>`;
     const t=`${c.vocab} ${esc(String(c.code))}`;
     // click opens the mapping-path dialog (name, step, path, links out); the href stays
@@ -1752,6 +1796,7 @@ function openPathDialog(n,c){
     return h.id!=null?`<a class="hop" href="${athena(h.id)}" target="_blank" rel="noopener" title="Open in Athena">${t}</a>${nm}`:`<span class="hop">${t}</span>${nm}`;
   };
   const notes=[];
+  if(c.flag) notes.push(`<span style="color:${FLAG_COLOR[c.flag[2]]}">⚑</span> This code ${st===4?"climbed through":"resolves through"} a standard-exact link the hierarchy-consistency test flagged: ${esc(flagWords({n:c.flag[0],level:c.flag[1],review:c.flag[2]}))}. <a href="#" data-queue="${esc(n.id)}">Open in the review queue</a>.`);
   if(c.path_ambiguous) notes.push("This is one of several equally short SNOMED paths; the one with the lowest concept ids is shown.");
   if(c.multi_std) notes.push("This code maps to more than one standard SNOMED concept; the path through the most common one is shown.");
   notes.push("SNOMED&nbsp;CT&reg; concept names are licensed, so they are not shown here; each SNOMED link opens the concept in Athena.");
@@ -1768,6 +1813,7 @@ function openPathDialog(n,c){
     nihName(v,code).then(nm=>{ if(nm) sp.textContent=nm; });
   }
   $("#pathdlg-x").onclick=()=>dlg.close();
+  body.querySelectorAll("[data-queue]").forEach(a=>a.onclick=e=>{e.preventDefault(); dlg.close(); openQueue(a.getAttribute("data-queue"));});
   hideTip(); dlg.showModal();
 }
 (function(){
@@ -1782,6 +1828,147 @@ function openPathDialog(n,c){
     e.preventDefault(); openPathDialog(n,c);
   });
 })();
+// ---- link flags and the review queue (dashboard phase 2) --------------------------------
+// review.json (beside the payload): one row per flagged link of the guards-on build, with its
+// impact (codes resolving through it and the sum of their published cells). Decisions are
+// kept in this browser (localStorage) and exported as a TSV, the review record
+// (spec "Decisions and the export"). Nothing is sent anywhere.
+let REVIEW=null;
+const FLAG_COLOR={pending:"var(--flag-pending)",declared:"var(--flag-declared)",kept:"var(--flag-kept)",excluded:"var(--flag-excluded)"};
+const FLAG_STATES=["pending","declared","kept","excluded"];
+const DECISIONS=[["","—"],["exclude_maps_to","Exclude this Maps to"],["exclude_xref","Exclude this xref"],["keep","Keep"],["undecided","Undecided"]];
+const RV_KEY="aou-mondo-review-v1", RV_WHO="aou-mondo-reviewer";
+const flagWords=f=>`${f.level==="flag"?"flagged":"near flag"} link · ${f.review} · score ${f.n}`;
+function codeFlagMark(c){ if(!c.flag) return "";
+  const [nU,lvl,rv]=c.flag;
+  return `<span class="flagmk" style="color:${FLAG_COLOR[rv]};opacity:${lvl==="flag"?1:.55}" title="${esc(flagWords({n:nU,level:lvl,review:rv}))}" aria-label="${esc(flagWords({n:nU,level:lvl,review:rv}))}">⚑</span>`;}
+const rowKey=r=>[r.mondo_id,r.source_vocabulary_id,r.source_concept_code,r.standard_concept_id].join("|");
+function loadDecisions(){ try{return JSON.parse(localStorage.getItem(RV_KEY)||"{}");}catch(e){return {};} }
+function saveDecisions(d){ try{localStorage.setItem(RV_KEY,JSON.stringify(d));}catch(e){} }
+const QF={states:new Set(["pending","declared"]),level:"flag",vocab:"",minScore:0,q:"",term:"",decided:"all",sort:"impact"};
+function initReview(){
+  const b=$("#review-btn"); if(!b) return;
+  if(!REVIEW||!(REVIEW.rows||[]).length){ b.hidden=true; return; }
+  const pend=REVIEW.rows.filter(r=>r.level==="flag"&&r.review==="pending").length;
+  $("#review-n").textContent=pend?`(${fmt(pend)} pending)`:"";
+  b.hidden=false; b.onclick=()=>openQueue("");
+}
+function impactScore(r){ return ((r.impact&&r.impact.diagnoses)||0)*(r.n_unrelated||0); }
+function queueRows(){
+  const dec=loadDecisions(), q=QF.q.trim().toLowerCase();
+  let rows=REVIEW.rows.filter(r=>
+    (QF.term?r.mondo_id===QF.term:true) &&
+    (QF.term||QF.states.has(r.review)) &&
+    (QF.level==="all"||r.level===QF.level) &&
+    (!QF.vocab||r.source_vocabulary_id===QF.vocab) &&
+    (r.n_unrelated>=QF.minScore) &&
+    (QF.decided==="all"||(QF.decided==="decided")===!!(dec[rowKey(r)]&&dec[rowKey(r)].decision)) &&
+    (!q||(r.mondo_label||"").toLowerCase().includes(q)||r.mondo_id.toLowerCase().includes(q)
+       ||String(r.source_concept_code).toLowerCase().includes(q)||String(r.standard_concept_id).includes(q)));
+  const by={impact:(a,b)=>impactScore(b)-impactScore(a),
+            score:(a,b)=>b.n_unrelated-a.n_unrelated,
+            diagnoses:(a,b)=>((b.impact||{}).diagnoses||0)-((a.impact||{}).diagnoses||0),
+            term:(a,b)=>(a.mondo_label||"").localeCompare(b.mondo_label||"")}[QF.sort];
+  return rows.sort((a,b)=>by(a,b)||a.mondo_id.localeCompare(b.mondo_id));
+}
+function openQueue(term){
+  if(!REVIEW) return;
+  QF.term=term||"";
+  const dlg=$("#queuedlg");
+  const vocabs=[...new Set(REVIEW.rows.map(r=>r.source_vocabulary_id))].sort();
+  const counts={}; for(const r of REVIEW.rows) if(r.level==="flag") counts[r.review]=(counts[r.review]||0)+1;
+  const meta=REVIEW.meta||{};
+  dlg.innerHTML=`<div class="qh"><div><h3 id="queuedlg-h">⚑ Link review queue${meta.sample?' <span style="color:var(--flag-pending);font-size:12px">SAMPLE DATA</span>':""}</h3>
+      <div class="qsub">Standard-exact links (term ← source code → SNOMED concept) that the hierarchy-consistency test flagged. Score = Mondo terms SNOMED places under the concept that Mondo does not place under the term. Impact = codes resolving through the link (exact or climbed) and the sum of their published diagnosis counts. Flag level: ${FLAG_STATES.map(s=>`<span style="color:${FLAG_COLOR[s]}">⚑ ${s} ${fmt(counts[s]||0)}</span>`).join(" · ")}. Guard version ${esc(String((meta.identity||{}).guard_version||"?"))}.</div></div>
+      <button class="close" id="queuedlg-x" aria-label="Close">×</button></div>
+    <div class="qf">
+      <span id="qf-term"></span>
+      <span>${FLAG_STATES.map(s=>`<label><input type="checkbox" data-st="${s}" ${QF.states.has(s)?"checked":""}><span style="color:${FLAG_COLOR[s]}">⚑</span>${s}</label>`).join(" ")}</span>
+      <label>level <select id="qf-level"><option value="flag">flag</option><option value="all">flag + near</option></select></label>
+      <label>vocabulary <select id="qf-vocab"><option value="">all</option>${vocabs.map(v=>`<option>${esc(v)}</option>`).join("")}</select></label>
+      <label>score ≥ <input type="number" id="qf-min" min="0" step="1" style="width:5em" value="${QF.minScore}"></label>
+      <label>show <select id="qf-dec"><option value="all">all</option><option value="undecided">no decision yet</option><option value="decided">decided</option></select></label>
+      <label>sort <select id="qf-sort"><option value="impact">impact × score</option><option value="diagnoses">impact</option><option value="score">score</option><option value="term">term</option></select></label>
+      <label><input type="search" id="qf-q" placeholder="term, code or concept…" value="${esc(QF.q)}"></label>
+    </div>
+    <div class="qb" id="qb"></div>
+    <div class="qfoot"><label>Reviewer <input type="text" id="qf-who" style="width:12em"></label>
+      <button class="btn sm" id="qf-export">Export decisions (TSV)</button>
+      <span id="qf-count"></span><span class="grow" style="flex:1"></span>
+      <span>Decisions stay in this browser until exported.</span></div>`;
+  $("#qf-level").value=QF.level; $("#qf-vocab").value=QF.vocab; $("#qf-dec").value=QF.decided; $("#qf-sort").value=QF.sort;
+  try{$("#qf-who").value=localStorage.getItem(RV_WHO)||"";}catch(e){}
+  $("#qf-who").oninput=e=>{try{localStorage.setItem(RV_WHO,e.target.value);}catch(err){}};
+  dlg.querySelectorAll("[data-st]").forEach(cb=>cb.onchange=()=>{cb.checked?QF.states.add(cb.dataset.st):QF.states.delete(cb.dataset.st); renderQueue();});
+  $("#qf-level").onchange=e=>{QF.level=e.target.value; renderQueue();};
+  $("#qf-vocab").onchange=e=>{QF.vocab=e.target.value; renderQueue();};
+  $("#qf-min").oninput=e=>{QF.minScore=+e.target.value||0; renderQueue();};
+  $("#qf-dec").onchange=e=>{QF.decided=e.target.value; renderQueue();};
+  $("#qf-sort").onchange=e=>{QF.sort=e.target.value; renderQueue();};
+  $("#qf-q").oninput=e=>{QF.q=e.target.value; renderQueue();};
+  $("#qf-export").onclick=exportDecisions;
+  $("#queuedlg-x").onclick=()=>dlg.close();
+  dlg.onclick=e=>{ if(e.target===dlg) dlg.close(); };
+  renderQueue();
+  hideTip(); if(!dlg.open) dlg.showModal();
+}
+function renderQueue(){
+  const CAP=400, rows=queueRows(), dec=loadDecisions();
+  const tt=$("#qf-term");
+  tt.innerHTML=QF.term?`<span class="g-focus-chip" style="display:inline-flex">term: ${esc((byId.get(QF.term)||{}).label||QF.term)} <button id="qf-term-x" aria-label="Show all terms">×</button></span>`:"";
+  if(QF.term) $("#qf-term-x").onclick=()=>{QF.term=""; renderQueue();};
+  const ath=id=>`<a href="${athena(id)}" target="_blank" rel="noopener" title="Open in Athena">${id}</a>`;
+  const body=rows.slice(0,CAP).map((r,i)=>{
+    const k=rowKey(r), d=dec[k]||{}, im=r.impact;
+    const imp=im?`${fmt(im.diagnoses)}<div style="color:var(--muted);font-size:11px">${fmt(im.codes)} code${im.codes===1?"":"s"}${im.codes?` (${fmt(im.codes_exact)} exact, ${fmt(im.codes_climbed)} climbed)`:""}</div>`:`<span style="color:var(--muted)" title="this link is excluded and the unguarded strategy was not counted">—</span>`;
+    const opts=DECISIONS.map(([v,l])=>`<option value="${v}" ${d.decision===v?"selected":""} ${v==="exclude_maps_to"&&r.review==="declared"?"disabled":""}>${l}</option>`).join("");
+    const nih=NIH_EP[r.source_vocabulary_id]?`<div class="nm" style="color:var(--muted);font-size:11px" data-nihname="${esc(r.source_vocabulary_id)}:${esc(String(r.source_concept_code))}"></div>`:"";
+    const src=r.source_concept_id?`<a href="${athena(r.source_concept_id)}" target="_blank" rel="noopener">${esc(r.source_vocabulary_id)} ${esc(String(r.source_concept_code))}</a>`:`${esc(r.source_vocabulary_id)} ${esc(String(r.source_concept_code))}`;
+    return `<tr data-i="${i}" class="${d.decision?"decided":""}">
+      <td>${byId.has(r.mondo_id)?`<a href="#" data-term="${esc(r.mondo_id)}">${esc(r.mondo_label||r.mondo_id)}</a>`:esc(r.mondo_label||r.mondo_id)}<div style="color:var(--muted);font-size:11px">${esc(r.mondo_id)}</div></td>
+      <td>${src}${nih}</td>
+      <td>${ath(r.standard_concept_id)}${r.snomed_twin?`<div style="color:var(--muted);font-size:11px" title="the term also declares this SNOMED concept as same_as">SNOMED twin</div>`:""}</td>
+      <td class="num">${fmt(r.n_unrelated)}<div style="color:var(--muted);font-size:11px">${esc(r.level)}</div></td>
+      <td><span class="rv" style="color:${FLAG_COLOR[r.review]}">⚑ ${esc(r.review)}</span>${r.in_release===false?`<div style="color:var(--muted);font-size:11px">not in release</div>`:""}</td>
+      <td class="num">${imp}</td>
+      <td><select data-k="${esc(k)}" aria-label="Decision">${opts}</select></td>
+      <td><input type="text" data-kr="${esc(k)}" value="${esc(d.reason||"")}" placeholder="reason" aria-label="Reason"></td></tr>`;}).join("");
+  $("#qb").innerHTML=`<table><thead><tr><th>Mondo term</th><th>Source code</th><th>Standard concept</th><th>Score</th><th>State</th><th>Impact (diagnoses)</th><th>Decision</th><th>Reason</th></tr></thead><tbody>${body}</tbody></table>`
+    +(rows.length?"":`<div class="hint">No links match these filters.</div>`);
+  const nDec=Object.values(dec).filter(x=>x.decision).length;
+  $("#qf-count").textContent=`${rows.length>CAP?`showing ${CAP} of `:""}${fmt(rows.length)} link row${rows.length===1?"":"s"} · ${fmt(nDec)} decision${nDec===1?"":"s"} recorded`;
+  const qb=$("#qb");
+  qb.querySelectorAll("select[data-k]").forEach(sel=>sel.onchange=()=>{
+    const all=loadDecisions(), k=sel.dataset.k;
+    all[k]={...(all[k]||{}),decision:sel.value,date:new Date().toISOString().slice(0,10)};
+    if(!sel.value&&!all[k].reason) delete all[k];
+    saveDecisions(all); sel.closest("tr").classList.toggle("decided",!!sel.value);
+    const n=Object.values(all).filter(x=>x.decision).length; $("#qf-count").textContent=`${fmt(rows.length)} link rows · ${fmt(n)} decisions recorded`;});
+  qb.querySelectorAll("input[data-kr]").forEach(inp=>inp.onchange=()=>{
+    const all=loadDecisions(), k=inp.dataset.kr;
+    all[k]={...(all[k]||{}),reason:inp.value}; saveDecisions(all);});
+  qb.querySelectorAll("a[data-term]").forEach(a=>a.onclick=e=>{e.preventDefault();
+    $("#queuedlg").close(); const t=a.dataset.term; graphOpen.add(t); focusNode(t);});
+  // names for the first rows only: one NIH Clinical Tables request per code
+  for(const sp of [...qb.querySelectorAll("[data-nihname]")].slice(0,60)){
+    const [v,...rest]=sp.getAttribute("data-nihname").split(":");
+    nihName(v,rest.join(":")).then(nm=>{ if(nm) sp.textContent=nm; });
+  }
+}
+function exportDecisions(){
+  const dec=loadDecisions(), who=($("#qf-who")||{}).value||"";
+  const gv=String(((REVIEW.meta||{}).identity||{}).guard_version||"");
+  const cols=["mondo_id","source_vocabulary_id","source_concept_code","standard_concept_id","decision","reason","reviewer","date","guard_version_reviewed","score"];
+  const clean=v=>String(v==null?"":v).replace(/[\t\r\n]+/g," ");
+  const lines=[cols.join("\t")];
+  for(const r of REVIEW.rows){ const d=dec[rowKey(r)]; if(!d||!d.decision) continue;
+    lines.push([r.mondo_id,r.source_vocabulary_id,r.source_concept_code,r.standard_concept_id,
+      d.decision,d.reason||"",who,d.date||"",gv,r.n_unrelated].map(clean).join("\t")); }
+  const blob=new Blob([lines.join("\n")+"\n"],{type:"text/tab-separated-values"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download=`link-review-${new Date().toISOString().slice(0,10)}.tsv`; document.body.appendChild(a); a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},500);
+}
 // The named / climbed-only split as published for this term (exact, ranges, or withheld).
 function splitRow(n){
   const sp=n.split;

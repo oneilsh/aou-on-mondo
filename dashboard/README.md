@@ -1,16 +1,27 @@
 # Mondo usage dashboard
 
 A single-file static page (`index.html`) showing how much of Mondo All of Us uses, counts
-only. Copied unchanged from `charmpheno:main:mondo-usage-dashboard/` (commit 7f7883c); its
+only. Copied from `charmpheno:main:mondo-usage-dashboard/` (commit 7f7883c); its
 README there documents the views, the counting (cells per (term, source code) at AoU bin
 midpoints, every aggregate a sum of published cells) and the mapping provenance.
 
 - `mondo_usage.sample.json`: real Mondo hierarchy, synthetic seeded counts, labelled SAMPLE
   DATA. No patient data. The page falls back to it when no payload is present.
+  Since phase 2 its terms also carry synthetic link flags (`flag`), written by
+  `scripts/make_review_sample.py` with `review.sample.json` (synthetic flags and impact
+  on real Mondo terms and codes), which the page loads beside the sample.
 - Payloads (`mondo_usage.json`, `hpo_usage.json`) come from `scripts/build_usage.py` on the
   workbench (`make aou-run SLUG=...`). They are copied here only after a disclosure check;
   the Pages workflow re-runs `assert_cells_safe` on every committed payload before
   publishing.
+- **Changes since the copy** (phase 2, plan
+  `docs/superpowers/plans/2026-12-14-usage-dashboard-phase-2.md`): link flags (a ⚑ on
+  flagged terms in the graph, coloured by review state; a pill in the drawer; a mark on
+  each code that resolves through a flagged link, and a note in its mapping-path dialog),
+  and the **review queue** (the ⚑ Review button): the flagged links from `review.json`
+  with their impact, filters, a decision and reason per link kept in the browser, and a
+  TSV export, the review record that becomes `aou_mondo/guards.py` entries. The header no
+  longer names the CDR version; the footer shows the payload's.
 - View locally: `python3 -m http.server` in this folder, then http://localhost:8000/.
 
 Published from the default branch by `.github/workflows/pages.yml`. Design and the work still to come

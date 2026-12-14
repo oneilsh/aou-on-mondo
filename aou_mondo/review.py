@@ -19,9 +19,11 @@ from aou_mondo.disclosure import EGRESS_FLOOR, publish_cell
 REVIEW_URGENCY = ("pending", "declared", "kept", "excluded")
 LEVELS = ("flag", "near")
 
+# No concept names: SNOMED CT names are licensed, and the page names codes itself (NIH
+# Clinical Tables for ICD; Athena links for SNOMED), as the payloads do.
 REVIEW_COLUMNS = ["mondo_id", "mondo_label", "source_vocabulary_id", "source_concept_id",
-                  "source_concept_code", "standard_concept_id", "standard_concept_name",
-                  "n_unrelated", "level", "snomed_twin", "review"]
+                  "source_concept_code", "standard_concept_id", "n_unrelated", "level",
+                  "snomed_twin", "review"]
 
 
 def term_flags(flags_df) -> dict:
