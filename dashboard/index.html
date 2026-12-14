@@ -261,6 +261,10 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--flag-pending:#f0645a;--flag-declared:#e0a640;--flag-kept:#8a96a1;--flag-excluded:#6d7883}}
 .gflag{font-weight:700;paint-order:stroke;stroke:var(--surface);stroke-width:2.6px;pointer-events:none}
 .flagmk{font-size:11px;margin-left:3px;cursor:help}
+.queuedlg details.qhow{padding:0 18px 6px;font-size:12.5px;color:var(--ink-2)}
+.queuedlg details.qhow summary{cursor:pointer;color:var(--desc);font-weight:600}
+.queuedlg .qhow-b{max-height:32vh;overflow:auto;line-height:1.5}
+.queuedlg .qhow-b p{margin:6px 0}
 .queuedlg details.why{text-align:left}
 .queuedlg details.why summary{cursor:pointer;text-align:right}
 .queuedlg details.why ul{margin:4px 0 0;padding-left:14px;font-size:11px;min-width:16em;max-height:14em;overflow:auto}
@@ -1904,6 +1908,15 @@ function queueRows(){
             term:(a,b)=>(a.mondo_label||"").localeCompare(b.mondo_label||"")}[QF.sort];
   return rows.sort((a,b)=>by(a,b)||a.mondo_id.localeCompare(b.mondo_id));
 }
+// The worked explanation shown at the top of the queue (plain words; no licensed names).
+const QHOW=`<div class="qhow-b">
+<p><b>What a row is.</b> A link: a Mondo term ← a source code (its cross-reference) → the SNOMED concept OMOP maps that code to ("Maps to"). Through the link, every diagnosis with that code counts for the term, and so does every code that climbs the SNOMED hierarchy and first reaches that concept.</p>
+<p><b>The score.</b> Many Mondo terms have their own SNOMED concept. Take the link's SNOMED concept and list the Mondo terms whose own concepts SNOMED files <i>below</i> it. Each one that Mondo does <i>not</i> file below the linked term adds 1. Score 10 or more = <b>flag</b> (⚑ badge); 3–9 = <b>near</b>. Open a score to read the list.</p>
+<p><b>Example 1: over-broad, the link is wrong.</b> Tularemia ← ICD-10-CM A21.3 (gastrointestinal tularemia) → OMOP maps that code to a general "disorder of the digestive tract" concept. Below that concept SNOMED files Crohn disease, celiac disease, gastric cancer and many more: none is a kind of tularemia, so the score is large. Left alone, every digestive code with no Mondo term of its own would climb to that concept and count as tularemia. Decision: <i>exclude Maps to</i> (drop only this ICD → SNOMED link; the term keeps its other codes).</p>
+<p><b>Example 2: granularity, the link is fine.</b> Hearing loss ← its own SNOMED concept (a SNOMED same_as in Mondo, state <i>declared</i>). SNOMED files many named syndromes that include hearing loss below "hearing loss"; Mondo files those syndromes under their own syndrome groups instead. Each adds 1, so the score is high, but the list is syndromes that do involve hearing loss, and the concept is the term's own. Decision: <i>keep</i>.</p>
+<p><b>How to read a list.</b> Mostly unrelated diseases from a whole organ system or category → over-broad. Mostly subtypes, syndromes featuring the term, or close variants → granularity. Impact says how much rides on the link: sort by impact × score to see first the links that move the most diagnoses.</p>
+<p><b>States.</b> <i>declared</i>: Mondo itself says term = this SNOMED concept (fix a wrong one in Mondo's cross-references, not with "exclude Maps to"). <i>pending</i>: an ICD-type link not reviewed yet. <i>kept</i> / <i>excluded</i>: already decided in <span class="mono">aou_mondo/guards.py</span>. "link: declared" under a pending row means the same link also comes in through a declared SNOMED row, so excluding this row alone changes nothing. Flags never remove anything by themselves: the link stays in the release until a decision says otherwise.</p>
+</div>`;
 function openQueue(term){
   if(!REVIEW) return;
   QF.term=term||"";
@@ -1912,8 +1925,9 @@ function openQueue(term){
   const counts={}; for(const r of REVIEW.rows) if(r.level==="flag") counts[r.review]=(counts[r.review]||0)+1;
   const meta=REVIEW.meta||{};
   dlg.innerHTML=`<div class="qh"><div><h3 id="queuedlg-h">⚑ Link review queue${meta.sample?' <span style="color:var(--flag-pending);font-size:12px">SAMPLE DATA</span>':""}</h3>
-      <div class="qsub">Standard-exact links (term ← source code → SNOMED concept) that the hierarchy-consistency test flagged. Score = Mondo terms SNOMED places under the concept that Mondo does not place under the term (open a score to list them): a long list of unrelated diseases means the code captures more than the term (over-broad); a list of the term's own subtypes or close variants means SNOMED only splits the disease more finely than Mondo does (granularity), and the link is fine.${meta.local_only?" Concept names are shown: this copy is for the workbench only (SNOMED CT text is licensed).":""} Impact = codes resolving through the link (exact or climbed) and the sum of their published diagnosis counts. Flag level: ${FLAG_STATES.map(s=>`<span style="color:${FLAG_COLOR[s]}">⚑ ${s} ${fmt(counts[s]||0)}</span>`).join(" · ")}. Guard version ${esc(String((meta.identity||{}).guard_version||"?"))}.</div></div>
+      <div class="qsub">Standard-exact links (term ← source code → SNOMED concept) that the hierarchy-consistency test flagged. ${meta.local_only?"Concept names are shown: this copy is for the workbench only (SNOMED CT text is licensed). ":""}Impact = codes resolving through the link (exact or climbed) and the sum of their published diagnosis counts. Flag level: ${FLAG_STATES.map(s=>`<span style="color:${FLAG_COLOR[s]}">⚑ ${s} ${fmt(counts[s]||0)}</span>`).join(" · ")}. Guard version ${esc(String((meta.identity||{}).guard_version||"?"))}.</div></div>
       <button class="close" id="queuedlg-x" aria-label="Close">×</button></div>
+    <details class="qhow" ${(()=>{try{return localStorage.getItem("aou-mondo-qhow-seen");}catch(e){return null;}})()?"":"open"}><summary>How flagging works, with examples</summary>${QHOW}</details>
     <div class="qf">
       <span id="qf-term"></span>
       <span>${FLAG_STATES.map(s=>`<label><input type="checkbox" data-st="${s}" ${QF.states.has(s)?"checked":""}><span style="color:${FLAG_COLOR[s]}">⚑</span>${s}</label>`).join(" ")}</span>
@@ -1941,6 +1955,7 @@ function openQueue(term){
   $("#qf-sort").onchange=e=>{QF.sort=e.target.value; renderQueue();};
   $("#qf-q").oninput=e=>{QF.q=e.target.value; renderQueue();};
   $("#qf-export").onclick=exportDecisions;
+  dlg.querySelector("details.qhow").ontoggle=e=>{ if(!e.target.open) try{localStorage.setItem("aou-mondo-qhow-seen","1");}catch(err){} };
   $("#qf-expand").onclick=()=>{QF.expand=!QF.expand; $("#qf-expand").textContent=QF.expand?"Collapse all scores":"Expand all scores";
     document.querySelectorAll("#qb details.why").forEach(d=>d.open=QF.expand);};
   $("#qf-expand").textContent=QF.expand?"Collapse all scores":"Expand all scores";
