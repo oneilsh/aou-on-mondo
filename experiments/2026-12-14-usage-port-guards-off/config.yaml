@@ -5,8 +5,7 @@ entrypoint: python3 scripts/build_usage.py
 guards: "off"
 hpo_first_only: true
 compare_to: "0120"
-# Guard rails (run 3 used 634 slot-hours on one query). Run 4: a ~1% person trial; remove
-# sample_pct for the full run, whose payloads must not come from a sample.
-sample_pct: 1
+# Guard rails (run 3 used 634 slot-hours on one query). Runs 4 and 5 were ~1% person
+# trials (sample_pct: 1); run 6 is the full run (no sample_pct).
 max_gb: 200
 timeout_min: 15

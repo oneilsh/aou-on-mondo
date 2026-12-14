@@ -83,6 +83,10 @@ The scrubbed record is `$RUNS_ROOT/2026-12-14-usage-port-guards-off/summary.md`.
   bound the full run. Trial figures are not compared with 0120 (a sample). The HPO
   probe's climbed concepts with an exact HPO term are 0 by construction: the HPO rung
   takes precedence over the climb (as in 0120, handoff section 3).
+- 2026-12-14, run 5 (1% trial, packed links): completed. Billed 4.1 GB, 0.12
+  slot-hours, 5 s for the counting query (run 4: 9.19 slot-hours, 701 s); every figure
+  identical to run 4. The full run is bounded at about 12 slot-hours (100 times the
+  trial). Run 6: the full run, sample removed.
 
 ## Results
 <aggregate figures only (counts of codes and terms; patient figures under the egress floor)>
