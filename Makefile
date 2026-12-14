@@ -14,7 +14,7 @@ zip:             ## flat archive for Spark --py-files
 	zip -qr dist/aou_mondo.zip aou_mondo -x '*__pycache__*'
 
 # Build the guarded ladder on the workbench (BigQuery). OUT is the run directory.
-#   make mapping OUT=runs/2026-12-15-first-build ARGS="--compare-guards"
+#   make mapping OUT=$$RUNS/NNNN-slug ARGS="--compare-guards"
 mapping:
 	$(PY) scripts/build_mapping.py --out $(OUT) $(ARGS)
 

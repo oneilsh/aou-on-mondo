@@ -125,8 +125,11 @@ build is BigQuery SQL plus pandas. The repository is checked out at `~/repos/aou
 
   The active branch is currently **`claude/cool-goodall-6tpuld`**. Update this line when it
   changes.
-- Run outputs go in a run directory, `runs/<NNNN-slug>/` (gitignored), with the log teed
-  there. On the Jupyter VM the home directory is the persistent disk. If a Dataproc
+- Run outputs go in a run directory, `<runs root>/<NNNN-slug>/`, with the log teed there.
+  The runs root on the workbench is
+  `$HOME/workspace/dataproc-staging-bayesian-phenotyping-for-rare-disease-v9/aou-on-mondo-runs`
+  (in the workspace's staging bucket; CHARMPheno's runs live beside it in `runs/`, so never
+  write there). A local `runs/` in the checkout is gitignored, for scratch only. If a Dataproc
   cluster is used, nothing durable goes in `~` or `/tmp` there, and HDFS caches die with
   the cluster.
 - **Don't guess bucket names.** Ask the maintainer for the current in-boundary bucket.
