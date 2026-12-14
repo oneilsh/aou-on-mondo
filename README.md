@@ -14,7 +14,7 @@ disclosure floor (cells under 20 are not shown).
 ## Quick start
 
 ```bash
-pip install -e .            # pandas only; add .[bigquery] off the AoU workbench
+pip install -e ".[test]"   # pandas + pytest; add bigquery off the AoU workbench
 make test                   # synthetic fixtures, no BigQuery or Spark
 python scripts/build_mapping.py --out runs/my-build --compare-guards   # on the workbench
 ```

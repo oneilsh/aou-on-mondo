@@ -46,7 +46,7 @@ On the workbench Jupyter VM, in a terminal:
 
 ```bash
 cd ~/repos/aou-on-mondo && git fetch origin claude/cool-goodall-6tpuld && git checkout claude/cool-goodall-6tpuld && git pull --ff-only
-RUNS="$HOME/workspace/dataproc-staging-bayesian-phenotyping-for-rare-disease-v9/aou-on-mondo-runs" && mkdir -p "$RUNS/0001-first-guarded-build" && pip install -e . && make test && python scripts/build_mapping.py --out "$RUNS/0001-first-guarded-build" --compare-guards 2>&1 | tee "$RUNS/0001-first-guarded-build/build_log.md"
+RUNS="$HOME/workspace/dataproc-staging-bayesian-phenotyping-for-rare-disease-v9/aou-on-mondo-runs" && mkdir -p "$RUNS/0001-first-guarded-build" && pip install -e ".[test]" && make test && python scripts/build_mapping.py --out "$RUNS/0001-first-guarded-build" --compare-guards 2>&1 | tee "$RUNS/0001-first-guarded-build/build_log.md"
 ```
 
 Report back: the `[build]` and `[compare]` lines, and `report.json` of each setting.
