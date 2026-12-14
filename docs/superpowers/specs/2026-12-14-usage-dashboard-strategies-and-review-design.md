@@ -1,7 +1,7 @@
 # Mondo usage dashboard: port, link flags and review, mapping strategies (design)
 
 **Date:** 2026-12-14
-**Status:** draft, for maintainer review
+**Status:** accepted 2026-12-14 (maintainer answers below); phase 1 in progress
 **Builds on:** handoff step 3
 ([2026-12-14-mapping-paper-handoff](../../reports/2026-12-14-mapping-paper-handoff.md));
 ADR [2026-12-14-hierarchy-test-flags-not-drops](../../decisions/2026-12-14-hierarchy-test-flags-not-drops.md);
@@ -245,16 +245,18 @@ Phases 1 and 2 can share one workbench run if both are built first.
 - `dashboard/`: `index.html`, a synthetic sample payload (real Mondo structure, seeded
   counts, labelled SAMPLE DATA, as today), the published payloads.
 
-## Open questions for the maintainer
+## Decisions (maintainer, 2026-12-14)
 
-1. **Pages:** publish from this repository (it would need Pages enabled; is the repository
-   going public?) or keep deploying from CHARMPheno until the paper?
-2. **Payload size:** split files (`graph.json` + one per strategy) as proposed, or a single
-   file with a strategy dimension?
-3. **Which strategies ship publicly:** all of ours, or only the release and guards-off?
-4. **OMOP2OBO:** which release, and is contacting the authors (handoff §6a) wanted before
-   we publish a comparison against their mapping?
-5. **Review roles:** is the maintainer the only reviewer for now, or should the export carry
-   several reviewers for agreement figures (handoff §7.2)?
-6. **Scratch dataset:** if array parameters are too slow, which BigQuery dataset may hold a
-   temporary link table?
+1. **Pages:** publish from this repository. The maintainer enables Pages.
+2. **Payload shape:** left to the builder. Split files as proposed (`graph.json` plus one
+   `usage_<strategy>.json` per strategy), so the page loads only what it shows.
+3. **Strategies published:** all of them, every one under the egress floor (each usage file
+   passes `assert_cells_safe`).
+4. **OMOP2OBO:** the latest release. The maintainer contacts the authors before any
+   comparison against it is published.
+5. **Reviewers:** the maintainer is the only reviewer for now. The export keeps a `reviewer`
+   column so more can be added later.
+6. **Scratch dataset:** unknown. So the counting avoids needing one: the link set is passed
+   as array query parameters, and, if a join on them is slow, materialized inside a
+   multi-statement query as a `CREATE TEMP TABLE` (script temp tables need no dataset).
+   A named dataset is asked for only if both fail.
