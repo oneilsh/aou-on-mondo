@@ -65,6 +65,15 @@ The scrubbed record is `$RUNS_ROOT/2026-12-14-usage-port-guards-off/summary.md`.
   session cannot read the CDR at all. Fix: no session and no temp tables; the links go
   with each query as three INT64 array parameters (`BigQueryUsage`), the way the ladder
   build's vocabulary queries pass ids.
+- 2026-12-14, run 3: cancelled. The first counting query ran 28 minutes and used 634
+  slot-hours before it was stopped (output was buffered by the runner's tee, so it looked
+  hung; now line-buffered, with a `[bq]` line per query). Causes: the attribution
+  self-joined uncollapsed condition rows, a `NOT IN (subquery)` anti-join, and one query
+  per figure, each re-reading `condition_occurrence`. Fix (`counting.COUNT_SQL`): one
+  statement for every figure; repeat diagnoses collapse to distinct (person, source,
+  standard) first; anti-joins are LEFT JOIN ... IS NULL; each query is dry-run, capped in
+  bytes billed (`max_gb`) and timed out by BigQuery (`timeout_min`). Run 4 is a trial on
+  about 1% of persons (`sample_pct: 1`), to measure bytes and slot time before the full run.
 
 ## Results
 <aggregate figures only (counts of codes and terms; patient figures under the egress floor)>

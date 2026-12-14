@@ -284,92 +284,76 @@ class BigQueryVocab:
 # Counting on BigQuery                                                         #
 # --------------------------------------------------------------------------- #
 class BigQueryUsage:
-    """Runs `aou_mondo.counting`'s SQL on BigQuery as plain queries.
+    """Runs `aou_mondo.counting.COUNT_SQL` on BigQuery: one plain query, with guard rails.
 
-    The AoU workbench refuses CDR access from BigQuery sessions and copies of CDR rows into
-    tables (403 "does not have permission to query table", experiment
-    2026-12-14-usage-port-guards-off, runs 1 and 2), while plain queries are allowed. So
-    nothing is stored server-side: the link set travels with every query as three INT64
-    array parameters (concept id, target, step), and `{t:links}` is an inline subquery
-    over them; `materialize` keeps SQL to inline the same way. Targets are sent as
-    integers (Mondo `MONDO:0001234` -> 1234, HPO `HP:0001234` -> -1234) to keep the request
-    small, and mapped back in every result. Results are per-cell and per-concept counts;
-    the caller publishes them only through `publish_cell` / `suppress_count`."""
+    The AoU workbench refuses CDR reads from BigQuery sessions and copies of CDR rows into
+    tables (experiment 2026-12-14-usage-port-guards-off, runs 1 and 2), so nothing is
+    stored server-side: the link set travels with the query as two INT64 arrays (concept
+    id; target * 4 + step - 1) and `{t:links}` unpacks them.
 
-    LINKS_SQL = """(SELECT CASE WHEN @ls[OFFSET(i)] = 1 THEN 'source' ELSE 'standard' END
-                    AS key_kind, @lc[OFFSET(i)] AS concept_id,
-                    CASE WHEN @ls[OFFSET(i)] = 3 THEN 'hpo' ELSE 'mondo' END AS axis,
-                    @lt[OFFSET(i)] AS target, @ls[OFFSET(i)] AS step
-                    FROM UNNEST(GENERATE_ARRAY(0, ARRAY_LENGTH(@lc) - 1)) AS i)"""
+    Guard rails (run 3 burned 634 slot-hours on one query before it was cancelled):
+    every query is dry-run first and its bytes printed; `max_gb` caps the bytes billed
+    (BigQuery refuses the job above it); `timeout_min` makes BigQuery cancel a job that
+    runs longer. A run can also count a person sample first (`counting.sample_clause`).
+    """
+
+    LINKS_SQL = ("(SELECT c AS concept_id, DIV(p, 4) AS target, MOD(p, 4) + 1 AS step "
+                 "FROM UNNEST(@lc) AS c WITH OFFSET o JOIN UNNEST(@lp) AS p WITH OFFSET o2 "
+                 "ON o = o2)")
 
     def __init__(self, cdr_dataset: str | None = None, billing_project: str | None = None,
-                 client=None):
+                 client=None, max_gb: float = 200.0, timeout_min: float = 30.0):
         import os
         from google.cloud import bigquery
         self._bq = bigquery
         self.cdr = cdr_dataset or os.environ["WORKSPACE_CDR"]
         self.client = client or bigquery.Client(
             project=billing_project or os.environ.get("GOOGLE_PROJECT"))
-        self._inline: dict = {}
+        self.max_gb = float(max_gb)
+        self.timeout_ms = int(float(timeout_min) * 60_000)
         self._params: list = []
-        self._target_of: dict = {}
-        self.gb_billed = 0.0          # bytes billed by this run's counting queries, in GB
-        self.n_queries = 0
+        self.gb_billed = 0.0
+        self.slot_hours = 0.0
 
     def table(self, name: str) -> str:
-        from aou_mondo.counting import fill_tables
-        if name == "links":
-            return self.LINKS_SQL
-        if name in self._inline:
-            return f"({fill_tables(self._inline[name], self.table)})"
-        return f"`{self.cdr}.{name}`"
+        return self.LINKS_SQL if name == "links" else f"`{self.cdr}.{name}`"
 
-    def load_links(self, links: pd.DataFrame) -> None:
-        """Encode the link set as array parameters. Step fixes the key kind (1: source)
-        and the axis (3: hpo), as `counting.link_rows` builds them; checked here."""
-        kk = links["key_kind"] == "source"
-        hp = links["axis"] == "hpo"
-        st = links["step"].astype(int)
-        if not ((kk == (st == 1)).all() and (hp == (st == 3)).all()):
-            raise ValueError("links: step must determine key kind and axis")
-        enc = []
-        for t, h in zip(links["target"], hp):
-            prefix, _, num = str(t).partition(":")
-            if prefix not in ("MONDO", "HP") or not num.isdigit():
-                raise ValueError(f"links: unexpected target id {t!r}")
-            code = -int(num) if h else int(num)
-            if self._target_of.setdefault(code, str(t)) != str(t):
-                raise ValueError(f"links: target ids collide on {code}")
-            enc.append(code)
+    def load_links(self, encoded: pd.DataFrame) -> None:
+        """`encoded`: `counting.encode_links` output (concept_id, target, step)."""
         bq = self._bq
         self._params = [
-            bq.ArrayQueryParameter("lc", "INT64", [int(x) for x in links["concept_id"]]),
-            bq.ArrayQueryParameter("lt", "INT64", enc),
-            bq.ArrayQueryParameter("ls", "INT64", [int(x) for x in st])]
+            bq.ArrayQueryParameter("lc", "INT64", [int(x) for x in encoded["concept_id"]]),
+            bq.ArrayQueryParameter("lp", "INT64", [int(t) * 4 + int(s) - 1 for t, s in
+                                                   zip(encoded["target"], encoded["step"])])]
 
-    def run(self, sql: str, params=()) -> pd.DataFrame:
-        from aou_mondo.counting import fill_tables
-        text = fill_tables(sql, self.table)
-        ps = list(params) + (self._params if "@lc" in text else [])
+    def run(self, sql: str, label: str = "query") -> pd.DataFrame:
         import sys
         import time
+        from aou_mondo.counting import fill_tables
+        text = fill_tables(sql, self.table)
+        params = self._params if "@lc" in text else []
+        dry = self.client.query(text, job_config=self._bq.QueryJobConfig(
+            query_parameters=params, dry_run=True, use_query_cache=False))
+        est = (dry.total_bytes_processed or 0) / 1e9
+        sys.stderr.write(f"[bq] {label}: dry run {est:.1f} GB to read "
+                         f"(cap {self.max_gb:.0f} GB, timeout {self.timeout_ms // 60000} min)\n")
+        sys.stderr.flush()
+        if est > self.max_gb:
+            raise RuntimeError(f"{label}: would read {est:.1f} GB, over the cap of "
+                               f"{self.max_gb:.0f} GB (raise --max-gb to allow)")
         t0 = time.time()
         job = self.client.query(text, job_config=self._bq.QueryJobConfig(
-            query_parameters=ps))
+            query_parameters=params, maximum_bytes_billed=int(self.max_gb * 1e9),
+            job_timeout_ms=self.timeout_ms))
         df = job.to_dataframe()
-        gb = (getattr(job, "total_bytes_billed", None) or 0) / 1e9
+        gb = (job.total_bytes_billed or 0) / 1e9
+        sh = (job.slot_millis or 0) / 3.6e6
         self.gb_billed += gb
-        sys.stderr.write(f"[bq] query {self.n_queries + 1}: {gb:.1f} GB billed, "
-                         f"{time.time() - t0:.0f} s (run total {self.gb_billed:.1f} GB)\n")
+        self.slot_hours += sh
+        sys.stderr.write(f"[bq] {label}: {gb:.1f} GB billed, {sh:.2f} slot-hours, "
+                         f"{time.time() - t0:.0f} s\n")
         sys.stderr.flush()
-        self.n_queries += 1
-        if "target" in df.columns:
-            df["target"] = [self._target_of[int(x)] for x in df["target"]]
         return df
-
-    def materialize(self, name: str, sql: str) -> None:
-        """Make `{t:name}` stand for `sql` in later queries (inlined, never a table)."""
-        self._inline[name] = sql
 
     def close(self) -> None:
         pass

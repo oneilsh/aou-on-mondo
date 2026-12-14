@@ -21,13 +21,19 @@ is `CodeLadder.resolve`, and the ladder's tables are already disjoint by precede
 
 - **Links:** `usage.link_rows(ladder)`: source-keyed rows (step 1) and standard-keyed rows
   (steps 2, 3, 4), each `(key_kind, concept_id, axis, target, step)`.
-- **Counting** (`usage.CELLS_SQL`): one statement over `condition_occurrence` joined to the
+- **Counting** (`counting.COUNT_SQL`; this paragraph first described per-figure
+  statements, superseded after run 3 of the experiment, below): one statement over `condition_occurrence` joined to the
   links: a source hit wins; otherwise the standard links apply. It groups by (axis, target,
   origin code), where the origin is the source concept, or the standard concept when no
   source concept was recorded. It returns the lowest step, the distinct persons (the cell),
   and the representative standard concept at that step (most persons, tie: lowest id). The
-  survey figures (persons per step, rolled-up only, coded, unmatched codes by vocabulary,
-  the HPO probe's per-concept counts) are separate small statements.
+  survey figures (persons per step, rolled-up only, coded, unmatched codes, the HPO
+  probe's per-concept counts) come from the same statement, in a long result keyed by
+  `kind` (`counting.parse_counts`), so `condition_occurrence` is read once. Repeat
+  diagnoses collapse first (distinct person, source, standard); anti-joins are LEFT JOIN
+  ... IS NULL. Every BigQuery query is dry-run first, capped in bytes billed
+  (`--max-gb`) and timed out (`--timeout-min`); `--sample-pct` counts a person sample
+  for a trial run.
 - **Links into BigQuery:** a BigQuery session temp table, filled by parameterized `INSERT`s of
   at most 20,000 rows (no named dataset; spec decision 6). The climb universe is
   `condition_occurrence`, which keeps the standard-keyed links to the concepts in use.

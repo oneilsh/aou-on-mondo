@@ -51,7 +51,8 @@ _FLAGS = ("hpo_first_only",)
 _KNOWN = {"out_dir": "out", "cdr": "cdr", "billing": "billing", "guards": "guards",
           "mondo_version": "mondo_version", "mondo_cache": "mondo_cache",
           "hpo_version": "hpo_version", "hpo_first_only": "hpo_first_only",
-          "compare_to": "compare_to"}
+          "compare_to": "compare_to", "sample_pct": "sample_pct", "max_gb": "max_gb",
+          "timeout_min": "timeout_min"}
 
 
 def config_argv(path) -> list[str]:
@@ -70,9 +71,9 @@ def config_argv(path) -> list[str]:
     return out
 
 
-def make_backend(cdr, billing):
+def make_backend(cdr, billing, max_gb, timeout_min):
     from aou_mondo.vocab import BigQueryUsage
-    return BigQueryUsage(cdr, billing)
+    return BigQueryUsage(cdr, billing, max_gb=max_gb, timeout_min=timeout_min)
 
 
 def make_vocab(cdr, billing):
@@ -113,6 +114,12 @@ def main(argv=None) -> int:
     ap.add_argument("--hpo-first-only", action="store_true",
                     help="one HPO term per SNOMED code (reproduces charmpheno:main exp 0120)")
     ap.add_argument("--compare-to", choices=["none", "0120"], default="none")
+    ap.add_argument("--sample-pct", type=int, default=0,
+                    help="count about this percent of persons (a trial run; 0 = all)")
+    ap.add_argument("--max-gb", type=float, default=200.0,
+                    help="refuse any query that would bill more than this many GB")
+    ap.add_argument("--timeout-min", type=float, default=30.0,
+                    help="BigQuery cancels a query that runs longer than this")
     a = ap.parse_args(argv)
     print(f"[usage] options: {vars(a)}")
 
@@ -126,16 +133,21 @@ def main(argv=None) -> int:
                       climb_universe="condition_occurrence")
     print(f"[usage] ladder built in {time.time() - t0:.0f}s: {b.identity.key()}")
 
-    backend = make_backend(a.cdr, a.billing)
+    backend = make_backend(a.cdr, a.billing, a.max_gb, a.timeout_min)
     try:
         meta_base = {"mondo_version": a.mondo_version, "cdr": getattr(vocab, "cdr", None),
                      "source_table": "condition_occurrence", "hpo_version": hpo.version,
                      "identity": b.identity.as_dict()}
+        if a.sample_pct:
+            meta_base["sample_pct"] = a.sample_pct      # a trial: never publish these
+
         run = run_usage(b, mondo, vocab, backend, hpo=hpo, meta_base=meta_base,
                         generated_utc=datetime.now(timezone.utc).strftime(
-                            "%Y-%m-%dT%H:%M:%SZ"))
+                            "%Y-%m-%dT%H:%M:%SZ"), sample_pct=a.sample_pct or None)
     finally:
         backend.close()
+        print(f"[bq] run total: {backend.gb_billed:.1f} GB billed, "
+              f"{backend.slot_hours:.2f} slot-hours")
 
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)

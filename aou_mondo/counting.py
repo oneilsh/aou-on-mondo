@@ -16,8 +16,8 @@ and its **std** is the standard concept those rows went through at that step, th
 the most persons (tie: lowest id), with `multi_std` when there were several.
 
 The SQL is plain enough to run unchanged on BigQuery and DuckDB (the tests). `{t:name}`
-placeholders are filled by the backend with a table reference: a CDR table
-(`condition_occurrence`, `person`, `concept`) or a temp table (`links`, `hits`).
+placeholders are filled by the backend: a CDR table (`condition_occurrence`, `person`), or
+`links`, the backend's subquery over the encoded link set (`encode_links`).
 Everything here is pure; nothing patient-level is returned except per-cell and per-concept
 counts, which stay on the workbench until they pass through `publish_cell`.
 """
@@ -57,96 +57,174 @@ def link_rows(ladder) -> pd.DataFrame:
 
 
 # --------------------------------------------------------------------------- #
+# Link encoding                                                                #
+# --------------------------------------------------------------------------- #
+def encode_links(links: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
+    """Links with integer targets, for the SQL: `(concept_id, target, step)` where target is
+    the number in `MONDO:0001234` / `HP:0001234`, and the step fixes the key kind (1:
+    source) and the axis (3: hpo). Returns the frame and `{(axis, int): id}` to decode."""
+    st = links["step"].astype(int)
+    if not (((links["key_kind"] == "source") == (st == 1)).all()
+            and ((links["axis"] == "hpo") == (st == 3)).all()):
+        raise ValueError("links: step must determine key kind and axis")
+    target_of: dict = {}
+    enc = []
+    for t, a in zip(links["target"], links["axis"]):
+        prefix, _, num = str(t).partition(":")
+        if prefix not in ("MONDO", "HP") or not num.isdigit():
+            raise ValueError(f"links: unexpected target id {t!r}")
+        if target_of.setdefault((a, int(num)), str(t)) != str(t):
+            raise ValueError(f"links: target ids collide on {a} {num}")
+        enc.append(int(num))
+    return (pd.DataFrame({"concept_id": links["concept_id"].astype("int64").values,
+                          "target": pd.Series(enc, dtype="int64").values,
+                          "step": st.values}), target_of)
+
+
+def decode_targets(df: pd.DataFrame, target_of: dict) -> pd.DataFrame:
+    """Integer targets back to ids, in place of `target` (rows with a target only)."""
+    df = df.copy()
+    df["target"] = [None if pd.isna(t) else target_of[(a, int(t))]
+                    for a, t in zip(df["axis"], df["target"])]
+    return df
+
+
+# --------------------------------------------------------------------------- #
 # SQL                                                                          #
 # --------------------------------------------------------------------------- #
-COND_SQL = """
-    SELECT person_id, condition_source_concept_id AS src, condition_concept_id AS std
-    FROM {t:condition_occurrence}
-    WHERE condition_source_concept_id IS NOT NULL OR condition_concept_id IS NOT NULL"""
+# ONE statement reads condition_occurrence once (billed once) and returns every figure the
+# run needs in a long format, one `kind` per figure (see `parse_counts`). The first run's
+# per-figure queries, a self-joined attribution and `NOT IN (subquery)` anti-joins burned
+# 634 slot-hours in 28 minutes on one query (experiment 2026-12-14-usage-port-guards-off,
+# run 3). Here: repeat diagnoses collapse first (DISTINCT person, source, standard), and
+# every anti-join is a LEFT JOIN ... IS NULL.
+#
+# Placeholders: `{t:condition_occurrence}` (the CDR table), `{t:links}` (a subquery with
+# columns concept_id, target, step: the backend's encoding of `encode_links`), and
+# `{sample}` (empty, or a person-hash filter for a trial run).
+COUNT_SQL = """
+WITH cond AS (
+  SELECT DISTINCT person_id, condition_source_concept_id AS src,
+         condition_concept_id AS std
+  FROM {t:condition_occurrence}
+  WHERE (condition_source_concept_id IS NOT NULL OR condition_concept_id IS NOT NULL)
+        {sample}),
+links AS (
+  SELECT concept_id, target, step,
+         CASE WHEN step = 3 THEN 'hpo' ELSE 'mondo' END AS axis
+  FROM {t:links}),
+src_ids AS (SELECT DISTINCT concept_id FROM links WHERE step = 1),
+std_ids AS (SELECT DISTINCT concept_id FROM links WHERE step > 1),
+hits AS (
+  SELECT c.person_id, c.src AS origin, l.axis, l.target, l.step, c.std AS k_std
+  FROM cond c JOIN links l ON l.concept_id = c.src AND l.step = 1
+  UNION ALL
+  SELECT c.person_id,
+         CASE WHEN c.src IS NOT NULL AND c.src <> 0 THEN c.src ELSE c.std END AS origin,
+         l.axis, l.target, l.step, c.std AS k_std
+  FROM cond c
+  LEFT JOIN src_ids x ON x.concept_id = c.src
+  JOIN links l ON l.concept_id = c.std AND l.step > 1
+  WHERE x.concept_id IS NULL),
+code_step AS (
+  SELECT axis, target, origin, MIN(step) AS cs FROM hits GROUP BY axis, target, origin),
+best AS (
+  SELECT h.person_id, h.target, MIN(s.cs) AS b
+  FROM hits h JOIN code_step s
+    ON s.axis = h.axis AND s.target = h.target AND s.origin = h.origin
+  WHERE h.axis = 'mondo'
+  GROUP BY h.person_id, h.target),
+unm AS (
+  SELECT DISTINCT c.src FROM cond c
+  LEFT JOIN src_ids x ON x.concept_id = c.src
+  LEFT JOIN std_ids y ON y.concept_id = c.std
+  WHERE x.concept_id IS NULL AND y.concept_id IS NULL)
+SELECT 'cell' AS kind, axis, target, origin, MIN(step) AS step,
+       CAST(NULL AS BIGINT) AS std, COUNT(DISTINCT person_id) AS n
+FROM hits GROUP BY axis, target, origin
+UNION ALL
+SELECT 'bystd', axis, target, origin, step, k_std, COUNT(DISTINCT person_id)
+FROM hits WHERE k_std IS NOT NULL GROUP BY axis, target, origin, step, k_std
+UNION ALL
+SELECT 'step', axis, NULL, NULL, step, NULL, COUNT(DISTINCT person_id)
+FROM hits GROUP BY axis, step
+UNION ALL
+SELECT 'axis', axis, NULL, NULL, NULL, NULL, COUNT(DISTINCT person_id)
+FROM hits GROUP BY axis
+UNION ALL
+SELECT 'rolled', 'mondo', NULL, NULL, NULL, NULL, COUNT(DISTINCT person_id)
+FROM best WHERE b = 4
+UNION ALL
+SELECT 'coded', NULL, NULL, NULL, NULL, NULL, COUNT(DISTINCT person_id) FROM cond
+UNION ALL
+SELECT 'unm', NULL, NULL, src, NULL, NULL, NULL FROM unm
+UNION ALL
+SELECT 'std', NULL, NULL, NULL, NULL, std, COUNT(DISTINCT person_id)
+FROM cond WHERE std IS NOT NULL AND std <> 0 GROUP BY std
+"""
 
-# Every (row, target) attribution: the temp table `hits`.
-HITS_SQL = f"""
-    WITH cond AS ({COND_SQL}),
-    src_ids AS (SELECT DISTINCT concept_id FROM {{t:links}} WHERE key_kind = 'source')
-    SELECT c.person_id, c.src AS origin, l.axis, l.target, l.step, c.std AS k_std
-    FROM cond c JOIN {{t:links}} l ON l.key_kind = 'source' AND l.concept_id = c.src
-    UNION ALL
-    SELECT c.person_id,
-           CASE WHEN c.src IS NOT NULL AND c.src <> 0 THEN c.src ELSE c.std END AS origin,
-           l.axis, l.target, l.step, c.std AS k_std
-    FROM cond c JOIN {{t:links}} l ON l.key_kind = 'standard' AND l.concept_id = c.std
-    WHERE c.src IS NULL OR c.src NOT IN (SELECT concept_id FROM src_ids)"""
+TOTAL_SQL = "SELECT COUNT(DISTINCT person_id) AS n FROM {t:person}"
 
-# One row per cell: (axis, target, origin, step, n, std, n_std).
-CELLS_SQL = """
-    WITH steps AS (
-      SELECT axis, target, origin, MIN(step) AS step, COUNT(DISTINCT person_id) AS n
-      FROM {t:hits} GROUP BY axis, target, origin),
-    by_std AS (
-      SELECT h.axis, h.target, h.origin, h.k_std, COUNT(DISTINCT h.person_id) AS np
-      FROM {t:hits} h JOIN steps s
-        ON h.axis = s.axis AND h.target = s.target AND h.origin = s.origin
-       AND h.step = s.step
-      WHERE h.k_std IS NOT NULL
-      GROUP BY h.axis, h.target, h.origin, h.k_std),
-    ranked AS (
-      SELECT axis, target, origin, k_std,
-             ROW_NUMBER() OVER (PARTITION BY axis, target, origin
-                                ORDER BY np DESC, k_std ASC) AS rn,
-             COUNT(*) OVER (PARTITION BY axis, target, origin) AS n_std
-      FROM by_std)
-    SELECT s.axis, s.target, s.origin, s.step, s.n, r.k_std AS std, r.n_std
-    FROM steps s LEFT JOIN ranked r
-      ON r.axis = s.axis AND r.target = s.target AND r.origin = s.origin AND r.rn = 1"""
 
-# Cohort-wide figures: single distinct-person counts (never sums of cells).
-SURVEY_SQL = {
-    # distinct persons with a row at each step, by axis (the driver's tier persons)
-    "persons_by_step": """
-        SELECT axis, step, COUNT(DISTINCT person_id) AS n FROM {t:hits} GROUP BY axis, step""",
-    # distinct persons on any target, by axis
-    "persons_by_axis": """
-        SELECT axis, COUNT(DISTINCT person_id) AS n FROM {t:hits} GROUP BY axis""",
-    # distinct persons reaching >= 1 Mondo term ONLY through codes whose step there is 4
-    "persons_rolled_up_only": """
-        WITH steps AS (
-          SELECT target, origin, MIN(step) AS step FROM {t:hits}
-          WHERE axis = 'mondo' GROUP BY target, origin),
-        per AS (
-          SELECT h.person_id, h.target, MIN(s.step) AS best
-          FROM {t:hits} h JOIN steps s ON h.target = s.target AND h.origin = s.origin
-          WHERE h.axis = 'mondo' GROUP BY h.person_id, h.target)
-        SELECT COUNT(DISTINCT person_id) AS n FROM per WHERE best = 4""",
-    "persons_coded": f"""
-        WITH cond AS ({COND_SQL}) SELECT COUNT(DISTINCT person_id) AS n FROM cond""",
-    "persons_total": """
-        SELECT COUNT(DISTINCT person_id) AS n FROM {t:person}""",
-    # distinct source codes of rows no rung resolved, by vocabulary (identity counts)
-    "unmatched_codes_by_vocab": f"""
-        WITH cond AS ({COND_SQL}),
-        src_ids AS (SELECT DISTINCT concept_id FROM {{t:links}} WHERE key_kind = 'source'),
-        std_ids AS (SELECT DISTINCT concept_id FROM {{t:links}} WHERE key_kind = 'standard'),
-        unm AS (
-          SELECT DISTINCT c.src FROM cond c
-          WHERE (c.src IS NULL OR c.src NOT IN (SELECT concept_id FROM src_ids))
-            AND (c.std IS NULL OR c.std NOT IN (SELECT concept_id FROM std_ids)))
-        SELECT k.vocabulary_id, COUNT(DISTINCT u.src) AS codes
-        FROM unm u LEFT JOIN {{t:concept}} k ON k.concept_id = u.src
-        GROUP BY k.vocabulary_id""",
-    # distinct persons per standard concept (the HPO probe ranks and sums these; never
-    # emitted per concept)
-    "persons_by_std": f"""
-        WITH cond AS ({COND_SQL})
-        SELECT std, COUNT(DISTINCT person_id) AS np FROM cond
-        WHERE std IS NOT NULL AND std <> 0 GROUP BY std""",
-}
+def sample_clause(pct: int | None) -> str:
+    """A person filter keeping about `pct`% of persons (by person_id), for a trial run;
+    empty for a full run."""
+    if not pct:
+        return ""
+    if not 0 < int(pct) < 100:
+        raise ValueError("sample percent must be between 1 and 99")
+    return f"AND MOD(person_id, 100) < {int(pct)}"
+
+
+def count_sql(sample_pct: int | None = None) -> str:
+    """`COUNT_SQL` with its `{sample}` filled (`sample_clause`)."""
+    return COUNT_SQL.replace("{sample}", sample_clause(sample_pct))
+
+
+def parse_counts(long: pd.DataFrame) -> dict:
+    """Split `COUNT_SQL`'s long result (targets decoded) into what the run uses:
+    `cells` (axis, target, origin, step, n, std, n_std: the lowest step, its persons, and
+    the standard concept at that step with the most persons, tie lowest id), and the
+    cohort-wide figures `persons_by_step` {(axis, step): n}, `persons_by_axis`,
+    `persons_rolled_up_only`, `persons_coded`, `unmatched_sources` (list of source ids,
+    None for no source), `persons_by_std` (std, np) and `hpo_std` (target, k_std)."""
+    k = long["kind"]
+    cell = long[k == "cell"][["axis", "target", "origin", "step", "n"]].copy()
+    by = long[k == "bystd"]
+    rep = {}
+    for (a, t, o), g in by.groupby(["axis", "target", "origin"]):
+        lo = g["step"].min()
+        at = g[g["step"] == lo]
+        best = sorted(zip(at["n"], at["std"]), key=lambda x: (-int(x[0]), int(x[1])))[0]
+        rep[(a, t, int(o))] = (int(best[1]), len(at))
+    cell["std"] = [rep.get((a, t, int(o)), (None, None))[0] for a, t, o in
+                   zip(cell["axis"], cell["target"], cell["origin"])]
+    cell["n_std"] = [rep.get((a, t, int(o)), (None, None))[1] for a, t, o in
+                     zip(cell["axis"], cell["target"], cell["origin"])]
+    cell = cell.astype({"origin": "int64", "step": "int64", "n": "int64",
+                        "std": "Int64", "n_std": "Int64"})
+    one = lambda kind: int(long.loc[k == kind, "n"].sum())  # noqa: E731
+    hs = by[by["axis"] == "hpo"][["target", "std"]].drop_duplicates()
+    return {
+        "cells": cell.reset_index(drop=True),
+        "persons_by_step": {(a, int(s)): int(n) for a, s, n in
+                            long.loc[k == "step", ["axis", "step", "n"]].values},
+        "persons_by_axis": {a: int(n) for a, n in long.loc[k == "axis", ["axis", "n"]].values},
+        "persons_rolled_up_only": one("rolled"),
+        "persons_coded": one("coded"),
+        "unmatched_sources": [None if pd.isna(x) else int(x)
+                              for x in long.loc[k == "unm", "origin"]],
+        "persons_by_std": long.loc[k == "std", ["std", "n"]].rename(
+            columns={"n": "np"}).astype("int64").reset_index(drop=True),
+        "hpo_std": hs.rename(columns={"std": "k_std"}).reset_index(drop=True),
+    }
 
 
 # --------------------------------------------------------------------------- #
 # Pandas reference (the specification the SQL is tested against)              #
 # --------------------------------------------------------------------------- #
 def hits_frame(cond: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
-    """`HITS_SQL` in pandas. `cond`: condition_occurrence columns `person_id`,
+    """Every (row, target) attribution. `cond`: condition_occurrence columns `person_id`,
     `condition_source_concept_id`, `condition_concept_id` (None for null)."""
     c = cond.rename(columns={"condition_source_concept_id": "src",
                              "condition_concept_id": "std"})
@@ -170,21 +248,47 @@ def hits_frame(cond: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
                                       "k_std"])
 
 
-def cells_frame(hits: pd.DataFrame) -> pd.DataFrame:
-    """`CELLS_SQL` in pandas."""
+def reference_counts(cond: pd.DataFrame, links: pd.DataFrame) -> dict:
+    """What `parse_counts(COUNT_SQL result)` must equal, computed row by row in pandas."""
+    h = hits_frame(cond, links)
     rows = []
-    for (a, t, o), g in hits.groupby(["axis", "target", "origin"]):
+    for (a, t, o), g in h.groupby(["axis", "target", "origin"]):
         step = int(g["step"].min())
         at = g[(g["step"] == step) & g["k_std"].notna()]
         np_ = at.groupby("k_std")["person_id"].nunique()
+        std, n_std = (None, None)
         if len(np_):
-            best = sorted(np_.items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
-            std, n_std = int(best), len(np_)
-        else:
-            std, n_std = None, None
+            std = int(sorted(np_.items(), key=lambda kv: (-kv[1], kv[0]))[0][0])
+            n_std = len(np_)
         rows.append((a, t, int(o), step, int(g["person_id"].nunique()), std, n_std))
-    return pd.DataFrame(rows, columns=["axis", "target", "origin", "step", "n", "std",
-                                       "n_std"])
+    cells = pd.DataFrame(rows, columns=["axis", "target", "origin", "step", "n", "std",
+                                        "n_std"]).astype({"std": "Int64", "n_std": "Int64"})
+    cs = {(a, t, o): s for (a, t, o, s) in cells[["axis", "target", "origin", "step"]].values}
+    hm = h[h["axis"] == "mondo"]
+    best: dict = {}
+    for p, t, o in zip(hm["person_id"], hm["target"], hm["origin"]):
+        best[(p, t)] = min(best.get((p, t), 9), cs[("mondo", t, int(o))])
+    c = cond.rename(columns={"condition_source_concept_id": "src",
+                             "condition_concept_id": "std"})
+    c = c[c["src"].notna() | c["std"].notna()]
+    src_ids = set(links.loc[links["key_kind"] == "source", "concept_id"])
+    std_ids = set(links.loc[links["key_kind"] == "standard", "concept_id"])
+    unm = sorted({None if pd.isna(s) else int(s) for s, d in zip(c["src"], c["std"])
+                  if (pd.isna(s) or int(s) not in src_ids)
+                  and (pd.isna(d) or int(d) not in std_ids)}, key=lambda x: (x is None, x))
+    cs_std = c[c["std"].notna() & (c["std"] != 0)]
+    return {
+        "cells": cells,
+        "persons_by_step": {(a, int(s)): int(g["person_id"].nunique())
+                            for (a, s), g in h.groupby(["axis", "step"])},
+        "persons_by_axis": {a: int(g["person_id"].nunique()) for a, g in h.groupby("axis")},
+        "persons_rolled_up_only": len({p for (p, _t), b in best.items() if b == 4}),
+        "persons_coded": int(c["person_id"].nunique()),
+        "unmatched_sources": unm,
+        "persons_by_std": cs_std.groupby("std")["person_id"].nunique().reset_index().rename(
+            columns={"person_id": "np"}).astype("int64"),
+        "hpo_std": h[h["axis"] == "hpo"][["target", "k_std"]].dropna().drop_duplicates(),
+    }
 
 
 # --------------------------------------------------------------------------- #

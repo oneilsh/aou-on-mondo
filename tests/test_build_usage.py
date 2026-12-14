@@ -23,7 +23,7 @@ def _script(monkeypatch):
     cond = conditions(ROWS)
     used = {"condition_occurrence": set(cond["condition_concept_id"].dropna().astype(int))}
     monkeypatch.setattr(mod, "make_vocab", lambda *a: W.vocab(used_concepts=used))
-    monkeypatch.setattr(mod, "make_backend", lambda *a: DuckUsage(
+    monkeypatch.setattr(mod, "make_backend", lambda *a, **k: DuckUsage(
         condition_occurrence=cond, person=pd.DataFrame({"person_id": range(1, 13)}),
         concept=W.vocab_frames()[0]))
     monkeypatch.setattr(mod, "load_mondo", lambda *a, **k: W.mondo())

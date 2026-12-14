@@ -65,17 +65,23 @@ def test_version_reads_the_vocabulary_table(bq):
     assert bq.version() == "v5.0 TEST"
 
 
-def test_usage_runs_plain_queries_with_links_as_int_arrays(monkeypatch):
-    """BigQueryUsage: no session and no table (the workbench refuses both): the links
-    travel as INT64 array parameters inlined as a subquery, targets come back as ids."""
+def _fake_bq(monkeypatch, bytes_estimate):
+    class Job:
+        def __init__(self, cfg):
+            self.total_bytes_processed = bytes_estimate
+            self.total_bytes_billed = bytes_estimate
+            self.slot_millis = 7_200_000
+
+        def to_dataframe(self):
+            return pd.DataFrame({"n": [30]})
+
     class Client:
         def __init__(self, project=None):
             self.calls = []
 
         def query(self, sql, job_config=None):
             self.calls.append((sql, job_config))
-            return types.SimpleNamespace(to_dataframe=lambda: pd.DataFrame(
-                {"axis": ["mondo", "hpo"], "target": [1, -2], "n": [30, 10]}))
+            return Job(job_config)
 
     fake = types.ModuleType("google.cloud.bigquery")
     fake.ArrayQueryParameter = _Param
@@ -86,22 +92,38 @@ def test_usage_runs_plain_queries_with_links_as_int_arrays(monkeypatch):
     monkeypatch.setitem(sys.modules, "google", types.ModuleType("google"))
     monkeypatch.setitem(sys.modules, "google.cloud", cloud)
     monkeypatch.setitem(sys.modules, "google.cloud.bigquery", fake)
-    from aou_mondo.counting import CELLS_SQL, HITS_SQL, LINK_COLUMNS
+    return Client
+
+
+def test_usage_runs_one_plain_query_with_links_as_int_arrays_and_guard_rails(monkeypatch):
+    """BigQueryUsage: no session and no table (the workbench refuses both): the links
+    travel as INT64 array parameters; each query is dry-run first, then capped and timed."""
+    Client = _fake_bq(monkeypatch, 3e9)
+    from aou_mondo.counting import LINK_COLUMNS, count_sql, encode_links
     from aou_mondo.vocab import BigQueryUsage
-    u = BigQueryUsage("proj.cdr", "bill", client=Client())
+    u = BigQueryUsage("proj.cdr", "bill", client=Client(), max_gb=10, timeout_min=5)
     links = pd.DataFrame([("source", 5, "mondo", "MONDO:0000001", 1),
                           ("standard", 6, "hpo", "HP:0000002", 3)], columns=LINK_COLUMNS)
-    u.load_links(links)
-    u.materialize("hits", HITS_SQL)
+    enc, _ = encode_links(links)
+    u.load_links(enc)
     assert u.client.calls == []                       # nothing runs until a query
-    df = u.run(CELLS_SQL)
-    sql, cfg = u.client.calls[0]
+    u.run(count_sql(), label="counts")
+    (dry_sql, dry), (sql, cfg) = u.client.calls
+    assert dry.dry_run and dry_sql == sql
+    assert cfg.maximum_bytes_billed == 10e9 and cfg.job_timeout_ms == 300_000
     assert "TEMP TABLE" not in sql and "session" not in str(vars(cfg))
-    assert "`proj.cdr.condition_occurrence`" in sql and "UNNEST(GENERATE_ARRAY" in sql
-    assert "{t:" not in sql
+    assert "`proj.cdr.condition_occurrence`" in sql and "UNNEST(@lc)" in sql
+    assert "{t:" not in sql and "{sample}" not in sql
     p = {x.name: x for x in cfg.query_parameters}
-    assert p["lc"].values == [5, 6] and p["lt"].values == [1, -2] and p["ls"].values == [1, 3]
-    assert list(df["target"]) == ["MONDO:0000001", "HP:0000002"]
-    bad = links.assign(step=[2, 3])
-    with pytest.raises(ValueError):
-        u.load_links(bad)
+    # target * 4 + step - 1
+    assert p["lc"].values == [5, 6] and p["lp"].values == [4, 10]
+    assert u.gb_billed == 3.0 and u.slot_hours == 2.0
+
+
+def test_usage_refuses_a_query_over_the_byte_cap(monkeypatch):
+    Client = _fake_bq(monkeypatch, 50e9)
+    from aou_mondo.vocab import BigQueryUsage
+    u = BigQueryUsage("proj.cdr", "bill", client=Client(), max_gb=10)
+    with pytest.raises(RuntimeError, match="over the cap"):
+        u.run("SELECT 1 FROM {t:person}")
+    assert len(u.client.calls) == 1                   # the dry run only

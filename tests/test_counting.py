@@ -40,15 +40,16 @@ ROWS = [
 
 
 @pytest.fixture()
-def duck():
+def counted():
+    """`parse_counts` of `COUNT_SQL` in DuckDB, and the pandas reference, on `ROWS`."""
     cond = conditions(ROWS)
-    concept = W.vocab_frames()[0]
-    person = pd.DataFrame({"person_id": range(1, 13)})
-    d = DuckUsage(condition_occurrence=cond, person=person, concept=concept)
+    d = DuckUsage(condition_occurrence=cond, person=pd.DataFrame({"person_id": range(1, 13)}))
     links = K.link_rows(_ladder())
-    d.load_links(links)
-    d.materialize("hits", K.HITS_SQL)
-    yield d, cond, links
+    enc, target_of = K.encode_links(links)
+    d.load_links(enc)
+    got = K.parse_counts(K.decode_targets(d.run(K.count_sql()), target_of))
+    total = int(d.run(K.TOTAL_SQL)["n"].iloc[0])
+    yield got, K.reference_counts(cond, links), total, d
     d.close()
 
 
@@ -67,22 +68,36 @@ def test_link_rows_follow_the_ladder_and_its_precedence():
                 & (links["step"] != 2)).any()
 
 
-def test_hits_sql_equals_the_reference(duck):
-    d, cond, links = duck
-    cols = ["person_id", "origin", "axis", "target", "step", "k_std"]
-    sql = d.run("SELECT * FROM {t:hits}").astype({"k_std": "Int64"})
-    ref = K.hits_frame(cond, links).astype({"k_std": "Int64"})
-    pd.testing.assert_frame_equal(_sorted(sql, cols), _sorted(ref, cols),
+def test_encode_links_round_trips_and_rejects_inconsistent_rows():
+    links = K.link_rows(_ladder())
+    enc, target_of = K.encode_links(links)
+    back = K.decode_targets(enc.assign(axis=links["axis"].values), target_of)
+    assert list(back["target"]) == list(links["target"])
+    with pytest.raises(ValueError):
+        K.encode_links(links.assign(step=2))
+
+
+def test_count_sql_equals_the_reference(counted):
+    got, ref, _total, _d = counted
+    cols = ["axis", "target", "origin", "step", "n", "std", "n_std"]
+    pd.testing.assert_frame_equal(_sorted(got["cells"], cols), _sorted(ref["cells"], cols),
+                                  check_dtype=False)
+    for k in ("persons_by_step", "persons_by_axis", "persons_rolled_up_only",
+              "persons_coded"):
+        assert got[k] == ref[k], k
+    assert sorted(got["unmatched_sources"], key=lambda x: (x is None, x)) == \
+        ref["unmatched_sources"]
+    pd.testing.assert_frame_equal(_sorted(got["persons_by_std"], ["std", "np"]),
+                                  _sorted(ref["persons_by_std"], ["std", "np"]),
+                                  check_dtype=False)
+    pd.testing.assert_frame_equal(_sorted(got["hpo_std"], ["target", "k_std"]),
+                                  _sorted(ref["hpo_std"], ["target", "k_std"]),
                                   check_dtype=False)
 
 
-def test_cells_sql_equals_the_reference_and_the_rules(duck):
-    d, cond, links = duck
-    cols = ["axis", "target", "origin", "step", "n", "std", "n_std"]
-    sql = d.run(K.CELLS_SQL).astype({"std": "Int64", "n_std": "Int64"})
-    ref = K.cells_frame(K.hits_frame(cond, links)).astype({"std": "Int64", "n_std": "Int64"})
-    pd.testing.assert_frame_equal(_sorted(sql, cols), _sorted(ref, cols), check_dtype=False)
-    cell = {(r.target, r.origin): r for r in sql.itertuples(index=False)}
+def test_cells_follow_the_rules(counted):
+    got, _ref, _total, _d = counted
+    cell = {(r.target, r.origin): r for r in got["cells"].itertuples(index=False)}
     # source-exact: 2 persons, step 1; the decomposition row adds nobody
     assert (cell[(W.PPCM, W.I_O903)].step, cell[(W.PPCM, W.I_O903)].n) == (1, 2)
     # mixed code: lowest step wins; std is the exact concept; persons 6, 7 (and 8 climbed)
@@ -93,26 +108,33 @@ def test_cells_sql_equals_the_reference_and_the_rules(duck):
     assert cell[("HP:0002917", W.C_HYPOMG)].axis == "hpo"
 
 
-def test_survey_queries(duck):
-    d, _cond, _links = duck
-    one = lambda k: int(d.run(K.SURVEY_SQL[k])["n"].iloc[0])  # noqa: E731
-    assert one("persons_total") == 12
-    assert one("persons_coded") == 10          # person 11 has no concept at all
+def test_cohort_figures(counted):
+    got, _ref, total, _d = counted
+    assert total == 12
+    assert got["persons_coded"] == 10          # person 11 has no concept at all
     # I_OTHER's step is 2 for PPCM but 4 for PREE (GEST climbs to the PPCM/PREE tie), so
     # persons 7 and 8 reach PREE only by climbing; persons 4 and 5 reach tularemia so.
-    assert one("persons_rolled_up_only") == 4
-    by_step = {(r.axis, r.step): r.n for r in d.run(K.SURVEY_SQL["persons_by_step"])
-               .itertuples(index=False)}
-    assert by_step[("mondo", 1)] == 3 and by_step[("hpo", 3)] == 1
-    unm = d.run(K.SURVEY_SQL["unmatched_codes_by_vocab"])
-    # one unresolved row (person 10), whose source code is not in the concept table
-    assert len(unm) == 1 and unm["vocabulary_id"].isna().all() and int(unm["codes"][0]) == 1
+    assert got["persons_rolled_up_only"] == 4
+    assert got["persons_by_step"][("mondo", 1)] == 3
+    assert got["persons_by_step"][("hpo", 3)] == 1
+    # one unresolved source code (person 10's)
+    assert got["unmatched_sources"] == [I_OTHER]
 
 
-def test_source_catalog_publishes_cells_and_provenance(duck):
-    d, _c, _l = duck
+def test_sample_clause_filters_persons(counted):
+    _got, _ref, _total, d = counted
+    assert K.sample_clause(None) == "" and "{sample}" not in K.count_sql(5)
+    with pytest.raises(ValueError):
+        K.sample_clause(100)
+    full = d.run(K.count_sql())
+    half = d.run(K.count_sql(5))      # person ids 1-4 of 1-12
+    n = lambda df: int(df.loc[df["kind"] == "coded", "n"].sum())  # noqa: E731
+    assert 0 < n(half) < n(full)
+
+
+def test_source_catalog_publishes_cells_and_provenance(counted):
+    cells = counted[0]["cells"]
     lad = _ladder()
-    cells = d.run(K.CELLS_SQL)
     ident = {int(c): (v, k) for c, v, k in W.vocab().identities(
         set(cells["origin"]) | set(cells["std"].dropna())).itertuples(index=False)}
     from aou_mondo.usage import build_climb_paths

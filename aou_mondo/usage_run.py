@@ -57,7 +57,7 @@ class UsageRun:
 
 def run_usage(build, mondo, vocab, backend, *, hpo: HpoAxis | None = None,
               meta_base: dict, min_cell: int = EGRESS_FLOOR,
-              generated_utc: str = "") -> UsageRun:
+              generated_utc: str = "", sample_pct: int | None = None) -> UsageRun:
     """Count `build.ladder` over `backend` (a `BigQueryUsage`, or `DuckUsage` in tests)
     and assemble the payloads. `meta_base` goes into every payload's `meta` (cdr,
     versions, identity)."""
@@ -68,18 +68,17 @@ def run_usage(build, mondo, vocab, backend, *, hpo: HpoAxis | None = None,
     links = K.link_rows(ladder)
     run.log.append(f"[links] {len(links)} links: " + ", ".join(
         f"step {k} {v}" for k, v in sorted(Counter(links["step"].astype(int)).items())))
-    backend.load_links(links)
-    backend.materialize("hits", K.HITS_SQL)
-    cells = backend.run(K.CELLS_SQL)
-    sv = {k: backend.run(sql) for k, sql in K.SURVEY_SQL.items()}
-    hpo_std = backend.run(
-        "SELECT DISTINCT target, k_std FROM {t:hits} WHERE axis = 'hpo' "
-        "AND k_std IS NOT NULL")
-    one = lambda k: int(sv[k]["n"].iloc[0]) if len(sv[k]) else 0  # noqa: E731
-    by_axis = {r.axis: int(r.n) for r in sv["persons_by_axis"].itertuples(index=False)}
-    by_step = {(r.axis, int(r.step)): int(r.n)
-               for r in sv["persons_by_step"].itertuples(index=False)}
-    n_total, n_coded = one("persons_total"), one("persons_coded")
+    encoded, target_of = K.encode_links(links)
+    backend.load_links(encoded)
+    counts = K.parse_counts(K.decode_targets(
+        backend.run(K.count_sql(sample_pct), label="counts"), target_of))
+    cells, hpo_std = counts["cells"], counts["hpo_std"]
+    by_axis, by_step = counts["persons_by_axis"], counts["persons_by_step"]
+    n_total = int(backend.run(K.TOTAL_SQL, label="persons")["n"].iloc[0])
+    n_coded = counts["persons_coded"]
+    if sample_pct:
+        run.log.append(f"[sample] about {int(sample_pct)}% of persons counted (trial run; "
+                       "persons_total is the whole cohort)")
 
     # --- vocabulary identities and climb chains (structure only) ----------------------
     pairs = K.climb_path_pairs(ladder)
@@ -111,17 +110,20 @@ def run_usage(build, mondo, vocab, backend, *, hpo: HpoAxis | None = None,
         term_match.setdefault(str(m), set()).add(int(c))
 
     # --- survey (Mondo axis) --------------------------------------------------------------
-    unm = sv["unmatched_codes_by_vocab"]
+    unm = [c for c in counts["unmatched_sources"] if c is not None]
+    unm_vocab = dict(zip(*[vocab.identities(unm)[c] for c in
+                           ("concept_id", "vocabulary_id")])) if unm else {}
+    unm_by_vocab = Counter(str(unm_vocab.get(int(c), "?")) for c in unm)
+    if len(unm) < len(counts["unmatched_sources"]):
+        unm_by_vocab["?"] += 1                      # rows with no source code
     survey = {
         "persons_source_exact": by_step.get(("mondo", 1), 0),
         "persons_standard_exact": by_step.get(("mondo", 2), 0),
         "persons_climbed": by_step.get(("mondo", 4), 0),
         "persons_rolled_up_only": (lambda n: n if (n == 0 or n > min_cell)
-                                   else f"≤{min_cell}")(one("persons_rolled_up_only")),
-        "unmatched_codes_by_vocab": {
-            (str(v) if pd.notna(v) else "?"): int(n)
-            for v, n in zip(unm["vocabulary_id"], unm["codes"])},
-        "hpo": _hpo_probe(hpo, vocab, ladder, sv["persons_by_std"], mondo.label_of),
+                                   else f"≤{min_cell}")(counts["persons_rolled_up_only"]),
+        "unmatched_codes_by_vocab": dict(sorted(unm_by_vocab.items())),
+        "hpo": _hpo_probe(hpo, vocab, ladder, counts["persons_by_std"], mondo.label_of),
     }
 
     common = dict(meta_base=meta_base, min_cell=min_cell, generated_utc=generated_utc,

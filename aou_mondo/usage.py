@@ -3,7 +3,7 @@
 Ported from `charmpheno:main:analysis/cloud/mondo_usage_cloud.py` (commit 7f7883c): the
 driver's pure helpers, unchanged except for imports (skeleton reduction, collision kinds,
 rare flags, climb chains, `assemble_payload`, the safe summary). Its Spark tiers are
-replaced by the ladder (`aou_mondo.ladder`) and one SQL statement (`CELLS_SQL`, below);
+replaced by the ladder (`aou_mondo.ladder`) and one SQL statement (`aou_mondo.counting.COUNT_SQL`);
 plan docs/superpowers/plans/2026-12-14-usage-dashboard-phase-1.md. Pure: no BigQuery, no
 Spark.
 """
