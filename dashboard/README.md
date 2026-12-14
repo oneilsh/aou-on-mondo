@@ -22,10 +22,14 @@ midpoints, every aggregate a sum of published cells) and the mapping provenance.
   with their impact, filters, a decision and reason per link kept in the browser, and a
   TSV export, the review record that becomes `aou_mondo/guards.py` entries. Each score
   opens to list the Mondo terms behind it (from `review.json`). The run's `review.html`
-  (the page with both payloads embedded) also shows the source and standard concept
-  names: it stays on the workbench, since SNOMED CT text is licensed; `review.json` and
+  (the page with both payloads and a concept-name table embedded) also shows concept
+  names everywhere: in the queue, the drawer and the mapping-path dialog. It stays on
+  the workbench, since SNOMED CT text is licensed; `review.json` and
   everything here carry no names, and the Pages workflow refuses any file that does. The header no
   longer names the CDR version; the footer shows the payload's.
+- **⚑ Show flagged** (graph toolbar) pins every term with a flag-level link into the
+  graph; a second click unpins them. In the queue, **Expand all scores** opens every
+  score's list of the terms behind it.
 - View locally: `python3 -m http.server` in this folder, then http://localhost:8000/.
 
 Published from the default branch by `.github/workflows/pages.yml`. Design and the work still to come

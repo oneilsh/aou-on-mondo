@@ -403,6 +403,7 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v4h4"/></svg></button>
           <button class="btn ic" id="g-fit" title="Fit to view" aria-label="Fit to view">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+          <button class="btn sm" id="g-flagged" hidden aria-pressed="false" title="Show every term with a flagged link (⚑) in the graph; click again to hide the ones this added">⚑ Show flagged</button>
           <span class="tb-sep"></span>
           <span class="tb-label">Node size</span>
           <div class="tabs mode-t" id="mode" role="tablist" title="Node circle size. Per-term = the term's own patient count. Rolled up = its subtree's diagnoses (the sum of its terms' counts; a patient counts once per term), estimate ± the masked or range-published terms in it.">
@@ -448,6 +449,7 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
 
 <script id="mondo-data" type="application/json">null</script>
 <script id="review-data" type="application/json">null</script>
+<script id="concept-names" type="application/json">null</script>
 <script>
 "use strict";
 const CATS = [
@@ -491,6 +493,8 @@ let gFocus=null, gPeek=null, gCoord=new Map(), gExpandNotice="";
 let gColorMode="rarity";            // "rarity" (rare-disease designation) | "usage" (by category)
 const GRAPH_CAP=14;         // max children revealed per expansion before a "＋N more" node
 const state={view:"graph",q:"",rollup:false,part:"all",hideUnused:true,vis:new Set(CATS.map(c=>c.key))};
+let NAMES=null;       // {concept_id: name}: only in the workbench-only review.html (licensed text)
+const cname=id=>NAMES&&id!=null?(NAMES[String(id)]||""):"";
 let CONCEPTS={};      // payload identity table {concept_id: [vocab, code]} for mapping paths
 let HAS_SPLIT=false;  // payload carries the named / climbed-only split (enables the Count toggle)
 let CELLS=false;      // payload is built from additive diagnosis cells (spec Revision 2)
@@ -554,6 +558,7 @@ async function boot(){
     }catch(e){ DUAL=false; console.warn("[axes] hpo payload present but combine failed; Mondo-only",e); } }
   load(d);
   try{const raw=$("#review-data").textContent.trim(); if(raw&&raw!=="null") REVIEW=JSON.parse(raw);}catch(e){}
+  try{const raw=$("#concept-names").textContent.trim(); if(raw&&raw!=="null") NAMES=JSON.parse(raw);}catch(e){}
   if(!REVIEW) REVIEW=await tryFetch(isSample?"review.sample.json":"review.json");
   initReview();
   console.log(DUAL?"[axes] mondo + hpo (one canvas)":"[axes] mondo only");
@@ -1647,12 +1652,12 @@ function codesRow(n){
     const byv=Object.entries(n.codes_by_vocab||{}).map(([v,c])=>`${c} ${v}`).join(" · ");
     const list=n.codes.slice(0,24).map(c=>{const t=`${c.vocab} ${esc(String(c.code))}`;
       const href=c.id?athena(c.id):athenaSearch(c.code);
-      return `<a href="${href}" target="_blank" rel="noopener" title="${c.vocab}${c.id?"":" — search Athena for this code"}">${t}</a>`;}).join(", ");
+      return `<a href="${href}" target="_blank" rel="noopener" title="${c.vocab}${cname(c.id)?" · "+esc(cname(c.id)):""}${c.id?"":" — search Athena for this code"}">${t}</a>${NAMES&&cname(c.id)?` <span style="color:var(--muted)">${esc(cname(c.id))}</span>`:""}`;}).join(NAMES?"<br>":", ");
     return `<dt>Codes (${n.n_codes||n.codes.length})</dt><dd>${list}${n.codes.length>24?` +${n.codes.length-24}`:""}`+
       (byv?`<div style="color:var(--muted);margin-top:3px">${byv}</div>`:"")+`</dd>`;
   }
   const std=(n.std_concepts||[]);                   // standard-space fallback
-  return `<dt>Std concepts</dt><dd>${std.map(c=>`<a href="${athena(c)}" target="_blank" rel="noopener">${c}</a>`).join(", ")||"—"}</dd>`;
+  return `<dt>Std concepts</dt><dd>${std.map(c=>`<a href="${athena(c)}" target="_blank" rel="noopener">${c}</a>${cname(c)?` <span style="color:var(--muted)">${esc(cname(c))}</span>`:""}`).join(NAMES?"<br>":", ")||"—"}</dd>`;
 }
 // Human-readable names for PUBLIC-DOMAIN source vocabularies, resolved live from NIH
 // Clinical Tables (clinicaltables.nlm.nih.gov — CORS-enabled, no key, US-government
@@ -1725,7 +1730,8 @@ function sourceCatalogRow(n){
     // click opens the mapping-path dialog (name, step, path, links out); the href stays
     // the Athena link for ctrl/⌘-click and no-JS.
     const ci=sc.indexOf(c);
-    return `${mk}<a href="${href}" target="_blank" rel="noopener" data-node="${esc(n.id)}" data-ci="${ci}" aria-label="${esc(t+" · "+S.word+" · open mapping path")}">${t}</a>${b}`;};
+    const own=cname(c.id);
+    return `${mk}<a href="${href}" target="_blank" rel="noopener" data-node="${esc(n.id)}" data-ci="${ci}"${own?` title="${esc(own)}"`:""} aria-label="${esc(t+(own?" "+own:"")+" · "+S.word+" · open mapping path")}">${t}</a>${b}`;};
   // each code+band is an UNBREAKABLE unit; the list wraps between units (no commas), so a
   // vocab/code never splits across lines.
   const unit=c=>`<span style="display:inline-block;white-space:nowrap;margin:0 14px 3px 0">${link(c)}</span>`;
@@ -1797,16 +1803,18 @@ function openPathDialog(n,c){
   const link=(h)=>{
     if(h.term){ const t=h.term; return `<a class="hop" href="https://monarchinitiative.org/${t.id}" target="_blank" rel="noopener">${esc(t.id)}</a><span class="nm">${esc(t.label)}</span>`; }
     const t=`${esc(h.vocab)} ${esc(h.code)}`;
-    const nm=NIH_EP[h.vocab]?`<span class="nm" data-nihname="${esc(h.vocab)}:${esc(h.code)}"></span>`:"";
+    const own=cname(h.id);
+    const nm=own?`<span class="nm">${esc(own)}</span>`:NIH_EP[h.vocab]?`<span class="nm" data-nihname="${esc(h.vocab)}:${esc(h.code)}"></span>`:"";
     return h.id!=null?`<a class="hop" href="${athena(h.id)}" target="_blank" rel="noopener" title="Open in Athena">${t}</a>${nm}`:`<span class="hop">${t}</span>${nm}`;
   };
   const notes=[];
   if(c.flag) notes.push(`<span style="color:${FLAG_COLOR[c.flag[2]]}">⚑</span> This code ${st===4?"climbed through":"resolves through"} a standard-exact link the hierarchy-consistency test flagged: ${esc(flagWords({n:c.flag[0],level:c.flag[1],review:c.flag[2]}))}. <a href="#" data-queue="${esc(n.id)}">Open in the review queue</a>.`);
   if(c.path_ambiguous) notes.push("This is one of several equally short SNOMED paths; the one with the lowest concept ids is shown.");
   if(c.multi_std) notes.push("This code maps to more than one standard SNOMED concept; the path through the most common one is shown.");
-  notes.push("SNOMED&nbsp;CT&reg; concept names are licensed, so they are not shown here; each SNOMED link opens the concept in Athena.");
+  notes.push(NAMES?"Concept names are shown because this copy is for the workbench only: SNOMED&nbsp;CT&reg; text is licensed, so it must not be shared outside it."
+    :"SNOMED&nbsp;CT&reg; concept names are licensed, so they are not shown here; each SNOMED link opens the concept in Athena.");
   body.innerHTML=`<div class="ph"><div>
-      <h3 id="pathdlg-h"><span class="stepmk" style="color:${S.color}" aria-hidden="true">${S.mk}</span>${esc(c.vocab)} ${esc(String(c.code))}<span class="nm" data-nihname="${esc(c.vocab)}:${esc(String(c.code))}"></span></h3>
+      <h3 id="pathdlg-h"><span class="stepmk" style="color:${S.color}" aria-hidden="true">${S.mk}</span>${esc(c.vocab)} ${esc(String(c.code))}${cname(c.id)?`<span class="nm">${esc(cname(c.id))}</span>`:`<span class="nm" data-nihname="${esc(c.vocab)}:${esc(String(c.code))}"></span>`}</h3>
       <div class="sub">${esc(S.word)}${c.n!=null?` · ${c.n===10?"1–20 diagnoses (shown as 10)":`${fmt(c.n-9)}–${fmt(c.n+10)} diagnoses (shown as ${fmt(c.n)})`}`:c.band?` · ${esc(c.band)} patients`:""}</div></div>
       <button class="close" id="pathdlg-x" aria-label="Close">×</button></div>
     <div class="pb">`+(hops
@@ -1850,8 +1858,27 @@ function codeFlagMark(c){ if(!c.flag) return "";
 const rowKey=r=>[r.mondo_id,r.source_vocabulary_id,r.source_concept_code,r.standard_concept_id].join("|");
 function loadDecisions(){ try{return JSON.parse(localStorage.getItem(RV_KEY)||"{}");}catch(e){return {};} }
 function saveDecisions(d){ try{localStorage.setItem(RV_KEY,JSON.stringify(d));}catch(e){} }
-const QF={states:new Set(["pending","declared"]),level:"flag",vocab:"",minScore:0,q:"",term:"",decided:"all",sort:"impact"};
+const QF={states:new Set(["pending","declared"]),level:"flag",vocab:"",minScore:0,q:"",term:"",decided:"all",sort:"impact",expand:false};
+// "Show flagged": pin every term whose link carries a flag-level badge into the graph view
+// (the same pins a search landing uses), and unpin them again on the second click.
+let gFlagPins=null;
+function toggleFlagged(){
+  const b=$("#g-flagged");
+  if(gFlagPins){ for(const id of gFlagPins) gPinned.delete(id); gFlagPins=null; }
+  else { gFlagPins=new Set();
+    for(const [id,n] of byId) if(n.flag&&n.flag.level==="flag"&&!gPinned.has(id)&&!graphFolded.has(id)){ gPinned.add(id); gFlagPins.add(id); } }
+  b.setAttribute("aria-pressed",gFlagPins?"true":"false");
+  b.textContent=gFlagPins?`⚑ Hide flagged (${fmt(gFlagPins.size)})`:"⚑ Show flagged";
+  renderGraph(); requestAnimationFrame(graphFit);
+}
+function initFlaggedButton(){
+  const b=$("#g-flagged"); if(!b) return;
+  const n=[...byId.values()].filter(x=>x.flag&&x.flag.level==="flag").length;
+  b.hidden=!n; b.title=`Show all ${fmt(n)} terms with a flagged link (⚑) in the graph; click again to hide the ones this added`;
+  b.onclick=toggleFlagged;
+}
 function initReview(){
+  initFlaggedButton();
   const b=$("#review-btn"); if(!b) return;
   if(!REVIEW||!(REVIEW.rows||[]).length){ b.hidden=true; return; }
   const pend=REVIEW.rows.filter(r=>r.level==="flag"&&(r.link_review||r.review)==="pending"&&r.in_release!==false).length;
@@ -1870,7 +1897,7 @@ function queueRows(){
     (QF.decided==="all"||(QF.decided==="decided")===!!(dec[rowKey(r)]&&dec[rowKey(r)].decision)) &&
     (!q||(r.mondo_label||"").toLowerCase().includes(q)||r.mondo_id.toLowerCase().includes(q)
        ||String(r.source_concept_code).toLowerCase().includes(q)||String(r.standard_concept_id).includes(q)
-       ||(r.standard_concept_name||"").toLowerCase().includes(q)||(r.source_concept_name||"").toLowerCase().includes(q)));
+       ||(r.standard_concept_name||cname(r.standard_concept_id)).toLowerCase().includes(q)||(r.source_concept_name||cname(r.source_concept_id)).toLowerCase().includes(q)));
   const by={impact:(a,b)=>impactScore(b)-impactScore(a),
             score:(a,b)=>b.n_unrelated-a.n_unrelated,
             diagnoses:(a,b)=>((b.impact||{}).diagnoses||0)-((a.impact||{}).diagnoses||0),
@@ -1900,6 +1927,7 @@ function openQueue(term){
     <div class="qb" id="qb"></div>
     <div class="qfoot"><label>Reviewer <input type="text" id="qf-who" style="width:12em"></label>
       <button class="btn sm" id="qf-export">Export decisions (TSV)</button>
+      <button class="btn sm" id="qf-expand" title="Open or close every score's list of the terms behind it">Expand all scores</button>
       <span id="qf-count"></span><span class="grow" style="flex:1"></span>
       <span>Decisions stay in this browser until exported.</span></div>`;
   $("#qf-level").value=QF.level; $("#qf-vocab").value=QF.vocab; $("#qf-dec").value=QF.decided; $("#qf-sort").value=QF.sort;
@@ -1913,6 +1941,9 @@ function openQueue(term){
   $("#qf-sort").onchange=e=>{QF.sort=e.target.value; renderQueue();};
   $("#qf-q").oninput=e=>{QF.q=e.target.value; renderQueue();};
   $("#qf-export").onclick=exportDecisions;
+  $("#qf-expand").onclick=()=>{QF.expand=!QF.expand; $("#qf-expand").textContent=QF.expand?"Collapse all scores":"Expand all scores";
+    document.querySelectorAll("#qb details.why").forEach(d=>d.open=QF.expand);};
+  $("#qf-expand").textContent=QF.expand?"Collapse all scores":"Expand all scores";
   $("#queuedlg-x").onclick=()=>dlg.close();
   dlg.onclick=e=>{ if(e.target===dlg) dlg.close(); };
   renderQueue();
@@ -1928,13 +1959,14 @@ function renderQueue(){
     const k=rowKey(r), d=dec[k]||{}, im=r.impact;
     const imp=im?`${fmt(im.diagnoses)}<div style="color:var(--muted);font-size:11px">${fmt(im.codes)} code${im.codes===1?"":"s"}${im.codes?` (${fmt(im.codes_exact)} exact, ${fmt(im.codes_climbed)} climbed)`:""}</div>`:`<span style="color:var(--muted)" title="this link is excluded and the unguarded strategy was not counted">—</span>`;
     const opts=DECISIONS.map(([v,l])=>`<option value="${v}" ${d.decision===v?"selected":""} ${v==="exclude_maps_to"&&r.review==="declared"?"disabled":""}>${l}</option>`).join("");
-    const nih=r.source_concept_name?`<div style="color:var(--muted);font-size:11px">${esc(r.source_concept_name)}</div>`:NIH_EP[r.source_vocabulary_id]?`<div class="nm" style="color:var(--muted);font-size:11px" data-nihname="${esc(r.source_vocabulary_id)}:${esc(String(r.source_concept_code))}"></div>`:"";
+    const srcName=r.source_concept_name||cname(r.source_concept_id), stdName=r.standard_concept_name||cname(r.standard_concept_id);
+    const nih=srcName?`<div style="color:var(--muted);font-size:11px">${esc(srcName)}</div>`:NIH_EP[r.source_vocabulary_id]?`<div class="nm" style="color:var(--muted);font-size:11px" data-nihname="${esc(r.source_vocabulary_id)}:${esc(String(r.source_concept_code))}"></div>`:"";
     const src=r.source_concept_id?`<a href="${athena(r.source_concept_id)}" target="_blank" rel="noopener">${esc(r.source_vocabulary_id)} ${esc(String(r.source_concept_code))}</a>`:`${esc(r.source_vocabulary_id)} ${esc(String(r.source_concept_code))}`;
     return `<tr data-i="${i}" class="${d.decision?"decided":""}">
       <td>${byId.has(r.mondo_id)?`<a href="#" data-term="${esc(r.mondo_id)}">${esc(r.mondo_label||r.mondo_id)}</a>`:esc(r.mondo_label||r.mondo_id)}<div style="color:var(--muted);font-size:11px">${esc(r.mondo_id)}</div></td>
       <td>${src}${nih}</td>
-      <td>${ath(r.standard_concept_id)}${r.standard_concept_name?`<div style="font-size:12px">${esc(r.standard_concept_name)}</div>`:""}${r.snomed_twin?`<div style="color:var(--muted);font-size:11px" title="the term also declares this SNOMED concept as same_as">SNOMED twin</div>`:""}</td>
-      <td class="num">${(r.unrelated||[]).length?`<details class="why"><summary title="The Mondo terms SNOMED files under this concept that Mondo does not file under the term">${fmt(r.n_unrelated)}</summary><ul>${r.unrelated.map(([u,l])=>`<li>${byId.has(u)?`<a href="#" data-term="${esc(u)}">${esc(l)}</a>`:esc(l)} <span style="color:var(--muted)">${esc(u)}</span></li>`).join("")}${r.n_unrelated>r.unrelated.length?`<li style="color:var(--muted)">… ${fmt(r.n_unrelated-r.unrelated.length)} more</li>`:""}</ul></details>`:fmt(r.n_unrelated)}<div style="color:var(--muted);font-size:11px">${esc(r.level)}</div></td>
+      <td>${ath(r.standard_concept_id)}${stdName?`<div style="font-size:12px">${esc(stdName)}</div>`:""}${r.snomed_twin?`<div style="color:var(--muted);font-size:11px" title="the term also declares this SNOMED concept as same_as">SNOMED twin</div>`:""}</td>
+      <td class="num">${(r.unrelated||[]).length?`<details class="why"${QF.expand?" open":""}><summary title="The Mondo terms SNOMED files under this concept that Mondo does not file under the term">${fmt(r.n_unrelated)}</summary><ul>${r.unrelated.map(([u,l])=>`<li>${byId.has(u)?`<a href="#" data-term="${esc(u)}">${esc(l)}</a>`:esc(l)} <span style="color:var(--muted)">${esc(u)}</span></li>`).join("")}${r.n_unrelated>r.unrelated.length?`<li style="color:var(--muted)">… ${fmt(r.n_unrelated-r.unrelated.length)} more</li>`:""}</ul></details>`:fmt(r.n_unrelated)}<div style="color:var(--muted);font-size:11px">${esc(r.level)}</div></td>
       <td><span class="rv" style="color:${FLAG_COLOR[r.review]}">⚑ ${esc(r.review)}</span>${r.link_review&&r.link_review!==r.review?`<div style="color:var(--muted);font-size:11px" title="Another source code (a SNOMED same_as, or a kept row) makes the same link; excluding this row's Maps to would not remove it">link: ${esc(r.link_review)}</div>`:""}${r.in_release===false?`<div style="color:var(--muted);font-size:11px">not in release${(r.removed_by||[]).length?` · removed by ${esc(r.removed_by.join(", "))}`:""}</div>`:""}</td>
       <td class="num">${imp}</td>
       <td><select data-k="${esc(k)}" aria-label="Decision">${opts}</select></td>
@@ -2006,7 +2038,7 @@ function hideTip(){tip.style.opacity=0;}
 
 /* --------------------------------- wiring --------------------------------- */
 // graph controls + pan/zoom (listeners on the persistent svg, once)
-$("#g-reset").onclick=()=>{initialGraphView();gPinned=new Set();gSel=new Set();selected=null;closeDrawer();gz={x:24,y:24,k:0.85};renderGraph();requestAnimationFrame(graphFit);};
+$("#g-reset").onclick=()=>{initialGraphView();gPinned=new Set();if(gFlagPins){gFlagPins=null;const fb=$("#g-flagged");fb.setAttribute("aria-pressed","false");fb.textContent="⚑ Show flagged";}gSel=new Set();selected=null;closeDrawer();gz={x:24,y:24,k:0.85};renderGraph();requestAnimationFrame(graphFit);};
 $("#g-fit").onclick=graphFit;
 $("#g-focus-clear").onclick=()=>clearFocus();
 $("#g-sel-clear").onclick=()=>clearSelection();

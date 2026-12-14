@@ -98,6 +98,13 @@ def test_build_usage_counts_strategies_and_writes_the_review_queue(monkeypatch, 
     assert '<script id="review-data" type="application/json">{' in page
     # concept names go in the workbench-only page, never in review.json
     assert '"standard_concept_name": "concept 5000"' in page
+    # ... and a name for every concept the page shows (the path dialog, the drawer)
+    names = json.loads(page.split('<script id="concept-names" type="application/json">')[1]
+                       .split("</script>")[0])
+    assert names["5000"] == "concept 5000"
+    assert set(names) <= {str(i) for i in mod.payload_concept_ids(
+        json.loads((tmp_path / "aou_mondo" / "mondo_usage.json").read_text()))}
+    assert "[review] review.html:" in out
     assert "standard_concept_name" not in (tmp_path / "review.json").read_text()
     assert row["unrelated"] and len(row["unrelated"]) == row["n_unrelated"]
     assert '<script id="mondo-data" type="application/json">{' in page

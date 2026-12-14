@@ -211,8 +211,11 @@ def main(argv=None) -> int:
         (out / "review.json").write_text(json.dumps(review, ensure_ascii=False))
         # review.html stays on the workbench: it alone carries the concept names
         # (SNOMED CT text is licensed; review.json may be published and has none)
+        page_payload = r_on.payloads["mondo_usage.json"]
+        names = _concept_names(vocab, page_payload)
+        print(f"[review] review.html: {len(names)} concept names (workbench only)")
         (out / "review.html").write_text(_inline_page(
-            r_on.payloads["mondo_usage.json"], R.with_concept_names(review, b_on.flags)))
+            page_payload, R.with_concept_names(review, b_on.flags), names=names))
         rows = review["rows"]
         by = Counter((r["level"], r["review"]) for r in rows)
         print(f"[review] {len(rows)} flagged link rows: " + ", ".join(
@@ -244,15 +247,45 @@ def main(argv=None) -> int:
     return 0
 
 
-def _inline_page(payload: dict, review: dict) -> str:
+def payload_concept_ids(payload: dict) -> set:
+    """Every concept id a payload shows: its identity table, each term's standard
+    concepts, and each code's own, standard and climb-path concepts."""
+    ids = {int(k) for k in (payload.get("concepts") or {})}
+    for nd in payload.get("nodes", ()):
+        ids.update(int(c) for c in nd.get("std_concepts") or ())
+        for c in list(nd.get("codes") or ()) + list(nd.get("source_codes") or ()):
+            for k in ("id", "std"):
+                if c.get(k) is not None:
+                    ids.add(int(c[k]))
+            ids.update(int(x) for x in c.get("path") or ())
+    return ids
+
+
+def _concept_names(vocab, payload: dict) -> dict:
+    """`{concept_id: name}` for the page's concepts. Licensed text (SNOMED CT): for the
+    workbench-only review.html alone."""
+    ids = payload_concept_ids(payload)
+    if not ids or not hasattr(vocab, "names"):
+        return {}
+    df = vocab.names(sorted(ids))
+    return {str(int(c)): str(n) for c, n in zip(df["concept_id"], df["concept_name"])
+            if n is not None and n == n}
+
+
+def _inline_page(payload: dict, review: dict, names: dict | None = None) -> str:
     """The dashboard page with the release payload and the review queue embedded: one
     file to open on the workbench (Jupyter: open it and choose "Trust HTML") for triage,
-    without a server. The Mondo axis only (the HPO axis is fetched, not embedded)."""
+    without a server. The Mondo axis only (the HPO axis is fetched, not embedded).
+    `names` ({concept_id: name}) fills the concept-names slot: licensed text, so the
+    result never leaves the workbench."""
     page = (Path(__file__).resolve().parent.parent / "dashboard" / "index.html").read_text()
 
     def blob(d):                          # JSON inside <script>: no "</" may close it
         return json.dumps(d, ensure_ascii=False).replace("</", "<\\/")
-    for tag, d in (("mondo-data", payload), ("review-data", review)):
+    for tag, d in (("mondo-data", payload), ("review-data", review),
+                   ("concept-names", names)):
+        if d is None:
+            continue
         old = f'<script id="{tag}" type="application/json">null</script>'
         if page.count(old) != 1:
             raise RuntimeError(f"dashboard/index.html: no single {tag} slot")

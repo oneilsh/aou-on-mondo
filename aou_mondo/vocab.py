@@ -57,6 +57,10 @@ class VocabSource(Protocol):
         """(concept_id, vocabulary_id, concept_code) for the given ids, any vocabulary
         (the dashboard payload's concept identities; never names)."""
 
+    def names(self, concept_ids: Iterable[int]) -> pd.DataFrame:
+        """(concept_id, concept_name) for the given ids. Licensed text (SNOMED CT):
+        only for the workbench-only review.html, never for a published file."""
+
     def climb_structure(self, pairs) -> tuple[pd.DataFrame, pd.DataFrame]:
         """The vocabulary structure for the climb chains of `pairs` (`(std, term, anc,
         levels)`, `counting.climb_path_pairs`), as the dashboard driver's
@@ -139,6 +143,11 @@ class FrameVocab:
         ids = {int(x) for x in concept_ids}
         c = self._c
         return c[c["concept_id"].isin(ids)][["concept_id", "vocabulary_id", "concept_code"]]
+
+    def names(self, concept_ids):
+        ids = {int(x) for x in concept_ids}
+        c = self._c
+        return c[c["concept_id"].isin(ids)][["concept_id", "concept_name"]]
 
     def climb_structure(self, pairs):
         pairs = list(pairs)
@@ -246,6 +255,11 @@ class BigQueryVocab:
         return self._query(f"""
             SELECT concept_id, vocabulary_id, concept_code FROM `{self.cdr}.concept`
             WHERE concept_id IN UNNEST(@ids)""", ids=set(concept_ids))
+
+    def names(self, concept_ids):
+        return self._query(f"""
+            SELECT concept_id, concept_name FROM `{self.cdr}.concept`
+            WHERE concept_id IN UNNEST(@ids)""", ids={int(x) for x in concept_ids})
 
     def climb_structure(self, pairs):
         pairs = list(pairs)
