@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 created: 2026-12-14
 ---
 
@@ -78,8 +78,9 @@ SNOMED twin, so their links read declared). Links in the release with a flag: 30
   vocabulary. The pending queue of ICD links is empty: the 25 pending rows are the old
   no-ops, whose links stay through the term's SNOMED xref.
 - guards-v3 differs from the guards-v2 behavior by 129 codes (48 gained, 81 retargeted),
-  all expected from returning the 6 kept links. Whether every one sits under the 6 kept
-  concepts is not yet confirmed (pending a check of `guard_comparison.json`).
+  and every one resolves after the change to one of the 6 kept terms (checked on
+  `guard_comparison.json`, 2026-12-14: 129 changed, 0 elsewhere). guards-v3 changes
+  nothing else.
 - **Declared SNOMED flags: 296, not about 31.** The earlier runs scored a SNOMED row only
   if an ICD row reached the same target. guards-v3 scores every exact row. These are
   Mondo's own declared equivalences; the score marks granularity disagreement
