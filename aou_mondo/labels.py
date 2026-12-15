@@ -55,18 +55,22 @@ def sizing_configs() -> dict:
     """`{name: (Rungs, Guards)}`: every label rule the sizing can count. Guards are the
     release's (guards-v3) unless the rule adds one."""
     from aou_mondo.build import Guards
+    # the four original configs and the disorder-only ones keep guards-v3 (no subtype
+    # capture), as experiments 2026-12-15-1936-label-sizing and -2021-label-rules ran
+    # them; "_subtype" adds it; "release" is the current release (guards-v4)
+    v3 = Guards(subtype_capture=False)
     sub = Guards(subtype_capture=True)
     return {
-        "era": (COUNT_SPACES["era"], Guards()),
-        "era_hpo": (COUNT_SPACES["era_hpo"], Guards()),
-        "source_climb": (COUNT_SPACES["source_climb"], Guards()),
-        "source_climb_hpo": (COUNT_SPACES["source_climb_hpo"], Guards()),
-        # the general rules: only disorders climb; a general SNOMED concept on a
-        # subtype goes back to the ancestor whose own code maps to it
-        "era_disorders": (COUNT_SPACES["era_disorders"], Guards()),
+        "era": (COUNT_SPACES["era"], v3),
+        "era_hpo": (COUNT_SPACES["era_hpo"], v3),
+        "source_climb": (COUNT_SPACES["source_climb"], v3),
+        "source_climb_hpo": (COUNT_SPACES["source_climb_hpo"], v3),
+        "era_disorders": (COUNT_SPACES["era_disorders"], v3),
         "era_disorders_subtype": (COUNT_SPACES["era_disorders"], sub),
-        "source_climb_disorders": (COUNT_SPACES["source_climb_disorders"], Guards()),
+        "source_climb_disorders": (COUNT_SPACES["source_climb_disorders"], v3),
         "source_climb_disorders_subtype": (COUNT_SPACES["source_climb_disorders"], sub),
+        # the clinical paper's label rule (CHARMPheno plan 2026-12-15-aou-mondo-labels)
+        "release": (COUNT_SPACES["source_climb_hpo"], Guards()),
     }
 
 

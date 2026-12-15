@@ -67,9 +67,9 @@ def test_subtype_capture_rows_pure():
 
 
 def test_subtype_capture_guard_moves_the_general_concept_to_the_ancestor():
-    off = build_mapping(mondo(), vocab(), rungs=COUNT_SPACES["era"])
-    on = build_mapping(mondo(), vocab(), rungs=COUNT_SPACES["era"],
-                       guards=Guards(subtype_capture=True))
+    off = build_mapping(mondo(), vocab(), rungs=COUNT_SPACES["era"],
+                        guards=Guards(subtype_capture=False))
+    on = build_mapping(mondo(), vocab(), rungs=COUNT_SPACES["era"])
     assert off.ladder.standard_exact[C_MOYA] == {MOYA, MOYA1}
     assert on.ladder.standard_exact[C_MOYA] == {MOYA}
     assert on.report["n_subtype_capture_links"] == 1
@@ -77,8 +77,8 @@ def test_subtype_capture_guard_moves_the_general_concept_to_the_ancestor():
     assert "subtype_capture" not in off.identity.guards
     log = on.guard_log[on.guard_log["guard"] == "subtype_capture"]
     assert set(log["mondo_id"]) == {MOYA1}
-    # the default guards are unchanged: the release mapping does not move
-    assert Guards().subtype_capture is False
+    # guards-v4: on by default
+    assert Guards().subtype_capture is True
 
 
 def test_disorder_only_climb_keeps_findings_from_climbing():

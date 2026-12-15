@@ -27,18 +27,21 @@ guards-v3 (2026-12-14): the hierarchy-consistency test FLAGS instead of dropping
     are now computed for every exact row, SNOMED rows included, and are published as
     flags on the ladder tables. ADR 2026-12-14-hierarchy-test-flags-not-drops; report
     2026-12-14-hierarchy-drop-review.
-(unreleased, 2026-12-15): two options, OFF by default, so guards-v3 is unchanged:
-    `Guards.subtype_capture` and `Rungs.climb_disorders_only` (experiment
-    2026-12-15-2021-label-rules). A build with either on names it in the identity tuple
-    (guards / rungs), so its tables are never mistaken for the release. Turning either on
-    by default is a guard-version bump.
+guards-v4 (2026-12-15): the subtype-capture guard is ON by default
+    (`Guards.subtype_capture`, `guards.subtype_capture_rows`): a standard-exact link
+    (t, s) coming only from t's SNOMED same_as is dropped when a strict Mondo ancestor
+    of t has its own ICD/MeSH code mapping to s, so the general concept labels the
+    general term. 27 links on CDR v9 (report 2026-12-15-subtype-capture-links;
+    experiment 2026-12-15-2021-label-rules). `GUARD_SETTINGS["guards_v3_equivalent"]`
+    reproduces v3. `Rungs.climb_disorders_only` stays an option, off by default (a
+    near no-op on CDR v9).
 """
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 
 PACKAGE_VERSION = "0.1.0"
-GUARD_VERSION = "guards-v3"
+GUARD_VERSION = "guards-v4"
 
 # The shared basis with the clinical paper (AGENTS.md "Version pins"). Changing one is
 # an ADR.

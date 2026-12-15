@@ -17,9 +17,9 @@ f1eaa28) and the `source_climb` branch of
 `charmpheno:main:analysis/cloud/mondo_usage_cloud.py` (commit 7f7883c), with Spark
 replaced by `aou_mondo.vocab` (ADR 2026-12-14-bigquery-and-pandas-not-spark).
 
-Guard order (guards-v3): xref exclusions; hierarchy scores, computed on the mapping
+Guard order (guards-v4): xref exclusions; hierarchy scores, computed on the mapping
 before the curated link exclusions so a score does not depend on the review; curated
-'Maps to' exclusions; multi-map guard. Through guards-v2 (CHARMPheno's order) the
+'Maps to' exclusions; subtype capture (since guards-v4); multi-map guard. Through guards-v2 (CHARMPheno's order) the
 hierarchy test dropped rows at that point; since guards-v3 it flags them
 (`Guards.hierarchy_mode`, ADR 2026-12-14-hierarchy-test-flags-not-drops), and the links
 reviewed as wrong are dropped by `guards.EXCLUDED_MAPS_TO`.
@@ -55,8 +55,8 @@ class Guards:
     excluded_maps_to: bool = True
     multimap: bool = True
     hierarchy_mode: str = "flag"
-    # off by default (not in a released guard version yet): `guards.subtype_capture_rows`
-    subtype_capture: bool = False
+    # guards-v4: `guards.subtype_capture_rows` (report 2026-12-15-subtype-capture-links)
+    subtype_capture: bool = True
     hierarchy_min_unrelated: int = G.HIERARCHY_MIN_UNRELATED
 
     def __post_init__(self):
@@ -84,7 +84,7 @@ class Guards:
 
 
 GUARDS_OFF = Guards(excluded_xrefs=False, hierarchy=False, excluded_maps_to=False,
-                    multimap=False)
+                    multimap=False, subtype_capture=False)
 
 GUARD_LOG_COLUMNS = ["guard", "mondo_id", "source_vocabulary_id", "source_concept_id",
                      "source_concept_code", "standard_concept_id", "detail", "mondo_label",
@@ -102,18 +102,22 @@ UNRELATED_EXAMPLES = 25
 # plus the guards-v2 behavior, to compare the release against (guards-v3: the two differ
 # only by the 6 reviewed-and-kept links, and any flagged link the review did not cover).
 _ALONE = dict(excluded_xrefs=False, hierarchy=False, excluded_maps_to=False,
-              multimap=False)
+              multimap=False, subtype_capture=False)
 GUARD_SETTINGS = {
     "guards_off": GUARDS_OFF,
     "only_excluded_xrefs": Guards(**{**_ALONE, "excluded_xrefs": True}),
     "only_hierarchy_drop": Guards(**{**_ALONE, "hierarchy": True}, hierarchy_mode="drop"),
     "only_excluded_maps_to": Guards(**{**_ALONE, "excluded_maps_to": True}),
     "only_multimap": Guards(**{**_ALONE, "multimap": True}),
-    "guards_v2_equivalent": Guards(excluded_maps_to=False, hierarchy_mode="drop"),
+    "only_subtype_capture": Guards(**{**_ALONE, "subtype_capture": True}),
+    "guards_v2_equivalent": Guards(excluded_maps_to=False, hierarchy_mode="drop",
+                                   subtype_capture=False),
+    "guards_v3_equivalent": Guards(subtype_capture=False),
     "guards_on": Guards(),
 }
 # Extra comparisons beyond each setting vs guards_off: (before, after).
-GUARD_COMPARISONS = [("guards_v2_equivalent", "guards_on")]
+GUARD_COMPARISONS = [("guards_v2_equivalent", "guards_on"),
+                     ("guards_v3_equivalent", "guards_on")]
 
 
 @dataclass

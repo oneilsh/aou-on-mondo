@@ -24,13 +24,15 @@ def test_compare_guards_writes_every_setting_and_attributes_changes(monkeypatch,
     assert mod.main(["--out", str(tmp_path), "--compare-guards",
                      "--hierarchy-min-unrelated", "3"]) == 0
     labels = ("guards_off", "only_excluded_xrefs", "only_hierarchy_drop",
-              "only_excluded_maps_to", "only_multimap", "guards_v2_equivalent", "guards_on")
+              "only_excluded_maps_to", "only_multimap", "only_subtype_capture",
+              "guards_v2_equivalent", "guards_v3_equivalent", "guards_on")
     for label in labels:
         assert (tmp_path / label / "ladder_standard.tsv").exists()
         assert (tmp_path / label / "flags.tsv").exists()
         assert json.loads((tmp_path / label / "identity.json").read_text())
     cmp = json.loads((tmp_path / "guard_comparison.json").read_text())
-    assert set(cmp) == set(labels[1:]) | {"guards_on_vs_guards_v2_equivalent"}
+    assert set(cmp) == set(labels[1:]) | {"guards_on_vs_guards_v2_equivalent",
+                                           "guards_on_vs_guards_v3_equivalent"}
     assert set(cmp["only_multimap"]["changed_codes"]) == {str(W.C_PREG), str(W.C_GEST)}
     assert cmp["guards_v2_equivalent"]["lost"] == 6
     assert cmp["guards_on"]["lost"] == 4           # the GI capture is flagged, not dropped

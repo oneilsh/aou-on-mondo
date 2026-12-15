@@ -1,4 +1,4 @@
-"""The three mapping guards: curation findings in their own right (handoff §3).
+"""The mapping guards: curation findings in their own right (handoff §3).
 
 Ported from `charmpheno:claude/dismech-ribbon:charmpheno/charmpheno/mondo/native_dag.py`
 (commit f1eaa28; `native-mondo-v6`). Each guard is pure: it takes plain rows and dicts,
@@ -11,10 +11,13 @@ never a database handle, so its decisions can be tested and reported on directly
      as right are recorded in `REVIEWED_KEEP_MAPS_TO`. ADR
      2026-12-14-hierarchy-test-flags-not-drops.
   3. `drop_ancestor_multimap_targets`: the multi-map guard on one-to-many 'Maps to'.
+  4. `subtype_capture_rows` (guards-v4): a general SNOMED concept that Mondo lists as a
+     subtype's `same_as`, while the subtype's Mondo ancestor has its own ICD code mapping
+     to it, goes back to the ancestor.
 
 The build applies them in this order (`aou_mondo.build`): xref exclusions, hierarchy
 scores (computed on the mapping before the curated link exclusions, so scores do not
-depend on the review), curated 'Maps to' exclusions, multi-map guard.
+depend on the review), curated 'Maps to' exclusions, subtype capture, multi-map guard.
 
 Two kinds of curated entry, because there are two kinds of error:
 
