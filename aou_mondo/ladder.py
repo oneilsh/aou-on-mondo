@@ -45,10 +45,13 @@ class Rungs:
     standard_exact: bool = True
     hpo_exact: bool = False
     climb: bool = True
+    # only SNOMED disorders (descendants of 'Disease', SNOMED_DISEASE) climb; clinical
+    # findings (symptoms, signs, abnormal results) attest no Mondo term by climbing
+    climb_disorders_only: bool = False
 
     def names(self) -> tuple[str, ...]:
-        return tuple(n for n in ("source_exact", "standard_exact", "hpo_exact", "climb")
-                     if getattr(self, n))
+        return tuple(n for n in ("source_exact", "standard_exact", "hpo_exact", "climb",
+                                 "climb_disorders_only") if getattr(self, n))
 
 
 COUNT_SPACES = {
@@ -61,7 +64,20 @@ COUNT_SPACES = {
     # the model on condition_era with the HPO rung: HPO-claimed codes do not climb to a
     # Mondo term (they label nothing; the model keeps them as tokens)
     "era_hpo": Rungs(source_exact=False, standard_exact=True, hpo_exact=True, climb=True),
+    # only SNOMED disorders climb (descendants of 'Disease', 4274025): the general rule
+    # for keeping symptom and finding codes from labelling disorders (label sizing)
+    "era_disorders": Rungs(source_exact=False, standard_exact=True, hpo_exact=False,
+                           climb=True, climb_disorders_only=True),
+    "source_climb_disorders": Rungs(source_exact=True, standard_exact=True,
+                                    hpo_exact=False, climb=True,
+                                    climb_disorders_only=True),
 }
+
+# SNOMED 'Disease' (OMOP concept_id 4274025). In OMOP's SNOMED, concept_class_id is
+# 'Clinical Finding' for disorders and cross-cutting findings alike; descent from Disease
+# separates them (charmpheno:claude/hybrid-domain-reliability-review-ckn2bq:
+# analysis/cloud/anchor_hierarchy_cloud.py, `--restrict-under 4274025`).
+SNOMED_DISEASE = 4274025
 
 
 # --------------------------------------------------------------------------- #

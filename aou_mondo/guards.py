@@ -319,3 +319,41 @@ def drop_ancestor_multimap_targets(source_targets, ancestor_pairs, *,
         kept[int(src)] = tg - broad
         dropped.extend((int(src), t) for t in sorted(broad))
     return kept, dropped
+
+
+def subtype_capture_rows(rows, parent_adj):
+    """The SUBTYPE-CAPTURE rule (label sizing, experiment 2026-12-15-1936-label-sizing).
+    Pure.
+
+    `rows` are the guarded exact mapping rows `(mondo_id, vocabulary_id, source concept_id,
+    standard_concept_id)`. A link (t, s) is a subtype capture when every row of t reaching
+    s is t's SNOMED `same_as` (no non-SNOMED code of t maps to s), and a strict Mondo
+    ancestor a of t has a non-SNOMED (ICD, MeSH) row mapping to the same s. Then s is the
+    general concept: OMOP standardizes the ancestor's own code to it, and Mondo has hung
+    it on a subtype. Moyamoya disease's ICD I67.5 maps to SNOMED 'Moyamoya disease', which
+    Mondo lists as `same_as` of the genetic subtype 'moyamoya disease 1': without the rule
+    every I67.5 patient is labelled with the subtype (and likewise limb-girdle and
+    congenital muscular dystrophy under G71.0, EPO-receptor polycythemia under D75.0).
+
+    Returns `(kept_rows, dropped_rows, captured)`, `captured` `{(t, s): a}` (one ancestor
+    named per link, the lowest id). The ancestor keeps s through its own row, so the
+    general code labels the general term."""
+    from aou_mondo.graph import AncestorMemo
+    rows = [(str(m), str(v), int(sc), int(tc)) for m, v, sc, tc in rows]
+    by_target: dict = {}
+    for m, v, _sc, tc in rows:
+        ent = by_target.setdefault(tc, {})
+        ent.setdefault(m, set()).add(v)
+    anc = AncestorMemo(parent_adj)
+    captured: dict = {}
+    for tc, terms in by_target.items():
+        icd_terms = {m for m, vs in terms.items() if vs - {"SNOMED"}}
+        for t, vs in terms.items():
+            if vs != {"SNOMED"}:
+                continue
+            ups = sorted(a for a in icd_terms if a != t and anc.is_ancestor(a, t))
+            if ups:
+                captured[(t, tc)] = ups[0]
+    kept = [r for r in rows if (r[0], r[3]) not in captured]
+    dropped = [r for r in rows if (r[0], r[3]) in captured]
+    return kept, dropped, captured

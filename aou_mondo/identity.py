@@ -27,6 +27,11 @@ guards-v3 (2026-12-14): the hierarchy-consistency test FLAGS instead of dropping
     are now computed for every exact row, SNOMED rows included, and are published as
     flags on the ladder tables. ADR 2026-12-14-hierarchy-test-flags-not-drops; report
     2026-12-14-hierarchy-drop-review.
+(unreleased, 2026-12-15): two options, OFF by default, so guards-v3 is unchanged:
+    `Guards.subtype_capture` and `Rungs.climb_disorders_only` (experiment
+    2026-12-15-2021-label-rules). A build with either on names it in the identity tuple
+    (guards / rungs), so its tables are never mistaken for the release. Turning either on
+    by default is a guard-version bump.
 """
 from __future__ import annotations
 

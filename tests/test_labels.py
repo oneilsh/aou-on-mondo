@@ -15,11 +15,16 @@ from duck import DuckLabels, conditions  # noqa: E402
 I_OTHER = 9100
 
 
-def _builds():
-    kw = dict(guards=GUARDS_OFF, hpo_sssom=xrefs_to_sssom(W.HPO_OBO))
-    plain = build_mapping(W.mondo(), W.vocab(), rungs=COUNT_SPACES["source_climb"], **kw)
-    hpo = build_mapping(W.mondo(), W.vocab(), rungs=COUNT_SPACES["source_climb_hpo"], **kw)
-    return plain, hpo
+def _build_fn(rungs, guards):
+    return build_mapping(W.mondo(), W.vocab(), rungs=rungs, guards=guards,
+                         hpo_sssom=xrefs_to_sssom(W.HPO_OBO))
+
+
+def _ladders(names=L.DEFAULT_CONFIGS):
+    # guards off in the synthetic world, as the counting tests use it
+    import aou_mondo.labels as LL
+    cfgs = LL.sizing_configs()
+    return [_build_fn(cfgs[n][0], GUARDS_OFF).ladder for n in names]
 
 
 ROWS = [
@@ -36,8 +41,7 @@ ROWS = [
 
 @pytest.fixture()
 def sized():
-    plain, hpo = _builds()
-    lads = L.config_ladders(plain, hpo)
+    lads = _ladders()
     links = L.config_links(lads)
     srcmask = L.source_mask(lads)
     targets = {f"MONDO:{t:07d}" for t in links["target"]}
@@ -47,13 +51,12 @@ def sized():
     d.load_labels(links, clo, len(lads))
     got = L.tidy(d.run(L.label_sql(srcmask)))
     ref = L.reference_rows(cond, links, clo, len(lads), srcmask)
-    yield got, ref, lads, links, plain, hpo
+    yield got, ref, lads, links
     d.close()
 
 
 def test_configs_get_the_rungs_and_the_right_build():
-    plain, hpo = _builds()
-    lads = L.config_ladders(plain, hpo)
+    lads = L.config_ladders(L.DEFAULT_CONFIGS, _build_fn)
     assert [l.rungs for l in lads] == [COUNT_SPACES[n] for n in L.DEFAULT_CONFIGS]
     # the HPO-claimed code climbs only in the ladders without the HPO rung
     assert W.C_HYPOMG in lads[0].climbed and W.C_HYPOMG not in lads[1].climbed
@@ -61,8 +64,7 @@ def test_configs_get_the_rungs_and_the_right_build():
 
 
 def test_links_carry_a_config_mask():
-    plain, hpo = _builds()
-    links = L.config_links(L.config_ladders(plain, hpo))
+    links = L.config_links(_ladders())
     src = links[links["step"] == 1]
     assert set(src["mask"]) == {0b1100}       # source links: the source_climb configs
     hypo = links[links["concept_id"] == W.C_HYPOMG]

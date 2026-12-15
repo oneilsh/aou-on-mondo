@@ -1,0 +1,10 @@
+# Run configuration for experiment 2026-12-15-2021-label-rules.
+# Merged on top of experiments/_defaults.yaml. Keys are scripts/label_sizing.py's options.
+entrypoint: python3 scripts/label_sizing.py
+# baseline, the previous candidate, and the two general rules added one at a time
+configs: era,source_climb_hpo,source_climb_disorders,source_climb_disorders_subtype
+thresholds: 100,150
+# full run: experiment 2026-12-15-1936-label-sizing cost 1.24 slot-hours for four configs
+sample_pct: 0
+max_gb: 200
+timeout_min: 20

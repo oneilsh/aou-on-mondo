@@ -55,6 +55,8 @@ class Guards:
     excluded_maps_to: bool = True
     multimap: bool = True
     hierarchy_mode: str = "flag"
+    # off by default (not in a released guard version yet): `guards.subtype_capture_rows`
+    subtype_capture: bool = False
     hierarchy_min_unrelated: int = G.HIERARCHY_MIN_UNRELATED
 
     def __post_init__(self):
@@ -76,6 +78,8 @@ class Guards:
             on.append("excluded_maps_to")
         if self.multimap:
             on.append("multimap")
+        if self.subtype_capture:
+            on.append("subtype_capture")
         return tuple(on)
 
 
@@ -192,6 +196,23 @@ def build_mapping(mondo, vocab, *, rungs: Rungs = Rungs(), guards: Guards = Guar
                 for m, v, sc, c, tc in zip(bad["mondo_id"], bad["vocabulary_id"],
                                            bad["concept_id"], bad["concept_code"],
                                            bad["standard_concept_id"])]
+    if guards.subtype_capture:
+        kept, dropped, captured = G.subtype_capture_rows(
+            zip(mapping["mondo_id"], mapping["vocabulary_id"], mapping["concept_id"],
+                mapping["standard_concept_id"]), parent_adj)
+        bad = {(m, sc, tc) for m, _v, sc, tc in dropped}
+        hit = mapping[[(str(m), int(sc), int(tc)) in bad for m, sc, tc in
+                       zip(mapping["mondo_id"], mapping["concept_id"],
+                           mapping["standard_concept_id"])]]
+        log += [("subtype_capture", m, v, int(sc), c, int(tc),
+                 f"general concept of ancestor {captured[(str(m), int(tc))]}")
+                for m, v, sc, c, tc in zip(hit["mondo_id"], hit["vocabulary_id"],
+                                           hit["concept_id"], hit["concept_code"],
+                                           hit["standard_concept_id"])]
+        mapping = mapping[[(str(m), int(sc), int(tc)) not in bad for m, sc, tc in
+                           zip(mapping["mondo_id"], mapping["concept_id"],
+                               mapping["standard_concept_id"])]]
+        report["n_subtype_capture_links"] = len(captured)
     if guards.multimap:
         mapping = _multimap_guard(mapping, vocab, parent_adj, log, report)
 
@@ -230,6 +251,13 @@ def build_mapping(mondo, vocab, *, rungs: Rungs = Rungs(), guards: Guards = Guar
         pairs = [(d, m) for d, (_lv, ancs) in climb_via.items()
                  for a in ancs for m in standard_exact.get(a, ())]
         climbed = {d: ts for d, ts in reduce_tie_map(pairs, parent_adj).items() if ts}
+        if rungs.climb_disorders_only and climbed:
+            from aou_mondo.ladder import SNOMED_DISEASE
+            dis = vocab.ancestor_pairs([SNOMED_DISEASE], sorted(climbed))
+            disorders = {int(x) for x in dis["descendant_concept_id"]}
+            report["n_climb_findings_dropped"] = len(set(climbed) - disorders)
+            climbed = {d: ts for d, ts in climbed.items() if d in disorders}
+            climb_via = {d: v for d, v in climb_via.items() if d in disorders}
         report["n_climbed_codes"] = len(climbed)
         report["n_climb_orthogonal_ties"] = sum(1 for ts in climbed.values() if len(ts) > 1)
 

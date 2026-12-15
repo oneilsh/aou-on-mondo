@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 created: 2026-12-15
 ---
 
@@ -60,40 +60,63 @@ first threshold.
 ## Run log
 - 2026-12-15, run 1 (commit 9a27ab1): 10% trial, completed in 66 s end to end (the `[bq]`
   cost line was not captured). 44,101 persons coded in the sample; figures below.
-- 2026-12-15, run 2: full run, with the `[nodes]` lists.
+- 2026-12-15, run 2 (commit aecf366): full run, 4.1 GB billed, 1.24 slot-hours, 29 s for
+  the query, 78 s end to end. 436,504 persons coded.
 
 ## Results
-**Run 1 (10% trial; thresholds 100 and 150 counted at 10 and 15).** Pooled figures and
-counts of nodes.
+**Run 2 (full CDR; thresholds 100 and 150).** Pooled figures and counts of nodes.
 
 | config | persons labelled | labels per labelled person (median) | climbed label share | nodes at T100 | exact-only | pooled climbed-only support share | nodes >50% / >90% climbed-only |
 |---|--:|--:|--:|--:|--:|--:|--:|
-| era | 43,610 | 27.5 (26) | 0.292 | 3,347 | 3,109 | 0.224 | 520 / 159 |
-| era_hpo | 43,479 | 26.6 (24) | 0.264 | 3,336 | 3,109 | 0.205 | 478 / 149 |
-| source_climb | 43,610 | 27.5 (26) | 0.292 | 3,339 | 3,096 | 0.223 | 523 / 160 |
-| source_climb_hpo | 43,479 | 26.5 (24) | 0.264 | 3,327 | 3,096 | 0.204 | 481 / 149 |
+| era | 431,832 | 27.5 (26) | 0.291 | 3,319 | 3,073 | 0.223 | 531 / 150 |
+| era_hpo | 430,591 | 26.6 (24) | 0.263 | 3,306 | 3,073 | 0.204 | 488 / 139 |
+| source_climb | 431,832 | 27.5 (26) | 0.291 | 3,310 | 3,056 | 0.222 | 532 / 150 |
+| source_climb_hpo | 430,591 | 26.6 (24) | 0.263 | 3,297 | 3,056 | 0.204 | 490 / 139 |
 
 | pair | persons whose labels differ | labels only first / only second | persons labelled only first | nodes T100 only first / only second |
 |---|--:|--:|--:|--:|
-| era vs era_hpo | 31,409 | 103,520 / 0 | 131 | 11 / 0 |
-| era vs source_climb | 3,093 | 3,291 / 1,727 | 0 | 10 / 2 |
-| era vs source_climb_hpo | 31,691 | 106,813 / 1,727 | 131 | 22 / 2 |
+| era vs era_hpo | 309,491 | 1,024,457 / 0 | 1,241 | 13 / 0 |
+| era vs source_climb | 30,547 | 32,729 / 17,169 | 0 | 11 / 2 |
+| era vs source_climb_hpo | 312,435 | 1,057,141 / 17,169 | 1,241 | 24 / 2 |
 
-At T150 the node counts fall by about 10% in every config; the differences between
-configs are about the same.
+Nodes at T100 that the HPO rung removes (13): chronic tic disorder, squamous papilloma,
+skin papilloma, squamous cell skin papilloma, partial motor epilepsy, malignant
+hyperthermia of anesthesia, muscular channelopathy, metabolic myopathy, abducens nerve
+disorder, syndactyly, carcinoma of pharynx, fibrosis of bile duct, meconium ileus.
+
+Nodes at T100 that source-exact removes (11): malignant mesothelioma, pleural cancer,
+juvenile dermatitis herpetiformis, primary familial polycythemia due to EPO receptor
+mutation, amyotrophic neuralgia, moyamoya disease 1, non-Langerhans cell histiocytosis,
+limb-girdle muscular dystrophy, maculopapular cutaneous mastocytosis, acquired primary
+ovarian failure, congenital muscular dystrophy. It adds 2: lymphocytic colitis,
+dystrophies primarily involving the retinal pigment epithelium.
+
+246 nodes are supported at T100 only with climbed labels (`era`); a sample of 40 by name
+was reviewed in chat.
+
+Run 1 (the 10% trial, thresholds counted at 10 and 15) agreed with run 2 to within a few
+nodes on every figure.
 
 ## Interpretation
-Run 1 (trial; to confirm on run 2):
-- **The HPO rung changes labels widely and the node set barely.** It removes about 8.6%
-  of all labels (all climbed: exact labels are unchanged), touching 72% of labelled
-  persons; 131 lose every label (0.3%), and 11 of 3,347 nodes fall below T100. Symptom
-  codes were climbing into disorders for most patients, a few labels each.
-- **Source-exact matters little in aggregate.** 7% of persons change labels, net fewer
-  labels (3,291 removed, 1,727 added), 10 nodes out and 2 in. Which nodes those are
-  decides whether to build labels from `condition_occurrence` (run 2's lists).
-- **Climbed-only support is large.** About 22% of the pooled support of supported nodes
-  comes from persons with only climbed codes at or below the node (20% with the HPO rung).
-  238 nodes (7%) exist at T100 only because of climbed labels; 159 are over 90%
-  climbed-only. Exact-only labels would remove those nodes, not refine them.
-- The node count at T100 (3,347) is close to CHARMPheno 0175's 3,229 kept nodes, a sanity
-  check on the approximation (whole record, whole CDR, 10% sample).
+- **The HPO rung changes labels widely and the node set barely.** It removes 8.6% of all
+  labels (1.02M; all climbed), touching 72% of labelled persons; 1,241 lose every label
+  (0.3%); 13 nodes fall below T100. But several of the 13 are disorders, not symptom
+  junk (malignant hyperthermia, metabolic myopathy, meconium ileus, syndactyly): HPO
+  lists malformations and many diseases as phenotypes, so its xrefs claim SNOMED
+  disorder codes too. Proposed instead: only SNOMED disorders (descendants of 'Disease',
+  4274025) climb; findings attest no label (experiment 2026-12-15-2021-label-rules).
+- **Source-exact removes over-specific labels.** Its 11 removed nodes share one pattern:
+  the general ICD code is the `same_as` of the general term, but OMOP standardizes it to a
+  SNOMED concept that Mondo lists as `same_as` of a subtype (I67.5 Moyamoya disease ->
+  SNOMED 'moyamoya disease' = `same_as` of moyamoya disease 1; G71.0 muscular dystrophy
+  -> limb-girdle and congenital MD; D75.0 familial polycythemia -> EPO-receptor
+  polycythemia; L13.0, E28.3, G54.5 likewise). The standard path labels every such
+  patient with the subtype. None of these SNOMED codes is shared with another term's
+  `same_as`, so the collision checks miss it. Source-exact precedence (not a union)
+  fixes it; a vocabulary-only rule (subtype capture) can fix it for `condition_era` too.
+- **Climbed-only support is about 22%.** 246 nodes (7%) are supported only with climbed
+  labels. Most are specific codes rolling up to their disease; a few rare congenital
+  nodes are suspicious in an adult cohort (anencephaly, anencephaly 1, megalodactyly,
+  arthrogryposis syndrome, luxation of globe) and belong in a name-level review.
+- The node count at T100 (3,319) is close to CHARMPheno 0175's 3,229 kept nodes: the
+  whole-CDR, whole-record approximation is a fair stand-in.

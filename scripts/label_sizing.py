@@ -2,9 +2,9 @@
 """Label sizing on the workbench (BigQuery, no Spark): how the label rule changes
 per-person Mondo labels and node support, for CHARMPheno's DAG-gated model.
 
-Builds the guarded ladder twice (without and with the HPO rung), derives one ladder per
-config (`aou_mondo.labels.DEFAULT_CONFIGS`: era, era_hpo, source_climb, source_climb_hpo),
-and counts all of them over `condition_occurrence` in ONE BigQuery statement
+Builds one guarded ladder per config (`--configs`, names from
+`aou_mondo.labels.sizing_configs()`: rung and guard settings, e.g. era, source_climb_hpo,
+source_climb_disorders, source_climb_disorders_subtype), and counts all of them over `condition_occurrence` in ONE BigQuery statement
 (`labels.LABEL_SQL`). Each config is also read exact-only (no climbed labels).
 
 Outputs in --out:
@@ -13,7 +13,6 @@ Outputs in --out:
                               (`labels.summary_safe`): safe to copy into the repository
   label_sizing_nodes.tsv      per-node support per config, floored (WORKBENCH ONLY: per-node
                               person counts; do not commit)
-  identity_plain.json, identity_hpo.json   the two builds' identity tuples
 
 Node support thresholds (`--thresholds`, default 100: CHARMPheno's minDocsPerNode) are
 scaled by the sample fraction on a `--sample-pct` trial.
@@ -32,9 +31,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from aou_mondo import labels as L  # noqa: E402
-from aou_mondo.build import Guards, build_mapping  # noqa: E402
+from aou_mondo.build import build_mapping  # noqa: E402
 from aou_mondo.identity import HPO_VERSION, MONDO_VERSION  # noqa: E402
-from aou_mondo.ladder import COUNT_SPACES  # noqa: E402
 from aou_mondo.ontology import load_mondo  # noqa: E402
 
 _KNOWN = {"out_dir": "out", "cdr": "cdr", "billing": "billing",
@@ -124,7 +122,7 @@ def main(argv=None) -> int:
     ap.add_argument("--mondo-cache", default="data/mondo")
     ap.add_argument("--hpo-version", default=HPO_VERSION)
     ap.add_argument("--configs", default=",".join(L.DEFAULT_CONFIGS),
-                    help=f"comma-separated COUNT_SPACES names, at most 4 "
+                    help=f"comma-separated labels.sizing_configs() names, at most 4 "
                          f"(default {','.join(L.DEFAULT_CONFIGS)})")
     ap.add_argument("--thresholds", default="100",
                     help="comma-separated node-support thresholds (persons)")
@@ -135,9 +133,9 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     print(f"[labels] options: {vars(a)}")
     names = [x.strip() for x in a.configs.split(",") if x.strip()]
-    unknown = [n for n in names if n not in COUNT_SPACES]
+    unknown = [n for n in names if n not in L.sizing_configs()]
     if unknown:
-        ap.error(f"unknown configs {unknown}; known: {sorted(COUNT_SPACES)}")
+        ap.error(f"unknown configs {unknown}; known: {sorted(L.sizing_configs())}")
     nominal = [int(x) for x in a.thresholds.split(",") if x.strip()]
     thresholds = scaled_thresholds(nominal, a.sample_pct)
     if a.sample_pct:
@@ -149,12 +147,25 @@ def main(argv=None) -> int:
     vocab = make_vocab(a.cdr, a.billing)
     mondo = load_mondo(a.mondo_version, a.mondo_cache)
     sssom = xrefs_to_sssom(load_hpo_obo(a.hpo_version, "data/hpo"))
-    kw = dict(guards=Guards(), hpo_sssom=sssom, climb_universe="condition_occurrence")
-    plain = build_mapping(mondo, vocab, rungs=COUNT_SPACES["source_climb"], **kw)
-    hpo = build_mapping(mondo, vocab, rungs=COUNT_SPACES["source_climb_hpo"], **kw)
-    print(f"[labels] ladders built in {time.time() - t0:.0f}s: {plain.identity.key()} | "
-          f"{hpo.identity.key()}")
-    ladders = L.config_ladders(plain, hpo, names)
+    builds = {}
+
+    def build_fn(rungs, guards):
+        b = build_mapping(mondo, vocab, rungs=rungs, guards=guards, hpo_sssom=sssom,
+                          climb_universe="condition_occurrence")
+        builds[b.identity.key()] = b
+        for k in ("n_subtype_capture_links", "n_climb_findings_dropped"):
+            if k in b.report:
+                print(f"[labels] {b.identity.key()}: {k} {b.report[k]}")
+        gl = b.guard_log[b.guard_log["guard"] == "subtype_capture"]
+        for m, lab, tc, det in sorted(set(zip(gl["mondo_id"], gl["mondo_label"],
+                                              gl["standard_concept_id"], gl["detail"]))):
+            anc = det.rsplit(" ", 1)[-1]
+            print(f"[subtype] {m} {lab} -> {anc} {mondo.label_of.get(anc, '')} "
+                  f"(standard concept {tc})")
+        return b
+    ladders = L.config_ladders(names, build_fn)
+    print(f"[labels] {len(builds)} ladders built in {time.time() - t0:.0f}s: "
+          + " | ".join(builds))
     links = L.config_links(ladders)
     srcmask = L.source_mask(ladders)
     targets = {f"MONDO:{t:07d}" for t in links["target"]}
@@ -178,13 +189,11 @@ def main(argv=None) -> int:
     safe = L.summary_safe(summary)
     safe["nominal_thresholds"] = nominal
     safe["sample_pct"] = a.sample_pct or None
-    safe["identity"] = {"plain": plain.identity.as_dict(), "hpo": hpo.identity.as_dict()}
+    safe["identity"] = [b.identity.as_dict() for b in builds.values()]
     (out / "label_sizing_summary.json").write_text(
         json.dumps(safe, indent=2, ensure_ascii=False) + "\n")
     L.node_table(rows, names, mondo.label_of).to_csv(out / "label_sizing_nodes.tsv",
                                                     sep="\t", index=False)
-    (out / "identity_plain.json").write_text(json.dumps(plain.identity.as_dict(), indent=2))
-    (out / "identity_hpo.json").write_text(json.dumps(hpo.identity.as_dict(), indent=2))
     print_summary(safe, nominal)
     print_node_lists(safe, nominal, mondo.label_of)
     print(f"[labels] done in {time.time() - t0:.0f}s; wrote {out}")

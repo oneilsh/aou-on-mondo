@@ -51,17 +51,42 @@ _MAX_CFG = 4                     # the mask has 4 bits
 _TERM = 1 << 24                  # Mondo / closure numbers are < 2^24
 
 
-def config_ladders(build_plain, build_hpo, names=DEFAULT_CONFIGS) -> list:
-    """One ladder per config name, from two builds of the same guards: `build_plain`
-    without the HPO rung (its climb includes the HPO-claimed codes) and `build_hpo` with
-    it (its climb excludes them). The rung settings are `COUNT_SPACES[name]`."""
+def sizing_configs() -> dict:
+    """`{name: (Rungs, Guards)}`: every label rule the sizing can count. Guards are the
+    release's (guards-v3) unless the rule adds one."""
+    from aou_mondo.build import Guards
+    sub = Guards(subtype_capture=True)
+    return {
+        "era": (COUNT_SPACES["era"], Guards()),
+        "era_hpo": (COUNT_SPACES["era_hpo"], Guards()),
+        "source_climb": (COUNT_SPACES["source_climb"], Guards()),
+        "source_climb_hpo": (COUNT_SPACES["source_climb_hpo"], Guards()),
+        # the general rules: only disorders climb; a general SNOMED concept on a
+        # subtype goes back to the ancestor whose own code maps to it
+        "era_disorders": (COUNT_SPACES["era_disorders"], Guards()),
+        "era_disorders_subtype": (COUNT_SPACES["era_disorders"], sub),
+        "source_climb_disorders": (COUNT_SPACES["source_climb_disorders"], Guards()),
+        "source_climb_disorders_subtype": (COUNT_SPACES["source_climb_disorders"], sub),
+    }
+
+
+def config_ladders(names, build_fn) -> list:
+    """One ladder per config name: `build_fn(rungs, guards)` returns a `MappingBuild`
+    (builds with equal settings are made once)."""
     if len(names) > _MAX_CFG:
         raise ValueError(f"at most {_MAX_CFG} configs")
+    cfgs = sizing_configs()
+    unknown = [n for n in names if n not in cfgs]
+    if unknown:
+        raise ValueError(f"unknown configs {unknown}; known: {sorted(cfgs)}")
+    memo: dict = {}
     out = []
     for n in names:
-        rungs = COUNT_SPACES[n]
-        b = build_hpo if rungs.hpo_exact else build_plain
-        out.append(replace(b.ladder, rungs=rungs))
+        rungs, guards = cfgs[n]
+        key = (repr(rungs), repr(guards))
+        if key not in memo:
+            memo[key] = build_fn(rungs, guards)
+        out.append(memo[key].ladder)
     return out
 
 
@@ -86,6 +111,12 @@ def config_links(ladders) -> pd.DataFrame:
         for c, t, st in zip(lr["concept_id"], lr["target"], lr["step"]):
             k = (int(c), _num(t), int(st))
             masks[k] = masks.get(k, 0) | (1 << i)
+    # the SQL gives source precedence by one shared set of source keys: every config
+    # with the source rung must have the same source links
+    smask = source_mask(ladders)
+    odd = {m for (_c, _t, st), m in masks.items() if st == 1 and m != smask}
+    if odd:
+        raise ValueError("configs with the source rung differ in their source links")
     rows = [(c, t, st, m) for (c, t, st), m in sorted(masks.items())]
     return pd.DataFrame(rows, columns=["concept_id", "target", "step", "mask"]).astype("int64")
 
