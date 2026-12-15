@@ -65,9 +65,9 @@ Identity: `aou_mondo=0.1.0|mondo=2026-06-02|hpo=hp/releases/2026-06-23|vocab=v5.
 | 4, climb | 129,655 | 31,639 | 31,639 |
 
 - No source code is listed in more than one Mondo term's cross-references, after the guards.
-- Step 2 is the one place a code can get both a term and its Mondo ancestor: 44 of the 91
+- Step 2 was the one place a code could get both a term and its Mondo ancestor: 44 of the 91
   multi-term standard concepts link only to terms on one Mondo lineage. The climb drops
-  ancestors (`reduce_tie_map`); step 2 does not apply that reduction yet.
+  ancestors (`reduce_tie_map`); guards-v5 applies the same reduction at steps 1 and 2.
 - Every step 4 multi-term concept is a tie between unrelated terms, as `reduce_tie_map`
   guarantees.
 

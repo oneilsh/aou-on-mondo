@@ -68,7 +68,7 @@ def test_subtype_capture_rows_pure():
 
 def test_subtype_capture_guard_moves_the_general_concept_to_the_ancestor():
     off = build_mapping(mondo(), vocab(), rungs=COUNT_SPACES["era"],
-                        guards=Guards(subtype_capture=False))
+                        guards=Guards(subtype_capture=False, most_specific=False))
     on = build_mapping(mondo(), vocab(), rungs=COUNT_SPACES["era"])
     assert off.ladder.standard_exact[C_MOYA] == {MOYA, MOYA1}
     assert on.ladder.standard_exact[C_MOYA] == {MOYA}
@@ -79,6 +79,21 @@ def test_subtype_capture_guard_moves_the_general_concept_to_the_ancestor():
     assert set(log["mondo_id"]) == {MOYA1}
     # guards-v4: on by default
     assert Guards().subtype_capture is True
+    # without subtype capture, guards-v5 still keeps one term per code: the subtype, the
+    # more specific of the two (subtype capture runs first and moves it to the parent)
+    v5 = build_mapping(mondo(), vocab(), rungs=COUNT_SPACES["era"],
+                       guards=Guards(subtype_capture=False))
+    assert v5.ladder.standard_exact[C_MOYA] == {MOYA1}
+    log5 = v5.guard_log[v5.guard_log["guard"] == "most_specific"]
+    assert set(log5["mondo_id"]) == {MOYA} and v5.report["n_most_specific_standard_codes"] == 1
+    assert on.report["n_most_specific_standard_codes"] == 0
+
+
+def test_nested_term_pairs_pure():
+    adj = {"M:a": ["M:p"], "M:p": ["M:r"], "M:r": [], "M:b": ["M:r"]}
+    pairs = [(1, "M:a"), (1, "M:p"), (1, "M:r"), (2, "M:a"), (2, "M:b"), (3, "M:p")]
+    d = G.nested_term_pairs(pairs, adj)
+    assert d == {(1, "M:p"): "M:a", (1, "M:r"): "M:a"}       # 2: unrelated, kept; 3: alone
 
 
 def test_disorder_only_climb_keeps_findings_from_climbing():

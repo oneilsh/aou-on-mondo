@@ -131,11 +131,11 @@ def test_all_guards_on_and_the_climb_ties():
     assert b.ladder.climb_via[W.C_SKIN_TIE] == (1, [W.C_SKIN, W.C_PYO])
     assert set(b.guard_log["guard"]) == {"excluded_xrefs", "multimap"}
     assert b.identity.guards == ("excluded_xrefs", "hierarchy-flag@3", "excluded_maps_to",
-                                 "multimap", "subtype_capture")
+                                 "multimap", "subtype_capture", "most_specific")
     assert Guards().names() == ("excluded_xrefs", "hierarchy-flag", "excluded_maps_to",
-                                "multimap", "subtype_capture")
+                                "multimap", "subtype_capture", "most_specific")
     assert Guards(hierarchy_mode="drop", excluded_maps_to=False,
-                  subtype_capture=False).names() == (
+                  subtype_capture=False, most_specific=False).names() == (
         "excluded_xrefs", "hierarchy-drop", "multimap")
 
 
@@ -171,7 +171,7 @@ def test_identity_records_versions_and_switches():
     i = b.identity
     assert (i.mondo_version, i.omop_vocabulary_version) == ("synthetic", "v-synthetic")
     assert i.rungs == ("standard_exact", "climb")
-    assert "guards=guards-v4" in i.key() and "hpo=none" in i.key()
+    assert "guards=guards-v5" in i.key() and "hpo=none" in i.key()
     src, std = b.ladder.tables()
     assert len(src) == 0 and set(std["step"]) == {2, 4}
 

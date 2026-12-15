@@ -17,9 +17,10 @@ f1eaa28) and the `source_climb` branch of
 `charmpheno:main:analysis/cloud/mondo_usage_cloud.py` (commit 7f7883c), with Spark
 replaced by `aou_mondo.vocab` (ADR 2026-12-14-bigquery-and-pandas-not-spark).
 
-Guard order (guards-v4): xref exclusions; hierarchy scores, computed on the mapping
+Guard order (guards-v5): xref exclusions; hierarchy scores, computed on the mapping
 before the curated link exclusions so a score does not depend on the review; curated
-'Maps to' exclusions; subtype capture (since guards-v4); multi-map guard. Through guards-v2 (CHARMPheno's order) the
+'Maps to' exclusions; subtype capture (since guards-v4); multi-map guard; most-specific
+terms at both exact rungs (since guards-v5). Through guards-v2 (CHARMPheno's order) the
 hierarchy test dropped rows at that point; since guards-v3 it flags them
 (`Guards.hierarchy_mode`, ADR 2026-12-14-hierarchy-test-flags-not-drops), and the links
 reviewed as wrong are dropped by `guards.EXCLUDED_MAPS_TO`.
@@ -57,6 +58,8 @@ class Guards:
     hierarchy_mode: str = "flag"
     # guards-v4: `guards.subtype_capture_rows` (report 2026-12-15-subtype-capture-links)
     subtype_capture: bool = True
+    # guards-v5: `guards.nested_term_pairs` at steps 1 and 2 (no code keeps a term's ancestor)
+    most_specific: bool = True
     hierarchy_min_unrelated: int = G.HIERARCHY_MIN_UNRELATED
 
     def __post_init__(self):
@@ -80,11 +83,13 @@ class Guards:
             on.append("multimap")
         if self.subtype_capture:
             on.append("subtype_capture")
+        if self.most_specific:
+            on.append("most_specific")
         return tuple(on)
 
 
 GUARDS_OFF = Guards(excluded_xrefs=False, hierarchy=False, excluded_maps_to=False,
-                    multimap=False, subtype_capture=False)
+                    multimap=False, subtype_capture=False, most_specific=False)
 
 GUARD_LOG_COLUMNS = ["guard", "mondo_id", "source_vocabulary_id", "source_concept_id",
                      "source_concept_code", "standard_concept_id", "detail", "mondo_label",
@@ -102,7 +107,7 @@ UNRELATED_EXAMPLES = 25
 # plus the guards-v2 behavior, to compare the release against (guards-v3: the two differ
 # only by the 6 reviewed-and-kept links, and any flagged link the review did not cover).
 _ALONE = dict(excluded_xrefs=False, hierarchy=False, excluded_maps_to=False,
-              multimap=False, subtype_capture=False)
+              multimap=False, subtype_capture=False, most_specific=False)
 GUARD_SETTINGS = {
     "guards_off": GUARDS_OFF,
     "only_excluded_xrefs": Guards(**{**_ALONE, "excluded_xrefs": True}),
@@ -110,14 +115,17 @@ GUARD_SETTINGS = {
     "only_excluded_maps_to": Guards(**{**_ALONE, "excluded_maps_to": True}),
     "only_multimap": Guards(**{**_ALONE, "multimap": True}),
     "only_subtype_capture": Guards(**{**_ALONE, "subtype_capture": True}),
+    "only_most_specific": Guards(**{**_ALONE, "most_specific": True}),
     "guards_v2_equivalent": Guards(excluded_maps_to=False, hierarchy_mode="drop",
-                                   subtype_capture=False),
-    "guards_v3_equivalent": Guards(subtype_capture=False),
+                                   subtype_capture=False, most_specific=False),
+    "guards_v3_equivalent": Guards(subtype_capture=False, most_specific=False),
+    "guards_v4_equivalent": Guards(most_specific=False),
     "guards_on": Guards(),
 }
 # Extra comparisons beyond each setting vs guards_off: (before, after).
 GUARD_COMPARISONS = [("guards_v2_equivalent", "guards_on"),
-                     ("guards_v3_equivalent", "guards_on")]
+                     ("guards_v3_equivalent", "guards_on"),
+                     ("guards_v4_equivalent", "guards_on")]
 
 
 @dataclass
@@ -219,6 +227,9 @@ def build_mapping(mondo, vocab, *, rungs: Rungs = Rungs(), guards: Guards = Guar
         report["n_subtype_capture_links"] = len(captured)
     if guards.multimap:
         mapping = _multimap_guard(mapping, vocab, parent_adj, log, report)
+    if guards.most_specific:
+        mapping, source_exact = _most_specific_guard(mapping, source_exact, src,
+                                                     parent_adj, log, report)
 
     standard_exact: dict = {}
     for c, m in zip(mapping["standard_concept_id"], mapping["mondo_id"]):
@@ -392,6 +403,35 @@ def _hierarchy_guard(mapping, vocab, parent_adj, guards, log, report, excluded, 
     return mapping[keep], flags, unrelated_of
 
 
+
+def _most_specific_guard(mapping, source_exact, src, parent_adj, log, report):
+    """guards-v5: drop, at both exact rungs, a term reached by a code together with one of
+    its Mondo descendants (`guards.nested_term_pairs`). Logged per dropped row."""
+    drop2 = G.nested_term_pairs(
+        zip(mapping["standard_concept_id"].astype(int), mapping["mondo_id"].astype(str)),
+        parent_adj)
+    hit = [(int(tc), str(m)) in drop2 for tc, m in
+           zip(mapping["standard_concept_id"], mapping["mondo_id"])]
+    bad = mapping[hit]
+    log += [("most_specific", m, v, int(sc), c, int(tc),
+             f"step 2: ancestor of {drop2[(int(tc), str(m))]}")
+            for m, v, sc, c, tc in zip(bad["mondo_id"], bad["vocabulary_id"],
+                                       bad["concept_id"], bad["concept_code"],
+                                       bad["standard_concept_id"])]
+    mapping = mapping[[not h for h in hit]]
+    drop1 = G.nested_term_pairs(((k, t) for k, ts in source_exact.items() for t in ts),
+                                parent_adj)
+    vocab_of = dict(zip(src["concept_id"].astype(int), src["vocabulary_id"]))
+    code_of = dict(zip(src["concept_id"].astype(int), src["concept_code"]))
+    log += [("most_specific", m, vocab_of.get(k), k, code_of.get(k), None,
+             f"step 1: ancestor of {d}") for (k, m), d in sorted(drop1.items())]
+    source_exact = {k: {t for t in ts if (k, t) not in drop1}
+                    for k, ts in source_exact.items()}
+    report["n_most_specific_standard_codes"] = len({k for k, _ in drop2})
+    report["n_most_specific_standard_links"] = len(drop2)
+    report["n_most_specific_source_codes"] = len({k for k, _ in drop1})
+    return mapping, source_exact
+
 def _multimap_guard(mapping, vocab, parent_adj, log, report):
     src_tg: dict = {}
     for sc, tc in zip(mapping["concept_id"], mapping["standard_concept_id"]):
@@ -491,6 +531,8 @@ def mapping_stats(build: MappingBuild, mondo) -> dict:
         "guard_xrefs_excluded": int(rep.get("n_xref_excluded", 0)),
         "guard_maps_to_excluded": int(rep.get("n_maps_to_excluded", 0)),
         "guard_subtype_capture_links": int(rep.get("n_subtype_capture_links", 0)),
+        "guard_most_specific_standard_codes": int(rep.get("n_most_specific_standard_codes", 0)),
+        "guard_most_specific_source_codes": int(rep.get("n_most_specific_source_codes", 0)),
         "guard_multimap_dropped": int(rep.get("n_multimap_dropped", 0)),
         "flagged_links_in_release": int(rep.get("n_flagged_links_in_release", 0)),
     }
