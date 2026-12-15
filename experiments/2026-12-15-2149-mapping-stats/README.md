@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 created: 2026-12-15
 ---
 
@@ -56,6 +56,20 @@ Identity: `aou_mondo=0.1.0|mondo=2026-06-02|hpo=hp/releases/2026-06-23|vocab=v5.
 | of which tied between two or more unrelated terms | 31,639 |
 | guards: xrefs excluded / Maps to excluded / subtype-capture links / multi-map drops | 3 / 18 / 27 / 0 |
 | hierarchy flags: rows / links in the release (declared SNOMED, kept) | 345 / 301 (295, 6) |
+
+### Run 2: codes that map to more than one Mondo term
+| step | codes | to 2+ terms | to 2+ unrelated terms |
+|---|--:|--:|--:|
+| 1, source code | 10,811 | 0 | 0 |
+| 2, OHDSI standard concept | 9,107 | 91 | 47 |
+| 4, climb | 129,655 | 31,639 | 31,639 |
+
+- No source code is listed in more than one Mondo term's cross-references, after the guards.
+- Step 2 is the one place a code can get both a term and its Mondo ancestor: 44 of the 91
+  multi-term standard concepts link only to terms on one Mondo lineage. The climb drops
+  ancestors (`reduce_tie_map`); step 2 does not apply that reduction yet.
+- Every step 4 multi-term concept is a tie between unrelated terms, as `reduce_tie_map`
+  guarantees.
 
 ## Interpretation
 - **MeSH contributes nothing.** None of Mondo's MeSH cross-references match a concept in
