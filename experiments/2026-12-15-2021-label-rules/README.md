@@ -120,4 +120,22 @@ Run 1, full CDR. Pooled figures and counts of nodes.
   moves to the parent, which the closure counts anyway); it never adds a wrong, more
   specific disease. For a rare-disease label space that is the safe direction. 27 links
   is few enough to list in a supplement.
+- **What the HPO rung's 1.02M labels were landing on** (from the 1936-label-sizing node
+  table; the 40 nodes at T100 losing the largest share of support, names only). Two
+  groups:
+  - *grouping categories acting as sinks for phenotype codes:* cardiac ventricle
+    disorder, skin vascular disease, splenic disorder, leukocyte disorder, visual pathway
+    disorder, external ear disorder, carotid artery disorder, testicular disorder,
+    neurocutaneous syndrome, disorder of extraembryonic membrane, papillary epithelial
+    neoplasm, sensorineural hearing loss disorder; and glaucoma nodes (open-angle,
+    angle-closure, primary and residual stages), likely fed by ocular hypertension and
+    glaucoma-suspect codes. Removing these labels is the cleanup the rung is for.
+  - *specific diseases that lose real-looking support:* meconium ileus, the papillomas,
+    partial motor epilepsy, abducens nerve disorder, canker sore, fibrosis of bile duct,
+    metabolic myopathy, syndactyly, malignant hyperthermia of anesthesia, toxic
+    multinodular goitre, cheilitis, proliferative glomerulonephritis, seasonal allergic
+    rhinitis, bronchitis, tracheobronchitis, empyema, hypotrichosis. Here HPO's xrefs
+    claim codes that are as much the disease as a phenotype.
+  Which codes feed each node decides between them; that needs a vocabulary-only list
+  (HPO-claimed codes and the term each climbed to), no patient counts.
 
