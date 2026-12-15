@@ -333,6 +333,12 @@ def summarize(rows: pd.DataFrame, names, *, thresholds=(100,), min_cell: int = 2
                 else 0,
                 "nodes_climbed_only_share_over_50pct": int((share > 0.5).sum()),
                 "nodes_climbed_only_share_over_90pct": int((share > 0.9).sum()),
+                # node ids only (no counts): for review by name
+                "ids_climbed_only_share_over_90pct": [
+                    f"MONDO:{int(x):07d}" for x in sorted(kept.loc[share > 0.9, "b"])],
+                "ids_supported_only_with_climbed": [
+                    f"MONDO:{int(x):07d}" for x in
+                    sorted(set(kept["b"].astype(int)) - set(kept_x["b"].astype(int)))],
             }
         out["per_config"][name] = cfg
     sup = {g: {T: set(node[(node["a"] == g) & (node["n"] >= T)]["b"].astype(int))
@@ -350,8 +356,10 @@ def summarize(rows: pd.DataFrame, names, *, thresholds=(100,), min_cell: int = 2
                     "persons_labelled_only_in_second": lj, "by_threshold": {}}
             for T in thresholds:
                 a, b = sup[i][T], sup[j][T]
-                pair["by_threshold"][str(T)] = {"nodes_only_in_first": len(a - b),
-                                                "nodes_only_in_second": len(b - a)}
+                pair["by_threshold"][str(T)] = {
+                    "nodes_only_in_first": len(a - b), "nodes_only_in_second": len(b - a),
+                    "ids_only_in_first": [f"MONDO:{x:07d}" for x in sorted(a - b)],
+                    "ids_only_in_second": [f"MONDO:{x:07d}" for x in sorted(b - a)]}
             out["pairs"][f"{names[i]} vs {names[j]}"] = pair
     return out
 

@@ -6,8 +6,8 @@ configs: era,era_hpo,source_climb,source_climb_hpo
 # node support thresholds in persons (CHARMPheno's minDocsPerNode is 100 over 296,311
 # training documents; the whole CDR has more persons, so 150 is shown as a scaled check)
 thresholds: 100,150
-# run 1 is a trial on about 10% of persons (thresholds scaled to 10 and 15): new SQL
-# (insight 2026-12-14-bigquery-query-efficiency). Set to 0 for the full run.
-sample_pct: 10
+# run 1 was a trial on about 10% of persons (thresholds scaled to 10 and 15): 66 s end to
+# end. Run 2 is the full run.
+sample_pct: 0
 max_gb: 200
 timeout_min: 20

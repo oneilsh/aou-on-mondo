@@ -93,6 +93,23 @@ def print_summary(safe: dict, nominal) -> None:
               f"{p['persons_labelled_only_in_second']} | nodes {nodes}")
 
 
+def print_node_lists(safe: dict, nominal, label_of) -> None:
+    """Names of the nodes that move, at the first threshold: node ids and labels only
+    (every listed node is supported by at least that many persons in some config)."""
+    T0 = str(next(iter(next(iter(safe["per_config"].values()))["by_threshold"])))
+    name = lambda i: f"{i} {label_of.get(i, '')}"  # noqa: E731
+    for pair, p in safe["pairs"].items():
+        b = p["by_threshold"][T0]
+        for side, key in (("only first", "ids_only_in_first"),
+                          ("only second", "ids_only_in_second")):
+            for i in b[key]:
+                print(f"[nodes] {pair} T{nominal[0]} {side}: {name(i)}")
+    for cfg, c in safe["per_config"].items():
+        b = c["by_threshold"][T0]
+        for i in b["ids_supported_only_with_climbed"]:
+            print(f"[nodes] {cfg} T{nominal[0]} supported only with climbed: {name(i)}")
+
+
 def main(argv=None) -> int:
     sys.stdout.reconfigure(line_buffering=True)
     argv = list(sys.argv[1:] if argv is None else argv)
@@ -169,6 +186,7 @@ def main(argv=None) -> int:
     (out / "identity_plain.json").write_text(json.dumps(plain.identity.as_dict(), indent=2))
     (out / "identity_hpo.json").write_text(json.dumps(hpo.identity.as_dict(), indent=2))
     print_summary(safe, nominal)
+    print_node_lists(safe, nominal, mondo.label_of)
     print(f"[labels] done in {time.time() - t0:.0f}s; wrote {out}")
     return 0
 
