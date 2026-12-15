@@ -18,9 +18,11 @@ What lives here (pure Python, flat layout, shippable on Spark `--py-files`):
   * `usage`        dashboard payload assembly (ported from CHARMPheno's usage driver);
   * `usage_run`    one usage run: counts in, payloads and summary out.
   * `review`       the link-review queue: term flags, link impact, its tripwire.
+  * `labels`       label sizing for a DAG-gated model: per-person labels and node
+                   support under several rung settings, in one query.
 
 Depends on pandas only; `google-cloud-bigquery` is needed only to construct
-`vocab.BigQueryVocab` / `vocab.BigQueryUsage`. Imports nothing from CHARMPheno or spark-vi.
+`vocab.BigQueryVocab` / `vocab.BigQueryUsage` / `vocab.BigQueryLabels`. Imports nothing from CHARMPheno or spark-vi.
 """
 from aou_mondo.identity import (GUARD_VERSION, MONDO_VERSION, HPO_VERSION,  # noqa: F401
                                 PACKAGE_VERSION, MappingIdentity)

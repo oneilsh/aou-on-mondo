@@ -119,7 +119,8 @@ review in `docs/reports/`.
   is `graph`, `omop_mapping`, `guards`, `ladder`, `hpo`. `vocab` is the only module that
   touches BigQuery, and `build` wires them together. The dashboard side: `disclosure`
   (cells, the tripwire), `counting` (the counting SQL and its pandas reference), `usage`
-  (payload assembly, ported from CHARMPheno's driver) and `usage_run` (one run).
+  (payload assembly, ported from CHARMPheno's driver) and `usage_run` (one run). `labels`
+  sizes what a rung setting does to a DAG-gated model's labels (`scripts/label_sizing.py`).
 - `scripts/`: runnable entry points (thin). `scripts/build_mapping.py` builds the ladder on
   the workbench; `scripts/build_usage.py` counts and writes the dashboard payloads.
 - `dashboard/`: the static page, the synthetic sample, and payloads committed after a

@@ -383,3 +383,28 @@ class BigQueryUsage:
 
     def close(self) -> None:
         pass
+
+
+class BigQueryLabels(BigQueryUsage):
+    """Runs `aou_mondo.labels.LABEL_SQL` with `BigQueryUsage`'s guard rails. Nothing is
+    stored server-side: the config links (`labels.pack_config_links`), the Mondo closure
+    (`labels.pack_closure`) and the config ids travel with the query as INT64 arrays."""
+
+    LABEL_TABLES = {
+        "cfg_links": ("(SELECT DIV(k, 1073741824) AS concept_id, "
+                      "MOD(DIV(k, 64), 16777216) AS target, MOD(DIV(k, 16), 4) + 1 AS step, "
+                      "MOD(k, 16) AS mask FROM UNNEST(@lk) AS k)"),
+        "closure": ("(SELECT DIV(x, 16777216) AS term, MOD(x, 16777216) AS anc "
+                    "FROM UNNEST(@clo) AS x)"),
+        "cfgs": "(SELECT cfg FROM UNNEST(@cfgs) AS cfg)",
+    }
+
+    def table(self, name: str) -> str:
+        return self.LABEL_TABLES.get(name) or f"`{self.cdr}.{name}`"
+
+    def load_labels(self, links, closure, ncfg: int) -> None:
+        from aou_mondo.labels import pack_closure, pack_config_links
+        A = self._bq.ArrayQueryParameter
+        self._params = [A("lk", "INT64", pack_config_links(links)),
+                        A("clo", "INT64", pack_closure(closure)),
+                        A("cfgs", "INT64", list(range(int(ncfg))))]

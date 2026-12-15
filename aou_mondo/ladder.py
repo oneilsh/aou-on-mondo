@@ -18,7 +18,7 @@ the ladder to its own records (`CodeLadder.resolve`).
 The count spaces of the CHARMPheno dashboard are rung settings (`COUNT_SPACES`):
 `source` is rung 1 alone, `standard` rung 2 alone, `source_climb` rungs 1, 2, 4 (plus 3
 with `--with-hpo`). The topic model on `condition_era` has no source concept, so it runs
-rungs 2 and 4.
+rungs 2 and 4 (`era`), or 2 to 4 (`era_hpo`).
 
 Turning rung 2 off does not change which codes climb: the climb is defined against the
 exact map (only codes with no exact term climb), whichever rungs are used to resolve.
@@ -58,6 +58,9 @@ COUNT_SPACES = {
     "source_climb_hpo": Rungs(source_exact=True, standard_exact=True, hpo_exact=True,
                               climb=True),
     "era": Rungs(source_exact=False, standard_exact=True, hpo_exact=False, climb=True),
+    # the model on condition_era with the HPO rung: HPO-claimed codes do not climb to a
+    # Mondo term (they label nothing; the model keeps them as tokens)
+    "era_hpo": Rungs(source_exact=False, standard_exact=True, hpo_exact=True, climb=True),
 }
 
 

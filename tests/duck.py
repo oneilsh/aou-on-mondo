@@ -35,3 +35,17 @@ def conditions(rows):
     return pd.DataFrame(rows, columns=["person_id", "condition_source_concept_id",
                                        "condition_concept_id"]).astype(
         {"condition_source_concept_id": "Int64", "condition_concept_id": "Int64"})
+
+
+class DuckLabels(DuckUsage):
+    """The `BigQueryLabels` interface over DuckDB: the config links, the closure and the
+    config ids as registered frames."""
+
+    def table(self, name):
+        return {"cfg_links": "lab_links", "closure": "lab_closure",
+                "cfgs": "lab_cfgs"}.get(name, f"cdr_{name}")
+
+    def load_labels(self, links, closure, ncfg):
+        self.con.register("lab_links", links)
+        self.con.register("lab_closure", closure)
+        self.con.register("lab_cfgs", pd.DataFrame({"cfg": list(range(ncfg))}, dtype="int64"))
