@@ -419,3 +419,60 @@ def _multimap_guard(mapping, vocab, parent_adj, log, report):
                                        hit["standard_concept_id"])]
     return mapping[[(int(sc), int(tc)) not in bad for sc, tc in
                     zip(mapping["concept_id"], mapping["standard_concept_id"])]]
+
+
+def mapping_stats(build: MappingBuild, mondo) -> dict:
+    """Vocabulary-only figures that describe a built mapping (counts of Mondo terms and
+    concepts; no patient data): for the methods text and the explainer page."""
+    from aou_mondo.omop_mapping import disease_nodes
+    lad = build.ladder
+    nodes = disease_nodes(mondo.nodes_df, mondo.child_adj)
+    human = set(nodes["id"].astype(str))
+    sub = nodes.get("subsets")
+    rare = set() if sub is None else {
+        str(i) for i, s in zip(nodes["id"], sub.fillna(""))
+        if any(f in str(s).split("|") for f in ("rare", "gard_rare", "nord_rare",
+                                                 "orphanet_rare", "inferred_rare",
+                                                 "mondo_rare"))}
+    t1 = {t for ts in lad.source_exact.values() for t in ts}
+    t2 = {t for ts in lad.standard_exact.values() for t in ts}
+    t4 = {t for ts in lad.climbed.values() for t in ts}
+    reached = t1 | t2 | t4
+    xv = build.source_xrefs.drop_duplicates(["mondo_id", "vocabulary_id", "concept_code"])
+    rep = build.report
+    # standard-exact links (term, standard concept) by the source vocabularies that
+    # produce them: which links exist only because of one vocabulary's xrefs
+    via: dict = {}
+    for m, v, tc in zip(build.mapping["mondo_id"], build.mapping["vocabulary_id"],
+                        build.mapping["standard_concept_id"]):
+        via.setdefault((str(m), int(tc)), set()).add(str(v))
+    only = {}
+    for vs in via.values():
+        if len(vs) == 1:
+            k = next(iter(vs))
+            only[k] = only.get(k, 0) + 1
+    return {
+        "identity": build.identity.key(),
+        "mondo_human_disease_terms": len(human),
+        "mondo_rare_terms": len(rare),
+        "xrefs_matched_in_vocabulary_by_vocab": {
+            str(v): int(n) for v, n in xv["vocabulary_id"].value_counts().items()},
+        "terms_with_a_matched_xref": int(xv["mondo_id"].nunique()),
+        "standard_links": len(via),
+        "standard_links_from_one_vocab_only": dict(sorted(only.items())),
+        "source_codes_rung1": len(lad.source_exact),
+        "standard_codes_rung2": len(lad.standard_exact),
+        "standard_codes_hpo_rung3": len(lad.hpo_exact),
+        "standard_codes_climb_rung4": len(lad.climbed),
+        "climbed_codes_with_orthogonal_ties": int(rep.get("n_climb_orthogonal_ties", 0)),
+        "terms_reached_rung1": len(t1),
+        "terms_reached_rung2": len(t2),
+        "terms_reached_by_climb_only": len(t4 - t1 - t2),
+        "terms_reached_any": len(reached),
+        "rare_terms_reached_any": len(reached & rare),
+        "guard_xrefs_excluded": int(rep.get("n_xref_excluded", 0)),
+        "guard_maps_to_excluded": int(rep.get("n_maps_to_excluded", 0)),
+        "guard_subtype_capture_links": int(rep.get("n_subtype_capture_links", 0)),
+        "guard_multimap_dropped": int(rep.get("n_multimap_dropped", 0)),
+        "flagged_links_in_release": int(rep.get("n_flagged_links_in_release", 0)),
+    }

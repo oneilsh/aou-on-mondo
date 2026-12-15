@@ -42,7 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from dataclasses import replace  # noqa: E402
 
 from aou_mondo.build import (GUARD_COMPARISONS, GUARD_SETTINGS, GUARDS_OFF,  # noqa: E402
-                             HIERARCHY_MODES, Guards, build_mapping)
+                             HIERARCHY_MODES, Guards, build_mapping, mapping_stats)
 from aou_mondo.identity import HPO_VERSION, MONDO_VERSION  # noqa: E402
 from aou_mondo.ladder import COUNT_SPACES, compare_ladders  # noqa: E402
 from aou_mondo.ontology import load_mondo  # noqa: E402
@@ -167,6 +167,10 @@ def main(argv=None) -> int:
         print(f"[flag] {r.review} {r.mondo_id} {r.mondo_label} | {r.source_vocabulary_id} "
               f"{r.source_concept_code} -> {r.standard_concept_id} {r.standard_concept_name}"
               f" (unrelated {r.n_unrelated})")
+    st = mapping_stats(last, mondo)
+    (out / settings[-1][0] / "mapping_stats.json").write_text(json.dumps(st, indent=2) + "\n")
+    for k, v in st.items():
+        print(f"[stats] {k}: {json.dumps(v)}")
     print(f"[build] identity: {builds[settings[-1][0]].identity.key()}")
     print(f"[build] done in {time.time() - t0:.0f}s")
     return 0

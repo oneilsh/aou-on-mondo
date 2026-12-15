@@ -192,3 +192,15 @@ def test_compare_ladders_counts_what_the_guards_moved():
                                                     W.C_GI, W.C_GI_OTHER}
     assert compare_ladders(v2, v3)["unchanged"] == len(
         set(v2.standard_exact) | set(v2.climbed))
+
+
+def test_mapping_stats_counts_terms_and_codes():
+    from aou_mondo.build import mapping_stats
+    b = _build(GUARDS_OFF)
+    st = mapping_stats(b, W.mondo())
+    assert st["source_codes_rung1"] == len(b.ladder.source_exact)
+    assert st["terms_reached_any"] >= st["terms_reached_rung1"]
+    assert st["terms_reached_any"] <= st["mondo_human_disease_terms"]
+    assert st["xrefs_matched_in_vocabulary_by_vocab"]["ICD10CM"] >= 1
+    assert st["mondo_rare_terms"] >= 1          # PPCM and the thrombophilia are rare
+    assert all(isinstance(v, (int, str, dict)) for v in st.values())

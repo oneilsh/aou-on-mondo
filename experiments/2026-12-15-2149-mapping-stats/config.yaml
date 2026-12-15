@@ -1,0 +1,7 @@
+# Run configuration for experiment 2026-12-15-2149-mapping-stats. Vocabulary only.
+entrypoint: python3 scripts/build_mapping.py
+# the release rule: source-exact, standard-exact, HPO-exact, climb; guards-v4
+space: source_climb_hpo
+# every OHDSI standard Condition concept, not only those in use: no patient data read
+universe: all
+guards: "on"
