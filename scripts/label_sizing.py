@@ -161,7 +161,7 @@ def main(argv=None) -> int:
                                               gl["standard_concept_id"], gl["detail"]))):
             anc = det.rsplit(" ", 1)[-1]
             print(f"[subtype] {m} {lab} -> {anc} {mondo.label_of.get(anc, '')} "
-                  f"(standard concept {tc})")
+                  f"(standard concept {int(tc)})")
         return b
     ladders = L.config_ladders(names, build_fn)
     print(f"[labels] {len(builds)} ladders built in {time.time() - t0:.0f}s: "
