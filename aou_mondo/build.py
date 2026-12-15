@@ -438,6 +438,21 @@ def mapping_stats(build: MappingBuild, mondo) -> dict:
     t2 = {t for ts in lad.standard_exact.values() for t in ts}
     t4 = {t for ts in lad.climbed.values() for t in ts}
     reached = t1 | t2 | t4
+    # one code -> several Mondo terms, per step: any, and "unrelated" (at least two
+    # terms neither of which is a Mondo ancestor of the other)
+    from aou_mondo.graph import AncestorMemo
+    memo = AncestorMemo(mondo.parent_adj)
+
+    def multi(table):
+        n_any = n_unrel = 0
+        for ts in table.values():
+            ts = sorted(set(map(str, ts)))
+            if len(ts) < 2:
+                continue
+            n_any += 1
+            if any(not memo.comparable(a, b) for i, a in enumerate(ts) for b in ts[i + 1:]):
+                n_unrel += 1
+        return {"codes": len(table), "to_2plus_terms": n_any, "to_2plus_unrelated_terms": n_unrel}
     xv = build.source_xrefs.drop_duplicates(["mondo_id", "vocabulary_id", "concept_code"])
     rep = build.report
     # standard-exact links (term, standard concept) by the source vocabularies that
@@ -465,6 +480,9 @@ def mapping_stats(build: MappingBuild, mondo) -> dict:
         "standard_codes_hpo_rung3": len(lad.hpo_exact),
         "standard_codes_climb_rung4": len(lad.climbed),
         "climbed_codes_with_orthogonal_ties": int(rep.get("n_climb_orthogonal_ties", 0)),
+        "multi_term_rung1_source": multi(lad.source_exact),
+        "multi_term_rung2_standard": multi(lad.standard_exact),
+        "multi_term_rung4_climb": multi(lad.climbed),
         "terms_reached_rung1": len(t1),
         "terms_reached_rung2": len(t2),
         "terms_reached_by_climb_only": len(t4 - t1 - t2),

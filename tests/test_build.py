@@ -204,3 +204,15 @@ def test_mapping_stats_counts_terms_and_codes():
     assert st["xrefs_matched_in_vocabulary_by_vocab"]["ICD10CM"] >= 1
     assert st["mondo_rare_terms"] >= 1          # PPCM and the thrombophilia are rare
     assert all(isinstance(v, (int, str, dict)) for v in st.values())
+
+
+def test_mapping_stats_counts_codes_that_reach_several_terms():
+    from aou_mondo.build import mapping_stats
+    b = _build(GUARDS_OFF)
+    st = mapping_stats(b, W.mondo())
+    m4 = st["multi_term_rung4_climb"]
+    assert m4["codes"] == len(b.ladder.climbed)
+    assert m4["to_2plus_unrelated_terms"] <= m4["to_2plus_terms"] <= m4["codes"]
+    # the tie reduction keeps only the most specific term: no climbed code keeps a
+    # term together with its ancestor, so every multi-term climb is unrelated
+    assert m4["to_2plus_terms"] == m4["to_2plus_unrelated_terms"]

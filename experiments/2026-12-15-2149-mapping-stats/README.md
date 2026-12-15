@@ -1,5 +1,5 @@
 ---
-status: done
+status: pending
 created: 2026-12-15
 ---
 
@@ -32,6 +32,9 @@ tables. All of these are counts of terms, codes and links.
 
 ## Run log
 - 2026-12-15, run 1 (commit 1cf452f): completed. Vocabulary only.
+- 2026-12-15, run 2: adds how many codes map to two or more Mondo terms at each step
+  (`multi_term_rung*`), and how many of those are unrelated (neither term is an ancestor
+  of the other).
 
 ## Results
 Identity: `aou_mondo=0.1.0|mondo=2026-06-02|hpo=hp/releases/2026-06-23|vocab=v5.0 30-AUG-24|guards=guards-v4|rungs=source_exact,standard_exact,hpo_exact,climb`. All counts are of terms, concepts or links.
