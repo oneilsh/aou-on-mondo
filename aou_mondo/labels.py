@@ -456,3 +456,37 @@ def node_table(rows: pd.DataFrame, names, label_of, *, min_cell: int = 20) -> pd
                          "label": label_of.get(f"MONDO:{nd:07d}", ""), **v}
                         for nd, v in sorted(wide.items())])
     return out
+
+
+# --------------------------------------------------------------------------- #
+# What the HPO rung claims (vocabulary only)                                   #
+# --------------------------------------------------------------------------- #
+HPO_CLAIM_COLUMNS = ["concept_id", "hp_ids", "climb_level", "mondo_id", "mondo_internal"]
+
+
+def hpo_claim_rows(plain_ladder, hpo_ladder, child_adj) -> pd.DataFrame:
+    """The codes the HPO rung takes out of the climb: standard concepts that climb in
+    `plain_ladder` (no HPO rung) and have an exact HPO term in `hpo_ladder`. One row per
+    (code, Mondo term it climbed to): the HPO term(s), the SNOMED separation of the climb
+    (1 = the term's concept is the code's immediate SNOMED parent), and whether the term
+    has Mondo children (a grouping term) or not. Vocabulary only: no patient data."""
+    rows = []
+    for c in sorted(set(plain_ladder.climbed) & set(hpo_ladder.hpo_exact)):
+        lev = plain_ladder.climb_via.get(c, (None, []))[0]
+        hp = " ".join(sorted(hpo_ladder.hpo_exact[c]))
+        for t in plain_ladder.climbed[c]:
+            rows.append((int(c), hp, lev, str(t), bool(child_adj.get(str(t)))))
+    return pd.DataFrame(rows, columns=HPO_CLAIM_COLUMNS)
+
+
+def hpo_claim_summary(claims: pd.DataFrame) -> dict:
+    """Counts of codes (not persons) by climb level and by target kind."""
+    codes = claims.drop_duplicates("concept_id")
+    by_level = codes["climb_level"].value_counts().sort_index()
+    out = {"codes": int(len(codes)), "code_term_pairs": int(len(claims)),
+           "codes_by_climb_level": {str(int(k)): int(v) for k, v in by_level.items()},
+           "pairs_by_level_and_target": {}}
+    for (lv, internal), g in claims.groupby(["climb_level", "mondo_internal"]):
+        key = f"level {int(lv)} -> {'grouping' if internal else 'leaf'} term"
+        out["pairs_by_level_and_target"][key] = int(len(g))
+    return out

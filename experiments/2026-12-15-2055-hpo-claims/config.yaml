@@ -1,0 +1,45 @@
+# Run configuration for the hpo-claims experiment. Vocabulary only: no patient data is read.
+entrypoint: python3 scripts/hpo_claims.py
+# the 40 nodes losing the largest share of support to the HPO rung (experiment
+# 2026-12-15-2021-label-rules, Interpretation)
+nodes:
+  - MONDO:0054868   # meconium ileus
+  - MONDO:0004204   # squamous cell skin papilloma
+  - MONDO:0001825   # squamous papilloma
+  - MONDO:0006891   # partial motor epilepsy
+  - MONDO:0020594   # abducens nerve disorder
+  - MONDO:0002536   # skin papilloma
+  - MONDO:0005318   # canker sore
+  - MONDO:0041959   # fibrosis of bile duct
+  - MONDO:0002363   # papilloma
+  - MONDO:0001983   # peripheral degeneration of cornea
+  - MONDO:0021096   # papillary epithelial neoplasm
+  - MONDO:0020123   # metabolic myopathy
+  - MONDO:0045001   # cardiac ventricle disorder
+  - MONDO:0019293   # skin vascular disease
+  - MONDO:0001094   # residual stage of open angle glaucoma
+  - MONDO:0001335   # hypotrichosis of eyelid
+  - MONDO:0001864   # residual stage angle-closure glaucoma
+  - MONDO:0005242   # empyema
+  - MONDO:0045013   # disorder of extraembryonic membrane
+  - MONDO:0002332   # splenic disorder
+  - MONDO:0003037   # hypotrichosis
+  - MONDO:0004805   # leukocyte disorder
+  - MONDO:0005338   # open-angle glaucoma
+  - MONDO:0001834   # visual pathway disorder
+  - MONDO:0021002   # syndactyly
+  - MONDO:0006328   # odontogenic cyst
+  - MONDO:0020678   # sensorineural hearing loss disorder
+  - MONDO:0018493   # malignant hyperthermia of anesthesia
+  - MONDO:0001252   # toxic multinodular goitre
+  - MONDO:0002102   # cheilitis
+  - MONDO:0003134   # proliferative glomerulonephritis
+  - MONDO:0002776   # external ear disorder
+  - MONDO:0042983   # neurocutaneous syndrome
+  - MONDO:0005269   # carotid artery disorder
+  - MONDO:0001868   # primary angle-closure glaucoma
+  - MONDO:0001744   # angle-closure glaucoma
+  - MONDO:0005324   # seasonal allergic rhinitis
+  - MONDO:0003781   # bronchitis
+  - MONDO:0002329   # testicular disorder
+  - MONDO:0021925   # tracheobronchitis

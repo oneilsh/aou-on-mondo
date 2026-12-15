@@ -172,3 +172,38 @@ def test_trial_scales_the_thresholds():
     assert mod.scaled_thresholds([100, 150], 10) == [10, 15]
     assert mod.scaled_thresholds([100], 0) == [100]
     assert mod.scaled_thresholds([5], 1) == [1]
+
+
+def test_hpo_claims_list_the_climbs_the_hpo_rung_removes():
+    cfgs = L.sizing_configs()
+    plain = _build_fn(cfgs["source_climb"][0], GUARDS_OFF)
+    hpo = _build_fn(cfgs["source_climb_hpo"][0], GUARDS_OFF)
+    claims = L.hpo_claim_rows(plain.ladder, hpo.ladder, W.mondo().child_adj)
+    assert list(claims["concept_id"]) == [W.C_HYPOMG]
+    r = claims.iloc[0]
+    assert r["hp_ids"] == "HP:0002917" and r["mondo_id"] == W.SKIN
+    assert r["climb_level"] == 1 and bool(r["mondo_internal"]) is True   # skin > pyoderma
+    s = L.hpo_claim_summary(claims)
+    assert s["codes"] == 1 and s["codes_by_climb_level"] == {"1": 1}
+    assert s["pairs_by_level_and_target"] == {"level 1 -> grouping term": 1}
+
+
+def test_hpo_claims_script_end_to_end(monkeypatch, tmp_path, capsys):
+    import importlib.util
+    import json
+    from pathlib import Path
+    path = Path(__file__).resolve().parent.parent / "scripts" / "hpo_claims.py"
+    spec = importlib.util.spec_from_file_location("hpo_claims_script", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    cond = conditions(ROWS)
+    used = {"condition_occurrence": set(cond["condition_concept_id"].dropna().astype(int))}
+    monkeypatch.setattr(mod, "make_vocab", lambda *a: W.vocab(used_concepts=used))
+    monkeypatch.setattr(mod, "load_mondo", lambda *a, **k: W.mondo())
+    import aou_mondo.hpo
+    monkeypatch.setattr(aou_mondo.hpo, "load_hpo_obo", lambda *a, **k: W.HPO_OBO)
+    assert mod.main(["--out", str(tmp_path), "--nodes", W.SKIN]) == 0
+    s = json.loads((tmp_path / "hpo_claims_summary.json").read_text())
+    assert s["codes"] == 1
+    out = capsys.readouterr().out
+    assert "[claim]" in out and "Hypomagnesemia" in out
