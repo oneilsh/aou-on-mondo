@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The Mondo mapping explained: the ladder, the guards and vocabulary-only counts.
+     Standalone page; open it in a browser. Counts are of codes and terms only (no patient data). -->
+<title>Mondo mapping diagram</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#16191c);--panel:light-dark(#d5dbe0,#232830);--panel2:light-dark(#eef1f3,#1c2026);
+--ink:light-dark(#0b0d0f,#eef1f3);--mute:light-dark(#4a535c,#a7b0b9);--line:light-dark(#b9c2ca,#3a424c);
+--red:#e8251a;--c-isa:light-dark(#8a949e,#8a949e);--c-link:light-dark(#1f5fbf,#79a8f0);--c-xref:light-dark(#9a5b00,#e0a040);--redsoft:light-dark(#fde3e1,#4a1714);--ok:light-dark(#0b0d0f,#ffffff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(28px,3.8vw,40px);font-weight:700}
+h2{font-size:clamp(20px,2.3vw,26px);font-weight:700;margin-bottom:12px}
+h3{font-size:16px;font-weight:600;margin-bottom:4px}
+p{margin:0 0 10px;max-width:70ch}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{font-size:16px;color:var(--mute);margin-top:10px;max-width:68ch}
+.hero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:28px;align-items:start}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+/* the ladder */
+.rec{background:var(--panel);border-radius:10px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.rec div{background:var(--bg);border-radius:6px;padding:8px 10px}
+.rec small{display:block;color:var(--mute);font-size:13px}
+.rec b{font-weight:600;font-size:15px}
+.arrow{height:22px;margin-left:28px;border-left:3px solid var(--line)}
+.rung{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,160px);gap:12px;align-items:center;
+ border:2px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--panel2);transition:border-color .2s,background .2s}
+.rung .n{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:700 16px "Inter Tight",sans-serif;background:var(--panel);color:var(--ink)}
+.rung p{margin:2px 0 0;font-size:13px;color:var(--mute)}
+.rung .out{font-size:13px;text-align:right;color:var(--mute)}
+.rung.stop .n{background:var(--ink);color:var(--bg)}
+.rung.pass{opacity:.55}
+.rung.hit{border-color:var(--red);background:var(--redsoft);opacity:1}
+.rung.hit .n{background:var(--red);color:#fff}
+.rung.hit .out{color:var(--ink);font-weight:600}
+.gap{height:10px}
+@media(max-width:520px){.rung{grid-template-columns:36px minmax(0,1fr)}.rung .out{grid-column:2;text-align:left}}
+/* examples */
+.ex h3{margin-bottom:10px}
+.picks{display:flex;flex-wrap:wrap;gap:8px}
+.picks button{font:500 14px Inter,sans-serif;min-height:44px;padding:8px 12px;border-radius:8px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-align:left}
+.picks button[aria-pressed=true]{border-color:var(--red);background:var(--redsoft)}
+.picks button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.story{margin-top:16px;background:var(--panel2);border-left:4px solid var(--red);border-radius:6px;padding:14px 16px}
+.story .res{font:600 16px "Inter Tight",sans-serif;margin-bottom:6px}
+.story p{font-size:14px;margin:0}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+/* outputs */
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.card{background:var(--panel2);border-radius:10px;padding:18px}
+.card .big{font:700 18px "Inter Tight",sans-serif;margin-bottom:6px}
+.card ul{margin:8px 0 0;padding-left:18px}.card li{margin-bottom:4px}
+.steel{background:var(--panel)}
+/* guards */
+.guards{display:grid;gap:18px}
+.guard{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:16px}
+@media(max-width:640px){.guard{grid-template-columns:minmax(0,1fr);gap:4px}}
+.guard details{margin-top:4px}.guard summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;padding-top:4px}
+.guard summary:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.lst{margin:8px 0 0;padding:0;list-style:none;font-size:13px}
+.lst li{padding:6px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.7fr) minmax(0,1.1fr);gap:10px}
+.lst li.hd{color:var(--mute);border-top:0;padding-top:0}
+@media(max-width:560px){.lst li{grid-template-columns:minmax(0,1fr)}.lst li.hd{display:none}.lst li span:nth-child(n+2){color:var(--mute)}}
+.guard{border-top:3px solid var(--ink);padding-top:10px}
+.guard .k{font:700 22px "Inter Tight",sans-serif;line-height:1.1}
+.guard p{font-size:14px;margin-bottom:4px}
+/* effects */
+.eff{display:grid;gap:14px}
+.row{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:14px;align-items:center}
+@media(max-width:640px){.row{grid-template-columns:minmax(0,1fr)}}
+.row .lab b{display:block;font-weight:600}.row .lab span{font-size:13px;color:var(--mute)}
+.track{background:var(--panel);border-radius:6px;height:30px;position:relative;overflow:hidden}
+.fill{height:100%;background:var(--ink);border-radius:6px}
+.fill.red{background:var(--red)}
+.track em{position:absolute;left:10px;top:50%;transform:translateY(-50%);font:600 13px Inter,sans-serif;font-style:normal;color:var(--ink);mix-blend-mode:normal}
+.track em.on{color:var(--bg)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px}
+.tiles div{background:var(--bg);border-radius:8px;padding:14px}
+.tiles b{display:block;font:700 26px "Inter Tight",sans-serif;line-height:1.1}
+.tiles span{font-size:13px;color:var(--mute)}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
+.meta div{background:var(--panel2);border-radius:8px;padding:12px}
+.meta small{display:block;color:var(--mute);font-size:13px}
+.meta b{font-weight:600}
+.dark{background:var(--ink);color:var(--bg)}
+.dark .card{background:transparent;border:1px solid color-mix(in srgb,var(--bg) 30%,transparent)}
+.dark p,.dark li{color:var(--bg)}
+code{font-size:14px;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.rung{transition:none}}
+.fig{margin:26px 0 0;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:820px;height:auto;color:var(--ink);font:13px Inter,system-ui,sans-serif}
+.fig figcaption{font-size:13px;color:var(--mute);margin-top:8px;max-width:90ch}
+svg .pan{fill:var(--panel2)}
+svg .nd rect{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+svg .nd text{fill:currentColor;text-anchor:middle;dominant-baseline:central;font-size:12.5px}
+svg .ed line{stroke:var(--c-isa);stroke-width:1.5;marker-end:url(#ah)}
+svg .ed.link line{stroke:var(--c-link);stroke-width:2;marker-end:url(#ahl)}
+svg .ed.xref line{stroke:var(--c-xref);stroke-width:2;stroke-dasharray:6 4;marker-end:url(#ahx)}
+#ah path{fill:var(--c-isa)}#ahl path{fill:var(--c-link)}#ahx path{fill:var(--c-xref)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:10px;font-size:13px;color:var(--ink)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.legend svg{width:38px;height:10px;min-width:0}
+svg .lab{fill:var(--mute);font-size:11px}
+svg .hd{fill:var(--mute);font-weight:600}
+svg .tag{fill:var(--mute);font-size:11px}
+svg.sel .nd,svg.sel .ed{opacity:.28;transition:opacity .2s}
+svg.sel .on,svg.sel .imp,svg.sel .cut{opacity:1}
+svg .nd.on rect{stroke:var(--red);stroke-width:3;fill:var(--redsoft)}
+svg .ed.on line{stroke:var(--red);stroke-width:3;marker-end:url(#ahr)}
+svg .nd.imp rect{stroke:currentColor;stroke-dasharray:4 3}
+svg .ed.cut line{stroke:var(--red);stroke-width:2;stroke-dasharray:3 4;marker-end:url(#ahr)}
+svg .x{stroke:var(--red);stroke-width:3;display:none}
+svg .cut .x{display:inline}
+svg .note2{display:none;fill:var(--red);font-size:11px;font-weight:600}
+svg .cut .note2,svg .imp .note2{display:inline}
+svg .imp .note2{fill:currentColor;font-weight:400}
+.below{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,3vw,32px);margin-top:20px;align-items:start}
+@media(max-width:820px){.below{grid-template-columns:minmax(0,1fr)}}
+.multi{display:grid;gap:12px;margin-top:8px}
+@media(prefers-reduced-motion:reduce){svg.sel .nd,svg.sel .ed{transition:none}}
+
+.steps{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+@media(max-width:1000px){.steps{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}}
+.st{border:2px solid var(--line);border-radius:10px;padding:12px;background:var(--panel2);display:flex;flex-direction:column;gap:6px;transition:opacity .2s,border-color .2s}
+.st .sh{display:flex;gap:8px;align-items:center}
+.st .n{width:28px;height:28px;flex:none;border-radius:50%;display:grid;place-items:center;font:700 14px "Inter Tight",sans-serif;background:var(--panel)}
+.st b{font:600 15px "Inter Tight",sans-serif}
+.st p{font-size:13px;color:var(--mute);margin:0}
+.st small{font-size:13px;font-weight:600}
+.st .picks{margin-top:auto;padding-top:4px}
+.st .picks button{font-size:13px;min-height:44px;width:100%}
+.st.pass{opacity:.5}
+.st.hit{border-color:var(--red);background:var(--redsoft)}
+.st.hit .n{background:var(--red);color:#fff}
+@media(prefers-reduced-motion:reduce){.st{transition:none}}
+</style>
+
+<section class="band"><div class="wrap">
+<h1>From condition records to Mondo labels</h1>
+<p class="lede">OMOP <code>condition_occurrence</code> rows are mapped to Mondo codes using a rule-based approach, in an if/else-if cascade, with specific adjustments to remove problematic mappings, described as guards below.</p>
+
+<h3 style="margin-top:26px">The cascade: the first step that applies decides the row. Pick a case to see where it lands.</h3>
+<ol class="steps" id="steps"></ol>
+<div class="story" aria-live="polite"><div class="res" id="s-res"></div><p id="s-txt"></p></div>
+
+<figure class="fig">
+<svg id="dg" viewBox="0 0 1300 540" role="img" aria-label="Three vocabularies side by side: HPO, OHDSI standard concepts in the SNOMED hierarchy, and Mondo, with a source code on the right. Step 2 links connect SNOMED concepts to Mondo terms; step 1 connects a source code straight to a Mondo term; a climb walks up the SNOMED hierarchy to a linked concept; an HPO cross-reference stops the climb.">
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="ahl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker>
+<marker id="ahx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker>
+<marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#e8251a"/></marker>
+</defs>
+<rect class="pan" x="20" y="85" width="160" height="80" rx="10"/>
+<rect class="pan" x="190" y="40" width="500" height="480" rx="10"/>
+<rect class="pan" x="730" y="40" width="405" height="480" rx="10"/>
+<rect class="pan" x="1150" y="40" width="140" height="480" rx="10"/>
+<text class="hd" x="100" y="72" text-anchor="middle">HPO</text>
+<text class="hd" x="440" y="26" text-anchor="middle">OHDSI standard concepts (SNOMED)</text>
+<text class="hd" x="932" y="26" text-anchor="middle">Mondo</text>
+<text class="hd" x="1220" y="26" text-anchor="middle">Source code</text>
+<g id="edges"></g><g id="nodes"></g>
+</svg>
+<div class="legend" aria-label="Edge types"><span><svg viewBox="0 0 38 10"><line x1="0" y1="5" x2="38" y2="5" stroke="var(--c-isa)" stroke-width="2"/></svg>subtype of (points to the parent)</span><span><svg viewBox="0 0 38 10"><line x1="0" y1="5" x2="38" y2="5" stroke="var(--c-link)" stroke-width="2.5"/></svg>step 2 link to a Mondo term</span><span><svg viewBox="0 0 38 10"><line x1="0" y1="5" x2="38" y2="5" stroke="var(--c-xref)" stroke-width="2.5" stroke-dasharray="6 4"/></svg>cross-reference (step 1, HPO)</span><span><svg viewBox="0 0 38 10"><line x1="0" y1="5" x2="38" y2="5" stroke="#e8251a" stroke-width="3"/></svg>the path of the picked case</span></div>
+<figcaption>Illustrative: the names are real, but which cross-references and links exist is simplified or made up to fit every case in one picture. Mondo ancestors of a labelled term are implied by the Mondo hierarchy, never mapped directly.</figcaption>
+</figure>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>One code, more than one Mondo term</h2>
+<p>The mapping is not one-to-one. A code can map to two or more Mondo terms at step 2 and at the climb, but never to a term together with one of its Mondo ancestors: when a code reaches both, only the more specific term is kept. The climb has always done this with its ties, and the most-specific guard (guards-v5) does it at steps 1 and 2. Step 1 never maps a code to more than one term.</p>
+<div class="eff multi" id="multi"></div>
+<p class="note">Counts of codes, from Mondo and the OHDSI vocabulary of the v9 CDR; no patient data. Unrelated terms: neither is a Mondo ancestor of the other.</p>
+</div></section>
+
+<section class="band" style="background:var(--panel2)"><div class="wrap">
+<h2>Why <code>condition_occurrence</code></h2>
+<div class="two">
+ <div class="card steel"><div class="big">It keeps the code as recorded</div>
+  <p>Each row carries the source code, usually ICD-10-CM, alongside its OHDSI standard concept. Step 1 needs the source code; derived tables such as <code>condition_era</code> keep only the OHDSI standard concept.</p></div>
+ <div class="card"><div class="big">What a mapping gives</div>
+  <ul><li>each row maps to one or more Mondo terms, or to nothing</li><li>a person has a term if any of their rows map to it; the Mondo hierarchy supplies its ancestors</li><li>the mapping itself is a table of codes to terms built from the vocabulary alone, so it can be released without patient data</li></ul></div>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Guards (guards-v5)</h2>
+<p>Each guard is either a general rule or a short reviewed list, so it can be described in a sentence and traced in the code.</p>
+<div class="guards" id="guards"></div>
+</div></section>
+
+<section class="band" style="background:var(--panel2)"><div class="wrap">
+<h2>The mapping in numbers</h2>
+<p>Built from Mondo and the OHDSI vocabulary of the v9 CDR alone; no patient data. Counts are from the guards-v4 build; guards-v5 changes only the 44 step 2 concepts above.</p>
+<div class="tiles" id="tiles"></div>
+<h3 style="margin-top:22px">Codes handled at each step</h3>
+<div class="eff" id="eff"></div>
+<p class="note">Step 1 counts source codes. Steps 2 to 4 count OHDSI standard Condition concepts, each at the one step where it would stop, including concepts not used in the CDR. From aou-on-mondo experiment 2026-12-15-2149-mapping-stats.</p>
+</div></section>
+
+<section class="band dark"><div class="wrap">
+<h2>Known limitations</h2>
+<div class="two">
+ <div class="card"><h3>The HPO step removes some real disease labels</h3><p>HPO lists some malformations and diseases as phenotypes too, so about a dozen codes no longer label their disease (meconium ileus, malignant hyperthermia, syndactyly, abducens palsy). We couldn't find a simple rule that keeps these and still stops the symptom codes.</p></div>
+ <div class="card"><h3>Subtype capture can lose detail</h3><p>For a few of its 27 links, Mondo's cross-reference is the loose one (acute myocarditis, adult ARDS), and the label moves up to the parent. It never assigns a more specific disease than the code supports.</p></div>
+ <div class="card"><h3>Reviews were done by name</h3><p>The curated lists were reviewed by concept name, not by expert curators. They're versioned with the guards, so an expert review can revise them, and each output records which version it used.</p></div>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Versions</h2>
+<div class="meta" id="meta"></div>
+</div></section>
+
+<script>
+{
+const G=[
+ {k:'3 cross-references',h:'Wrong cross-references',p:"Mondo cross-references we reviewed and found wrong. They're removed from steps 1 and 2.",
+  cols:['Mondo term','Code','OHDSI standard concept'],rows:[
+  ['thrombophilia due to thrombin defect','SNOMED 111293003','Venous thrombosis (DVT codes were labelled with it)'],
+  ['epilepsy with generalized tonic-clonic seizures','SNOMED 352818000','Epilepsy'],
+  ['TWIST1-related craniosynostosis','SNOMED 57219006','Craniosynostosis syndrome']]},
+ {k:'18 links',h:'Mappings that are too broad',p:"The cross-reference is fine, but OMOP maps the code too broadly, e.g. a subtype to its class or one site to all sites. Only the link to the OHDSI standard concept is removed, so step 1 still works for the code. Three of the cross-references are loose themselves (periodontitis, polyp, cystic fibrosis-related diabetes) and should go back to Mondo.",
+  cols:['Mondo term','ICD-10-CM','Too-broad OHDSI standard concept'],rows:[
+  ['lymphocytic colitis','K52.832','Colitis'],
+  ['cornea plana','Q13.4','Congenital structural abnormality of cornea'],
+  ['vertebral artery occlusion','I65.0','Finding of head and neck region'],
+  ['vertebral artery occlusion','I65.0','Disease of non-coronary systemic artery'],
+  ['gastrointestinal tularemia','A21.3','Disorder of gastrointestinal tract'],
+  ['dystrophies primarily involving the RPE','H35.54','Retinal dystrophy'],
+  ['anal margin basal cell carcinoma','C44.510','Basal cell carcinoma of skin'],
+  ['dermatophytosis of scalp or beard','B35.0','Disorder of head'],
+  ['periodontitis','K05.4','Periodontal disease'],
+  ['polyp','N84','Mass of female genital structure'],
+  ['multiple carboxylase deficiency','D81.81','Enzymopathy'],
+  ['tick-borne encephalitis','A84','Viral encephalitis'],
+  ['osteochondrosis','M42','Disorder of vertebral column'],
+  ['acute myelomonocytic leukemia M4','C92.5','Acute myeloid leukemia'],
+  ['congenital mitral valve insufficiency and/or stenosis','Q23','Congenital anomaly of heart valve'],
+  ['apocrine sweat gland disorder','L75','Disorder of sweat gland'],
+  ['indeterminate sex and/or pseudohermaphroditism','Q56','Congenital malformation of genital organs'],
+  ['cystic fibrosis-related diabetes','E13','Diabetes mellitus']]},
+ {k:'one rule',h:'Multi-map guard',p:"Applies only to codes that OMOP maps to more than one concept. It drops a target that is an ancestor of another target, or one shared by unrelated diseases. It was written for O90.3 (peripartum cardiomyopathy) and O14.9 (preeclampsia), which in the CDR v8 vocabulary also mapped to 'Finding related to pregnancy'. In the v9 vocabulary only 3 source codes map to more than one concept, and none is dropped; the rule stays as a safeguard for later vocabularies."},
+ {k:'27 links',h:'Subtype capture (new in v4)',p:"If a general SNOMED concept is in a subtype's cross-references, and an ICD-10-CM code in the parent disease's cross-references maps to that same OHDSI standard concept, the concept is linked to the parent only. In most of these the subtype is a specific or genetic form; in a few, Mondo's ICD cross-reference is the loose one, and the label just becomes less specific.",
+  cols:['Subtype (loses the concept)','','Parent (keeps it)'],rows:[
+  ['residual stage of open angle glaucoma','','open-angle glaucoma'],['secondary hypertension','','hypertensive disorder'],
+  ['chronic pulmonary heart disease','','cor pulmonale'],['monoclonal paraproteinemia disease','','monoclonal gammopathy'],
+  ['Treacher-Collins syndrome','','mandibulofacial dysostosis'],['acute myocarditis','','myocarditis'],
+  ['malignant pleural mesothelioma','','pleural mesothelioma'],['human African trypanosomiasis','','trypanosomiasis'],
+  ['viral encephalitis','','encephalitis'],['malignant mesothelioma','','mesothelioma'],
+  ['juvenile dermatitis herpetiformis','','dermatitis herpetiformis'],['primary familial polycythemia due to EPO receptor mutation','','familial polycythemia'],
+  ['hypercholesterolemia, familial, 1','','familial hypercholesterolemia'],['southeast Asian ovalocytosis','','hereditary elliptocytosis'],
+  ['spondyloepiphyseal dysplasia congenita','','spondyloepiphyseal dysplasia'],['anencephaly 1','','anencephaly'],
+  ['citrullinemia type I','','citrullinemia'],['moyamoya disease 1','','Moyamoya disease'],
+  ['periodontitis, chronic, adult','','chronic periodontitis'],['autoimmune lymphoproliferative syndrome type 1','','autoimmune lymphoproliferative syndrome'],
+  ['complex regional pain syndrome type 1','','complex regional pain syndrome'],['metabolic syndrome X','','abdominal obesity-metabolic syndrome'],
+  ['avascular necrosis','','osteonecrosis'],['inherited epidermolysis bullosa','','epidermolysis bullosa'],
+  ['maculopapular cutaneous mastocytosis','','cutaneous mastocytosis'],['monosomy X','','Turner syndrome'],
+  ['adult acute respiratory distress syndrome','','acute respiratory distress syndrome']]},
+ {k:'44 codes',h:'Most specific term (new in v5)',p:"When a code reaches a Mondo term and also one of that term's Mondo ancestors at step 1 or 2, the ancestor is dropped for that code; a person with the term still has the ancestor through the Mondo hierarchy. The climb has always done this with its ties. On the v9 vocabulary it changes 44 OHDSI standard concepts at step 2 and no source code."},
+ {k:'flags only',h:'Hierarchy test',p:"Counts how many unrelated Mondo terms sit under a link's target in SNOMED. A score of 10 or more is flagged for review and 3 to 9 is noted; nothing is dropped automatically. A high score can mean an over-broad mapping or just that SNOMED splits a disease more finely than Mondo, so a person decides. In the release, 301 links carry a flag: 295 come from SNOMED codes in Mondo's cross-references, mostly for grouping terms such as 'disorder of skin' or 'autosomal recessive disease', which stay as declared. Reviewing the first 24 ICD-10-CM flags gave the 18 exclusions above and these 6 links kept as correct.",
+  cols:['Mondo term','ICD-10-CM','OHDSI standard concept'],rows:[
+  ['anencephaly','Q00.0','Anencephalus'],['degeneration of macula and posterior pole','H35.3','Degeneration of posterior pole of eye'],
+  ['proteinuria','R80','Proteinuria'],['autoimmune thrombocytopenic purpura','D69.3','Immune thrombocytopenia'],
+  ['cleft palate','Q35','Cleft palate'],['syndactyly','Q70','Syndactyly']]}
+];
+const T=[
+ ['22,918','Mondo human-disease terms'],
+ ['8,940','reached by the mapping (39%)'],
+ ['5,849','of 16,095 rare terms reached (36%)'],
+ ['9,200','links from Mondo terms to OHDSI standard concepts']
+];
+const E=[
+ {t:'1. Source code',s:'ICD-10-CM and SNOMED codes in Mondo cross-references',v:10811},
+ {t:'2. OHDSI standard concept',s:'OHDSI standard concepts linked to a Mondo term',v:9107},
+ {t:'3. HPO phenotype',s:'OHDSI standard concepts with an HPO cross-reference',v:2637},
+ {t:'4. Climb',s:'OHDSI standard concepts that climb; 31,639 reach two or more unrelated terms',v:129655}
+];
+const M=[
+ ['Mondo','2026-06-02'],['HPO','2026-06-23, the last release with SNOMED cross-references'],['AoU CDR','v9, vocabulary v5.0 30-AUG-24'],
+ ['Guards','guards-v5'],['Mapping code','aou-on-mondo 9b0ecb2']
+];
+const N={
+ HPO:[100,125,140,'Cardiomegaly'],
+ CMEG:[320,125,230,'Cardiomegaly'],GE:[320,215,230,'General examination'],
+ IDCM:[320,305,230,'Familial dilated cardiomyopathy'],ESDCM:[320,395,230,'Familial dilated cardiomyopathy 1A'],
+ TIE:[320,485,230,'Puerperal dilated cardiomyopathy'],
+ HD:[590,80,180,'Heart disease'],CM:[590,170,180,'Cardiomyopathy'],DCM:[590,260,180,'Dilated cardiomyopathy'],
+ PREG:[590,350,180,'Disorder of pregnancy'],PUERP:[590,440,180,'Puerperal disorder'],
+ MHD:[840,80,190,'heart disease'],MCM:[840,170,190,'cardiomyopathy'],MDCM:[840,260,190,'dilated cardiomyopathy'],
+ MPD:[1035,350,170,'pregnancy disorder'],MPU:[1035,440,170,'puerperal disorder'],
+ SRC:[1220,260,130,'ICD-10-CM I42.0']
+};
+const D=[
+ ['CMEG-HPO',205,125,170,125,'xref',''],['CMEG-HD',435,118,500,92,'isa',''],
+ ['ESDCM-IDCM',320,378,320,322,'isa',''],['IDCM-DCM',435,298,500,272,'isa',''],
+ ['CM-HD',590,153,590,97,'isa',''],['DCM-CM',590,243,590,187,'isa',''],['PUERP-PREG',590,423,590,367,'isa',''],
+ ['TIE-PUERP',435,480,500,452,'isa',''],['TIE-PREG',435,476,500,362,'isa',''],['TIE-DCM',435,472,500,274,'isa',''],
+ ['HD-MHD',680,80,745,80,'link',''],['CM-MCM',680,170,745,170,'link',''],['DCM-MDCM',680,260,745,260,'link',''],
+ ['PREG-MPD',680,350,950,350,'link',''],['PUERP-MPU',680,440,950,440,'link',''],
+ ['MCM-MHD',840,153,840,97,'isa',''],['MDCM-MCM',840,243,840,187,'isa',''],['MPU-MPD',1035,423,1035,367,'isa',''],
+ ['SRC-MDCM',1155,260,935,260,'xref','']
+];
+const S=[
+ {n:'1',t:'Source code',d:'The source code is in a Mondo term’s cross-references. It is checked first because the code as recorded can be more exact than its OHDSI standard concept, which may be broader or, as with I67.5 moyamoya, be listed by a genetic subtype.',o:'that term',c:[0]},
+ {n:'2',t:'OHDSI standard concept',d:'The row’s OHDSI standard concept has a step 2 link to a Mondo term: a code in that term’s cross-references maps to it. This covers rows whose source code Mondo doesn’t list, or that have none. Guards remove bad links.',o:'the linked terms',c:[1]},
+ {n:'3',t:'HPO phenotype',d:'The OHDSI standard concept has an HPO cross-reference, so it is a phenotype. Stopping here, with no label, keeps symptoms and findings from climbing into broad disease groups, such as splenomegaly to ‘splenic disorder’ or bundle branch block to ‘cardiac ventricle disorder’.',o:'no label',c:[2]},
+ {n:'4',t:'Climb',d:'Walk up the SNOMED hierarchy to the nearest concepts with a step 2 link, so a concept Mondo doesn’t name still gets the closest disease it does. Drop any term that is a Mondo ancestor of another.',o:'one or more terms',c:[3,4]},
+ {n:'—',t:'No match',d:'Nothing above applies: mostly administrative, procedural or unmapped codes.',o:'no label',c:[5]}
+];
+const C=[
+ {b:'I42.0 Dilated cardiomyopathy',s:0,on:'SRC MDCM SRC-MDCM',imp:'MCM MHD',res:'Step 1: labelled dilated cardiomyopathy',
+  txt:"I42.0 is in the cross-references of the Mondo term dilated cardiomyopathy, so step 1 labels the row and nothing else is checked. Cardiomyopathy and heart disease follow as its Mondo ancestors."},
+ {b:'Cardiomyopathy, no source code',s:1,on:'CM MCM CM-MCM',imp:'MHD',res:'Step 2: labelled cardiomyopathy',
+  txt:"There is no source code for step 1 to check. The row’s OHDSI standard concept, Cardiomyopathy, has a step 2 link to the Mondo term cardiomyopathy."},
+ {b:'Cardiomegaly',s:2,on:'CMEG HPO CMEG-HPO',cut:'CMEG-HD',res:'Step 3: no Mondo label',
+  txt:"Cardiomegaly has an HPO cross-reference, so the row is treated as a phenotype and the climb is not tried. Without this step it would climb to Heart disease and be labelled heart disease."},
+ {b:'Familial dilated cardiomyopathy 1A',s:3,on:'ESDCM IDCM DCM MDCM ESDCM-IDCM IDCM-DCM DCM-MDCM',imp:'MCM MHD',res:'Step 4: labelled dilated cardiomyopathy',
+  txt:"Steps 1 to 3 don’t apply. The concept climbs the SNOMED hierarchy: its parent has no step 2 link, so it goes up again, to Dilated cardiomyopathy, which does."},
+ {b:'Puerperal dilated cardiomyopathy',s:3,on:'TIE DCM PREG PUERP MDCM MPU TIE-DCM TIE-PREG TIE-PUERP DCM-MDCM PUERP-MPU',cut:'PREG-MPD',imp:'MCM MHD MPD',res:'Step 4: labelled dilated cardiomyopathy and puerperal disorder',
+  txt:"Three parents one level up have step 2 links. Pregnancy disorder is dropped because it is a Mondo ancestor of puerperal disorder, so it is implied anyway. Dilated cardiomyopathy and puerperal disorder are unrelated in Mondo, so the row gets both. 31,639 of the 129,655 climbing concepts end with two or more terms like this."},
+ {b:'Z00.00 General adult exam',s:4,on:'GE',res:'No match: no Mondo label',
+  txt:"Z00.00 maps to General examination. No step applies and no concept above it has a step 2 link, so the row gets no label. Most of these are administrative or procedural codes."}
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.getElementById('edges').innerHTML=D.map(([id,x1,y1,x2,y2,k,l])=>{
+ const mx=(x1+x2)/2,my=(y1+y2)/2;
+ return `<g class="ed ${k}" id="e-${id}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`+
+ (l?`<text class="lab" x="${mx}" y="${my-7}" text-anchor="middle">${esc(l)}</text>`:'')+
+ `<path class="x" d="M${mx-7} ${my-7}L${mx+7} ${my+7}M${mx+7} ${my-7}L${mx-7} ${my+7}"/>`+
+ (id==='PREG-MPD'?`<text class="note2" x="${mx}" y="${my+20}" text-anchor="middle">dropped</text>`:'')+`</g>`}).join('');
+document.getElementById('nodes').innerHTML=Object.entries(N).map(([id,[x,y,w,t]])=>
+ `<g class="nd" id="n-${id}"><rect x="${x-w/2}" y="${y-17}" width="${w}" height="34" rx="6"/><text x="${x}" y="${y}">${esc(t)}</text>`+
+ (id==='CMEG'?`<text class="tag" x="${x}" y="${y+31}" text-anchor="middle">has an HPO cross-reference</text>`:'')+
+ (id[0]==='M'?`<text class="note2" x="${x-w/2+4}" y="${y-23}">implied</text>`:'')+`</g>`).join('');
+const svg=document.getElementById('dg');
+document.getElementById('steps').innerHTML=S.map((st,i)=>`<li class="st" id="st${i}"><div class="sh"><span class="n">${esc(st.n)}</span><b>${esc(st.t)}</b></div><p>${esc(st.d)}</p><small>gives: ${esc(st.o)}</small><div class="picks">${st.c.map(j=>`<button id="ex${j}" type="button" aria-pressed="false">${esc(C[j].b)}</button>`).join('')}</div></li>`).join('');
+function el(id){return document.getElementById((id.includes('-')?'e-':'n-')+id)}
+function show(i){
+ const c=C[i];svg.classList.add('sel');
+ svg.querySelectorAll('.on,.imp,.cut').forEach(e=>e.classList.remove('on','imp','cut'));
+ (c.on||'').split(' ').filter(Boolean).forEach(id=>el(id).classList.add('on'));
+ (c.imp||'').split(' ').filter(Boolean).forEach(id=>el(id).classList.add('imp'));
+ (c.cut||'').split(' ').filter(Boolean).forEach(id=>el(id).classList.add('cut'));
+ S.forEach((_,j)=>{const e=document.getElementById('st'+j);e.classList.toggle('hit',j===c.s);e.classList.toggle('pass',j<c.s)});
+ C.forEach((_,j)=>document.getElementById('ex'+j).setAttribute('aria-pressed',j===i?'true':'false'));
+ document.getElementById('s-res').textContent=c.res;document.getElementById('s-txt').textContent=c.txt;
+}
+document.getElementById('steps').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(+b.id.slice(2))});
+show(4);
+const MU=[
+ {t:'Step 1: source codes',s:'0 of 10,811',v:0,mx:10811},
+ {t:'Step 2: OHDSI standard concepts',s:'47 of 9,107, all to unrelated terms (another 44 reached a term and its Mondo ancestor before guards-v5)',v:47,mx:9107},
+ {t:'Step 4: climbing concepts',s:'31,639 of 129,655, all to unrelated terms',v:31639,mx:129655}
+];
+document.getElementById('multi').innerHTML=MU.map(e=>{const p=e.v/e.mx*100;const w=e.v?Math.max(p,1.2):0;return `<div class="row"><div class="lab"><b>${esc(e.t)}</b><span>${esc(e.s)}</span></div><div class="track"><div class="fill red" style="width:${w}%"></div><em style="left:calc(${w}% + 8px)">${p.toFixed(1)}%</em></div></div>`}).join('');
+const lst=g=>{if(!g.rows)return '';const two=g.cols[1]==='';const row=(r,h)=>`<li${h?' class="hd"':''}>${(two?[r[0],'\u2192',r[2]]:r).map(c=>`<span>${esc(c)}</span>`).join('')}</li>`;
+ return `<details><summary>Show all ${g.rows.length}</summary><ul class="lst">${row(two?[g.cols[0],'',g.cols[2]]:g.cols,1)}${g.rows.map(r=>row(r,0)).join('')}</ul></details>`};
+document.getElementById('guards').innerHTML=G.map(g=>`<div class="guard"><div class="k">${esc(g.k)}</div><div><h3>${esc(g.h)}</h3><p>${esc(g.p)}</p>${lst(g)}</div></div>`).join('');
+const bars=(A,el)=>{const mx=Math.max(...A.map(a=>a.v));document.getElementById(el).innerHTML=A.map(e=>{const w=e.v?Math.max(e.v/mx*100,1.2):0;return `<div class="row"><div class="lab"><b>${esc(e.t)}</b><span>${esc(e.s)}</span></div><div class="track"><div class="fill" style="width:${w}%"></div><em class="${w>40?'on':''}" style="left:${w>40?'10px':`calc(${w}% + 8px)`}">${e.v.toLocaleString('en-US')}</em></div></div>`}).join('')};
+bars(E,'eff');
+document.getElementById('tiles').innerHTML=T.map(t=>`<div><b>${esc(t[0])}</b><span>${esc(t[1])}</span></div>`).join('');
+document.getElementById('meta').innerHTML=M.map(m=>`<div><small>${esc(m[0])}</small><b>${esc(m[1])}</b></div>`).join('');
+}
+</script>
+</html>
