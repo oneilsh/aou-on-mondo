@@ -204,6 +204,25 @@ numbered experiments and insights are a different namespace: cite them as
 **Review log:** `docs/REVIEW_LOG.md` records human sign-off from maintainer-led
 walkthroughs only. An agent never adds an entry on its own.
 
+## Wording: name things precisely
+
+This project uses many vocabularies, and loose words make it hard to follow, for
+readers and for the maintainer. This applies to docs, reports, comments, commit
+messages and chat:
+
+- **Don't write "own code(s)", "a term's own ...", or "owns".** Name the relation:
+  "a code in the Mondo label's cross-references (`same_as`)", "the ICD-10-CM code
+  that Mondo lists for this label".
+- **Don't write a bare "term".** Say which kind:
+  - "Mondo label" for a Mondo disease class used as a label;
+  - "HPO phenotype" for an HPO class;
+  - "OHDSI standard concept" for an OMOP standard concept;
+  - "source code" for the code as recorded (usually ICD-10-CM).
+- **Say which vocabulary a code is from** (ICD-10-CM, SNOMED, HPO), and whether it is
+  a source code or an OHDSI standard concept.
+- **Don't invent shorthand.** If a short name is needed, define it once where it is
+  first used.
+
 ## Rendering
 
 The maintainer reads agent output as plain text: no LaTeX in chat. Markdown and code fences
