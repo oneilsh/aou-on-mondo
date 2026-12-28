@@ -17,6 +17,13 @@ Outputs (all vocabulary-only: concept ids and Mondo / HPO ids, no patient data):
   <out>/guard_comparison.json         (--compare-guards) codes moved by each guard alone
                                       and by all of them, against guards off, and
                                       guards on against the guards-v2 behavior
+  <out>/guards_on/sssom/*.sssom.tsv   (--sssom) the guards-on build as four SSSOM files
+                                      (aou_mondo, _hpo, _climb, _excluded; issue #2, docs/sssom.md).
+                                      Their sizes, raw and gzipped, go to the log: nothing
+                                      is published by this script.
+
+`--compare-hpo-source` builds once more with the hp.obo 2026-06-23 HPO xrefs and logs
+how the HPO step and the standard codes change against `--hpo-source`.
 
 `--universe` bounds which standard concepts are climbed: `all` (every standard Condition
 concept, the default: a vocabulary-only table), or `condition_occurrence` /
@@ -61,7 +68,53 @@ def write_build(b, d: Path):
           f"{len(b.guard_log)} guard drops, {len(b.flags)} flag rows")
 
 
-_FLAGS = ("compare_guards", "hpo_first_only")
+def write_sssom_files(b, vocab, mondo, hpo, a, d: Path):
+    """The SSSOM export of build `b` (issue #2): vocabulary lookups, the four files, and
+    their sizes and row counts in the log."""
+    import gzip
+    from collections import Counter
+    from datetime import datetime, timezone
+
+    from aou_mondo import guards as G
+    from aou_mondo.sssom import LABELLED_VOCABULARIES, export_sssom, write_sssom
+    lad = b.ladder
+    isa = vocab.condition_isa_edges()
+    cond = vocab.standard_condition_concepts()
+    identities = {int(i): (str(v), str(k)) for i, v, k in
+                  zip(cond["concept_id"], cond["vocabulary_id"], cond["concept_code"])}
+    need = (set(lad.source_exact) | set(lad.standard_exact) | set(lad.hpo_exact)
+            | set(lad.climbed) | {int(k[3]) for k in G.EXCLUDED_MAPS_TO})
+    missing = sorted(need - set(identities))
+    if missing:
+        extra = vocab.identities(missing)
+        identities.update({int(i): (str(v), str(k)) for i, v, k in zip(
+            extra["concept_id"], extra["vocabulary_id"], extra["concept_code"])})
+    icd_ids = [c for c in need if identities.get(c, ("",))[0] in LABELLED_VOCABULARIES]
+    names = vocab.names(icd_ids) if icd_ids else None
+    icd_names = ({} if names is None else
+                 {int(i): str(n) for i, n in zip(names["concept_id"], names["concept_name"])})
+    hpo_labels = ({} if hpo is None else
+                  {str(i): str(n) for i, n in zip(hpo["subject_id"], hpo["subject_label"])})
+    files, report = export_sssom(
+        b, identities, icd_names, isa.itertuples(index=False, name=None), mondo.label_of,
+        hpo_labels, mondo_version=str(mondo.version), release_tag=a.release_tag,
+        mapping_date=datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+    for f in files:
+        p = write_sssom(f, d)
+        raw = p.read_bytes()
+        print(f"[sssom] {f.name}: {len(f.rows)} rows · {len(raw)} bytes · "
+              f"{len(gzip.compress(raw))} bytes gzipped")
+        by = Counter(f"{r or 'excluded'} {pr}" for r, pr in
+                     zip(f.rows["aou_rung"], f.rows["predicate_id"]))
+        print(f"[sssom] {f.name} by rung and predicate: {json.dumps(dict(sorted(by.items())))}")
+    print(f"[sssom] chains: {report['chains']} · ambiguous {report['ambiguous']} · "
+          f"not realised {report['unrealised']}")
+    for k in report["excluded_survivors"]:
+        print(f"[sssom] excluded link survives via another source code: {list(k)}")
+    print(f"[sssom] wrote {d}")
+
+
+_FLAGS = ("compare_guards", "hpo_first_only", "sssom", "compare_hpo_source")
 
 
 def config_argv(path) -> list[str]:
@@ -75,7 +128,9 @@ def config_argv(path) -> list[str]:
              "hpo_source": "hpo_source",
              "hierarchy_min_unrelated": "hierarchy_min_unrelated",
              "hierarchy_mode": "hierarchy_mode", "guards": "guards",
-             "compare_guards": "compare_guards", "hpo_first_only": "hpo_first_only"}
+             "compare_guards": "compare_guards", "hpo_first_only": "hpo_first_only",
+             "sssom": "sssom", "release_tag": "release_tag",
+             "compare_hpo_source": "compare_hpo_source"}
     out = []
     for key, opt in known.items():
         if key not in cfg or cfg[key] is None:
@@ -114,7 +169,17 @@ def main(argv=None) -> int:
     ap.add_argument("--compare-guards", action="store_true",
                     help="build with guards off, each guard alone, the guards-v2 "
                          "behavior and all on; write the comparisons")
+    ap.add_argument("--sssom", action="store_true",
+                    help="write the guards-on build as SSSOM files (issue #2)")
+    ap.add_argument("--release-tag", default="unreleased",
+                    help="the GitHub release tag in the files' mapping_set_id")
+    ap.add_argument("--compare-hpo-source", action="store_true",
+                    help="also build with the hp.obo HPO xrefs and log the difference")
     a = ap.parse_args(argv)
+    if (a.sssom or a.compare_hpo_source) and a.guards != "on" and not a.compare_guards:
+        ap.error("--sssom and --compare-hpo-source use the guards-on build")
+    if a.compare_hpo_source and not COUNT_SPACES[a.space].hpo_exact:
+        ap.error("--compare-hpo-source needs a --space with the HPO rung")
     print(f"[build] options: {vars(a)}")
 
     from aou_mondo.vocab import BigQueryVocab
@@ -174,6 +239,20 @@ def main(argv=None) -> int:
     (out / settings[-1][0] / "mapping_stats.json").write_text(json.dumps(st, indent=2) + "\n")
     for k, v in st.items():
         print(f"[stats] {k}: {json.dumps(v)}")
+    if a.sssom:
+        write_sssom_files(builds["guards_on"], vocab, mondo, hpo, a,
+                          out / "guards_on" / "sssom")
+    if a.compare_hpo_source:
+        from aou_mondo.hpo import hpo_snomed_sssom
+        obo = build_mapping(mondo, vocab, guards=dict(settings)["guards_on"],
+                            **{**kw, "hpo_sssom": hpo_snomed_sssom(
+                                "obo", hpo_version=a.hpo_version)})
+        new = builds["guards_on"]
+        print(f"[hpo-source] hpo_exact codes: obo {len(obo.ladder.hpo_exact)} · "
+              f"{a.hpo_source} {len(new.ladder.hpo_exact)}")
+        d = compare_ladders(obo.ladder, new.ladder)
+        print(f"[hpo-source] standard codes obo -> {a.hpo_source}: " + json.dumps(
+            {k: d[k] for k in ("unchanged", "retargeted", "lost", "gained")}))
     print(f"[build] identity: {builds[settings[-1][0]].identity.key()}")
     print(f"[build] done in {time.time() - t0:.0f}s")
     return 0
