@@ -135,3 +135,82 @@ def test_unknown_vocabulary_falls_back_to_omop_curie():
 def test_no_snomed_text_in_rows():
     names = {n for n in W.vocab_frames()[0].concept_name if n.startswith("concept ")}
     assert not names & set(_main_rows().to_numpy().ravel())
+
+
+# --------------------------------------------------------------------------- #
+# HPO, climb and exclusions files                                              #
+# --------------------------------------------------------------------------- #
+import aou_mondo.guards as G  # noqa: E402
+
+
+def test_hpo_row():
+    b, ident, _, _, hpo_labels = _world()
+    r = row(S.hpo_rows(b, ident, hpo_labels), "hpo_exact", "SCTID:190855004", "HP:0002917")
+    assert (r.predicate_id, r.object_label, r.mapping_justification, r.mapping_chain) == \
+        ("oboInOwl:hasDbXref", "Hypomagnesemia", "semapv:UnspecifiedMatching", "")
+    assert r.omop_concept_id == str(W.C_HYPOMG)
+
+
+def _climb():
+    b, ident, _, labels, _ = _world()
+    return S.climb_rows(b, ident, S.climb_chains(b.ladder, W.vocab().condition_isa_edges()
+                                                 .itertuples(index=False, name=None)),
+                        labels)
+
+
+def test_climb_row_carries_the_chain_and_the_anchor_flag():
+    r = row(_climb(), "climb", "SCTID:s8400", W.TUL)   # GI-other climbs to the flagged GI link
+    assert (r.predicate_id, r.mapping_justification) == \
+        ("skos:broadMatch", "semapv:MappingChaining")
+    assert (r.climb_distance, r.chain_ambiguous) == ("1", "false")
+    assert r.mapping_chain == "SCTID:s8400 >is_a> SCTID:s5000 >standard_exact> MONDO:0000020"
+    assert (r.hierarchy_flag, r.link_review) == ("flag", "pending")
+
+
+def test_climb_tie_reduced_to_the_more_specific_label():
+    r = row(_climb(), "climb", "SCTID:s8200", W.PYO)
+    assert r.mapping_chain == "SCTID:s8200 >is_a> SCTID:s6001 >standard_exact> MONDO:0000031"
+    assert set(_climb().object_id) == {W.TUL, W.PYO}
+
+
+def test_hpo_claimed_code_does_not_climb():
+    assert "SCTID:190855004" not in set(_climb().subject_id)
+
+
+def test_climb_row_without_a_realised_chain_is_still_written():
+    b, ident, _, labels, _ = _world()
+    rows = S.climb_rows(b, ident, S.climb_chains(b.ladder, []), labels)
+    r = row(rows, "climb", "SCTID:s8400", W.TUL)
+    assert (r.mapping_chain, r.climb_distance) == ("", "1")
+
+
+def test_excluded_xref_row():
+    _, ident, _, labels, _ = _world()
+    rows, survivors = S.excluded_rows(ident, labels, set())
+    r = row(rows, "", "SCTID:111293003", W.THR)        # aou_rung is empty on exclusions
+    assert (r.predicate_id, r.predicate_modifier, r.mapping_justification) == \
+        ("skos:exactMatch", "Not", "semapv:ManualMappingCuration")
+    assert r.comment == G.EXCLUSION_REASONS[(W.THR, "SNOMED", "111293003")]
+    assert r.mapping_chain == "MONDO:0008559 same_as SCTID:111293003"
+    assert len(rows) == len(G.EXCLUDED_MONDO_XREFS) + len(G.EXCLUDED_MAPS_TO)
+    assert survivors == []
+
+
+def test_excluded_maps_to_row_is_a_negated_close_match_on_the_standard_concept():
+    key = ("MONDO:0000020", "ICD10CM", "A21.3", W.C_GI)
+    _, ident, _, labels, _ = _world()
+    rows, _ = S.excluded_rows(ident, labels, set(), xrefs=frozenset(),
+                              maps_to=frozenset({key}), reasons={key: "test reason"})
+    r = row(rows, "", "SCTID:s5000", W.TUL)
+    assert (r.predicate_id, r.predicate_modifier, r.comment) == \
+        ("skos:closeMatch", "Not", "test reason")
+    assert r.mapping_chain == "MONDO:0000020 same_as ICD10CM:A21.3 >Maps to> SCTID:s5000"
+
+
+def test_excluded_maps_to_that_survives_another_way_gets_no_row():
+    key = ("MONDO:0000010", "ICD10CM", "O90.3", W.C_PPCM)
+    _, ident, _, labels, _ = _world()
+    rows, survivors = S.excluded_rows(ident, labels, {(W.C_PPCM, W.PPCM)},
+                                      xrefs=frozenset(), maps_to=frozenset({key}),
+                                      reasons={key: "test"})
+    assert rows.empty and survivors == [key]

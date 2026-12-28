@@ -191,3 +191,87 @@ def mapping_rows(build, identities: dict, icd_names: dict, mondo_label_of: dict,
                     hierarchy_flag=flag[1] if flag else "",
                     link_review=flag[2] if flag else ""))
     return _sorted(_frame(rows))
+
+
+# --------------------------------------------------------------------------- #
+# The HPO, climb and exclusions files                                          #
+# --------------------------------------------------------------------------- #
+def hpo_rows(build, identities: dict, hpo_label_of: dict):
+    """The `aou_mondo_hpo` file's rows: one per (OHDSI standard concept, HPO phenotype)
+    of the ladder's hpo_exact table. The xrefs were never curated as mappings, so the
+    predicate stays `oboInOwl:hasDbXref`."""
+    lad = build.ladder
+    rows = []
+    if lad.rungs.hpo_exact:
+        for std, hps in lad.hpo_exact.items():
+            for hp in sorted(hps):
+                rows.append(dict(
+                    subject_id=curie(std, identities), predicate_id="oboInOwl:hasDbXref",
+                    object_id=hp, object_label=hpo_label_of.get(hp, ""),
+                    mapping_justification="semapv:UnspecifiedMatching",
+                    aou_rung="hpo_exact", omop_concept_id=str(int(std))))
+    return _sorted(_frame(rows))
+
+
+def climb_rows(build, identities: dict, chains: dict, mondo_label_of: dict):
+    """The `aou_mondo_climb` file's rows: one per climbed (OHDSI standard concept, Mondo
+    label). `chains` is `climb_chains(build.ladder, ...)`; a pair whose chain the edges do
+    not realise is written with an empty `mapping_chain`."""
+    lad = build.ladder
+    rows = []
+    if lad.rungs.climb:
+        for std, terms in lad.climbed.items():
+            lev, _ = lad.climb_via.get(std, (None, []))
+            for t in terms:
+                ch = chains.get((int(std), str(t)))
+                chain, flag, dist, amb = "", None, lev, False
+                if ch is not None:
+                    dist, amb = ch.distance, ch.ambiguous
+                    flag = lad.link_flags.get((ch.anchor, str(t)))
+                    if ch.chain:
+                        chain = " >is_a> ".join(curie(c, identities) for c in ch.chain) \
+                            + f" >standard_exact> {t}"
+                rows.append(dict(
+                    subject_id=curie(std, identities), predicate_id="skos:broadMatch",
+                    object_id=t, object_label=mondo_label_of.get(t, ""),
+                    mapping_justification="semapv:MappingChaining", aou_rung="climb",
+                    omop_concept_id=str(int(std)), mapping_chain=chain,
+                    climb_distance="" if dist is None else str(int(dist)),
+                    chain_ambiguous="true" if amb else "false",
+                    hierarchy_flag=flag[1] if flag else "",
+                    link_review=flag[2] if flag else ""))
+    return _sorted(_frame(rows))
+
+
+def excluded_rows(identities: dict, mondo_label_of: dict, released: set, *,
+                  xrefs=None, maps_to=None, reasons=None):
+    """The `aou_mondo_excluded` file's rows (`predicate_modifier: Not`) and the excluded
+    'Maps to' keys that get no row because the same (OHDSI standard concept, Mondo label)
+    link is in the release through another source code (`released`)."""
+    from aou_mondo import guards as G
+    xrefs = G.EXCLUDED_MONDO_XREFS if xrefs is None else xrefs
+    maps_to = G.EXCLUDED_MAPS_TO if maps_to is None else maps_to
+    reasons = G.EXCLUSION_REASONS if reasons is None else reasons
+    rows, survivors = [], []
+    for key in sorted(xrefs):
+        mid, vocab, code = key
+        subj = f"{CURIE_PREFIX.get(vocab, vocab)}:{code}"
+        rows.append(dict(
+            subject_id=subj, predicate_id="skos:exactMatch", predicate_modifier="Not",
+            object_id=mid, object_label=mondo_label_of.get(mid, ""),
+            mapping_justification="semapv:ManualMappingCuration",
+            comment=reasons.get(key, ""), mapping_chain=f"{mid} same_as {subj}"))
+    for key in sorted(maps_to):
+        mid, vocab, code, std = key
+        if (int(std), str(mid)) in released:
+            survivors.append(key)
+            continue
+        src = f"{CURIE_PREFIX.get(vocab, vocab)}:{code}"
+        subj = curie(std, identities)
+        rows.append(dict(
+            subject_id=subj, predicate_id="skos:closeMatch", predicate_modifier="Not",
+            object_id=mid, object_label=mondo_label_of.get(mid, ""),
+            mapping_justification="semapv:ManualMappingCuration",
+            comment=reasons.get(key, ""), omop_concept_id=str(int(std)),
+            mapping_chain=f"{mid} same_as {src} >Maps to> {subj}"))
+    return _sorted(_frame(rows)), survivors
