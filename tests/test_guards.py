@@ -106,3 +106,13 @@ def test_link_review_curated_lists_win_over_declared():
     assert link_review("MONDO:0018975", "SNOMED", "92824003", 377252) == "declared"
     assert link_review("MONDO:0001916", "ICD10CM", "A21.3", 4000610) == "excluded"
     assert link_review("MONDO:X", "ICD10CM", "Z99", 1) == "pending"
+
+
+import aou_mondo.guards as G  # noqa: E402
+
+
+def test_every_curated_exclusion_has_one_reason():
+    keys = set(G.EXCLUDED_MONDO_XREFS) | set(G.EXCLUDED_MAPS_TO)
+    assert set(G.EXCLUSION_REASONS) == keys
+    for k, r in G.EXCLUSION_REASONS.items():
+        assert r and "\t" not in r and "\n" not in r and len(r) <= 200, k
