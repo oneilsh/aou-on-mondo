@@ -1,0 +1,14 @@
+# Run configuration for experiment 2026-12-28-1647-susceptibility-diseases (issue #1).
+# Merged on top of experiments/_defaults.yaml. Two strategies counted on the v9 CDR, each
+# into <run dir>/<strategy>/: the release at guards-v6 and the guards-v5 behavior
+# (mondo2omop's disease filter). The counting SQL is unchanged since experiment
+# 2026-12-14-guards-before-after (about 4 GB billed per strategy), so no sample trial.
+entrypoint: python3 scripts/build_usage.py
+strategies: aou_mondo,aou_mondo_v5
+hpo_first_only: false
+# [focus] lines: the hereditary tumour syndromes the filter brings back, and the
+# NF1 / 'fibromatosis multiple non ossifying' conflict
+focus_terms: >-
+  MONDO:0018975,MONDO:0023154,MONDO:0021061,MONDO:0007039,MONDO:0001734,MONDO:0007540,MONDO:0005835,MONDO:0018875,MONDO:0015356
+max_gb: 200
+timeout_min: 15

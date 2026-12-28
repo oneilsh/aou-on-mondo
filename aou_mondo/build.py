@@ -17,6 +17,9 @@ f1eaa28) and the `source_climb` branch of
 `charmpheno:main:analysis/cloud/mondo_usage_cloud.py` (commit 7f7883c), with Spark
 replaced by `aou_mondo.vocab` (ADR 2026-12-14-bigquery-and-pandas-not-spark).
 
+Which Mondo labels the mapping may reach is set first (`Guards.susceptibility_diseases`,
+since guards-v6: a label that is a disease as well as a susceptibility is kept).
+
 Guard order (guards-v5): xref exclusions; hierarchy scores, computed on the mapping
 before the curated link exclusions so a score does not depend on the review; curated
 'Maps to' exclusions; subtype capture (since guards-v4); multi-map guard; most-specific
@@ -60,6 +63,11 @@ class Guards:
     subtype_capture: bool = True
     # guards-v5: `guards.nested_term_pairs` at steps 1 and 2 (no code keeps a term's ancestor)
     most_specific: bool = True
+    # guards-v6: the disease filter keeps a Mondo label that is a human disease as well as
+    # a disease susceptibility ('hereditary neoplastic syndrome' and its subtree);
+    # False is mondo2omop's filter (`omop_mapping.disease_nodes`). Not a drop: it sets
+    # which Mondo labels the mapping may reach, so turning the guards off keeps it.
+    susceptibility_diseases: bool = True
     hierarchy_min_unrelated: int = G.HIERARCHY_MIN_UNRELATED
 
     def __post_init__(self):
@@ -85,6 +93,8 @@ class Guards:
             on.append("subtype_capture")
         if self.most_specific:
             on.append("most_specific")
+        if self.susceptibility_diseases:
+            on.append("susceptibility_diseases")
         return tuple(on)
 
 
@@ -117,15 +127,19 @@ GUARD_SETTINGS = {
     "only_subtype_capture": Guards(**{**_ALONE, "subtype_capture": True}),
     "only_most_specific": Guards(**{**_ALONE, "most_specific": True}),
     "guards_v2_equivalent": Guards(excluded_maps_to=False, hierarchy_mode="drop",
-                                   subtype_capture=False, most_specific=False),
-    "guards_v3_equivalent": Guards(subtype_capture=False, most_specific=False),
-    "guards_v4_equivalent": Guards(most_specific=False),
+                                   subtype_capture=False, most_specific=False,
+                                   susceptibility_diseases=False),
+    "guards_v3_equivalent": Guards(subtype_capture=False, most_specific=False,
+                                   susceptibility_diseases=False),
+    "guards_v4_equivalent": Guards(most_specific=False, susceptibility_diseases=False),
+    "guards_v5_equivalent": Guards(susceptibility_diseases=False),
     "guards_on": Guards(),
 }
 # Extra comparisons beyond each setting vs guards_off: (before, after).
 GUARD_COMPARISONS = [("guards_v2_equivalent", "guards_on"),
                      ("guards_v3_equivalent", "guards_on"),
-                     ("guards_v4_equivalent", "guards_on")]
+                     ("guards_v4_equivalent", "guards_on"),
+                     ("guards_v5_equivalent", "guards_on")]
 
 
 @dataclass
@@ -166,7 +180,8 @@ def build_mapping(mondo, vocab, *, rungs: Rungs = Rungs(), guards: Guards = Guar
     # --- 1. same_as xrefs and the source-exact rung -------------------------------
     concept = vocab.concepts(XREF_VOCABULARIES)
     concept = concept.astype({"concept_id": "int64", "concept_code": str})
-    same_as = source_xrefs(mondo_edges_df=edges, mondo_nodes_df=nodes)
+    same_as = source_xrefs(mondo_edges_df=edges, mondo_nodes_df=nodes,
+                           susceptibility_diseases=guards.susceptibility_diseases)
     report["n_same_as_xrefs"] = len(same_as)
     if guards.excluded_xrefs:
         bad = same_as[[(str(m), str(v), str(c)) in G.EXCLUDED_MONDO_XREFS for m, v, c in
@@ -187,7 +202,8 @@ def build_mapping(mondo, vocab, *, rungs: Rungs = Rungs(), guards: Guards = Guar
     # --- 2. mondo2omop, guarded ----------------------------------------------------
     cr = vocab.maps_to(sorted(source_exact))
     mapping = build_mondo_to_omop(mondo_edges_df=edges, mondo_nodes_df=nodes,
-                                  concept_df=concept, concept_relationship_df=cr)
+                                  concept_df=concept, concept_relationship_df=cr,
+                                  susceptibility_diseases=guards.susceptibility_diseases)
     mapping = mapping.astype({"concept_id": "int64", "standard_concept_id": "int64"})
     report["n_exact_rows_unguarded"] = len(mapping)
     if guards.excluded_xrefs:
@@ -466,7 +482,9 @@ def mapping_stats(build: MappingBuild, mondo) -> dict:
     concepts; no patient data): for the methods text and the explainer page."""
     from aou_mondo.omop_mapping import disease_nodes
     lad = build.ladder
-    nodes = disease_nodes(mondo.nodes_df, mondo.child_adj)
+    nodes = disease_nodes(mondo.nodes_df, mondo.child_adj,
+                          susceptibility_diseases=(
+                              "susceptibility_diseases" in build.identity.guards))
     human = set(nodes["id"].astype(str))
     sub = nodes.get("subsets")
     rare = set() if sub is None else {
