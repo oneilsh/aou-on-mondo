@@ -1,0 +1,9 @@
+# Run configuration for experiment mapping-stats-v6. Vocabulary only: no patient data read.
+# The same configuration as experiment 2026-12-15-2149-mapping-stats, on guards-v6, so the
+# explainer's figures can be refreshed.
+entrypoint: python3 scripts/build_mapping.py
+# the release rule: source-exact, standard-exact, HPO-exact, climb
+space: source_climb_hpo
+# every OHDSI standard Condition concept, not only those in use
+universe: all
+guards: "on"

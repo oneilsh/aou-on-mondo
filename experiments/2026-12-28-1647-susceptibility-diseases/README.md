@@ -33,8 +33,11 @@ right after this run, with its own guard-version bump.
 On the workbench (branch `fix/susceptibility-filter`, PR for issue #1):
 
 ```bash
-cd ~/repos/aou-on-mondo && git fetch origin fix/susceptibility-filter && git checkout fix/susceptibility-filter && git pull --ff-only && make aou-run SLUG=susceptibility-diseases
+cd ~/repos/aou-on-mondo && git fetch origin fix/susceptibility-filter && git checkout fix/susceptibility-filter && git pull --ff-only && make aou-run SLUG=susceptibility-diseases && make aou-run SLUG=mapping-stats-v6
 ```
+
+The second experiment ([2026-12-28-1707-mapping-stats-v6](../2026-12-28-1707-mapping-stats-v6/README.md))
+is vocabulary only: the guards-v6 figures for the explainer page.
 
 Outputs in `$RUNS_ROOT/2026-12-28-1647-susceptibility-diseases/`: one folder per strategy
 (payloads, `identity.json`, summary), `strategies.json`, and `review.json` /

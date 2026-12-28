@@ -192,7 +192,7 @@ svg .imp .note2{fill:currentColor;font-weight:400}
 </div></section>
 
 <section class="band"><div class="wrap">
-<h2>Guards (guards-v5)</h2>
+<h2>Guards (guards-v6)</h2>
 <p>Each guard is either a general rule or a short reviewed list, so it can be described in a sentence and traced in the code.</p>
 <div class="guards" id="guards"></div>
 </div></section>
@@ -223,6 +223,7 @@ svg .imp .note2{fill:currentColor;font-weight:400}
 <script>
 {
 const G=[
+ {k:'one rule',h:'Which Mondo terms are disease labels (new in v6)',p:"Every Mondo term under human disease can be a label, except those under injury or disease characteristic. Mondo also classes some diseases as susceptibilities, and the filter we started from dropped those. It removed the whole hereditary neoplastic syndrome branch: neurofibromatosis type 1, tuberous sclerosis, MEN1, Lynch and Li-Fraumeni syndromes. Since v6 a term is kept when Mondo classifies it as a disease, even if it is a susceptibility too: 289 terms return. Terms that are only susceptibilities stay out. Their cross-references are codes for the common disease, such as migraine or osteoarthritis, which do not attest a susceptibility."},
  {k:'3 cross-references',h:'Wrong cross-references',p:"Mondo cross-references we reviewed and found wrong. They're removed from steps 1 and 2.",
   cols:['Mondo term','Code','OHDSI standard concept'],rows:[
   ['thrombophilia due to thrombin defect','SNOMED 111293003','Venous thrombosis (DVT codes were labelled with it)'],
@@ -286,7 +287,7 @@ const E=[
 ];
 const M=[
  ['Mondo','2026-06-02'],['HPO','2026-06-23, the last release with SNOMED cross-references'],['AoU CDR','v9, vocabulary v5.0 30-AUG-24'],
- ['Guards','guards-v5'],['Mapping code','aou-on-mondo 9b0ecb2']
+ ['Guards','guards-v6'],['Mapping code','aou-on-mondo 9b0ecb2']
 ];
 const N={
  HPO:[100,125,140,'Cardiomegaly'],
