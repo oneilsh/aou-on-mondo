@@ -277,19 +277,19 @@ const G=[
 ];
 const T=[
  ['23,207','Mondo human-disease terms'],
- ['9,004','reached by the mapping (39%)'],
- ['5,913','of 16,376 rare terms reached (36%)'],
- ['9,218','links from Mondo terms to OHDSI standard concepts']
+ ['9,003','reached by the mapping (39%)'],
+ ['5,912','of 16,376 rare terms reached (36%)'],
+ ['9,216','links from Mondo terms to OHDSI standard concepts']
 ];
 const E=[
- {t:'1. Source code',s:'ICD-10-CM and SNOMED codes in Mondo cross-references',v:10884},
- {t:'2. OHDSI standard concept',s:'OHDSI standard concepts linked to a Mondo term',v:9168},
+ {t:'1. Source code',s:'ICD-10-CM and SNOMED codes in Mondo cross-references',v:10883},
+ {t:'2. OHDSI standard concept',s:'OHDSI standard concepts linked to a Mondo term',v:9167},
  {t:'3. HPO phenotype',s:'OHDSI standard concepts with an HPO cross-reference',v:2635},
- {t:'4. Climb',s:'OHDSI standard concepts that climb; 31,639 reach two or more unrelated terms',v:129596}
+ {t:'4. Climb',s:'OHDSI standard concepts that climb; 31,632 reach two or more unrelated terms',v:129597}
 ];
 const M=[
  ['Mondo','2026-06-02'],['HPO','2026-06-23, the last release with SNOMED cross-references'],['AoU CDR','v9, vocabulary v5.0 30-AUG-24'],
- ['Guards','guards-v6'],['Mapping code','aou-on-mondo a77187d']
+ ['Guards','guards-v6'],['Mapping code','aou-on-mondo 0831198']
 ];
 const N={
  HPO:[100,125,140,'Cardiomegaly'],
@@ -329,7 +329,7 @@ const C=[
  {b:'Familial dilated cardiomyopathy 1A',s:3,on:'ESDCM IDCM DCM MDCM ESDCM-IDCM IDCM-DCM DCM-MDCM',imp:'MCM MHD',res:'Step 4: labelled dilated cardiomyopathy',
   txt:"Steps 1 to 3 don’t apply. The concept climbs the SNOMED hierarchy: its parent has no step 2 link, so it goes up again, to Dilated cardiomyopathy, which does."},
  {b:'Puerperal dilated cardiomyopathy',s:3,on:'TIE DCM PREG PUERP MDCM MPU TIE-DCM TIE-PREG TIE-PUERP DCM-MDCM PUERP-MPU',cut:'PREG-MPD',imp:'MCM MHD MPD',res:'Step 4: labelled dilated cardiomyopathy and puerperal disorder',
-  txt:"Three parents one level up have step 2 links. Pregnancy disorder is dropped because it is a Mondo ancestor of puerperal disorder, so it is implied anyway. Dilated cardiomyopathy and puerperal disorder are unrelated in Mondo, so the row gets both. 31,639 of the 129,655 climbing concepts end with two or more terms like this."},
+  txt:"Three parents one level up have step 2 links. Pregnancy disorder is dropped because it is a Mondo ancestor of puerperal disorder, so it is implied anyway. Dilated cardiomyopathy and puerperal disorder are unrelated in Mondo, so the row gets both. 31,632 of the 129,597 climbing concepts end with two or more terms like this."},
  {b:'Z00.00 General adult exam',s:4,on:'GE',res:'No match: no Mondo label',
   txt:"Z00.00 maps to General examination. No step applies and no concept above it has a step 2 link, so the row gets no label. Most of these are administrative or procedural codes."}
 ];
@@ -360,9 +360,9 @@ function show(i){
 document.getElementById('steps').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(+b.id.slice(2))});
 show(4);
 const MU=[
- {t:'Step 1: source codes',s:'0 of 10,884',v:0,mx:10884},
- {t:'Step 2: OHDSI standard concepts',s:'50 of 9,168, all to unrelated terms (another 45 reached a term and its Mondo ancestor before guards-v5)',v:50,mx:9168},
- {t:'Step 4: climbing concepts',s:'31,639 of 129,596, all to unrelated terms',v:31639,mx:129596}
+ {t:'Step 1: source codes',s:'0 of 10,883',v:0,mx:10883},
+ {t:'Step 2: OHDSI standard concepts',s:'49 of 9,167, all to unrelated terms (another 45 reached a term and its Mondo ancestor before guards-v5)',v:49,mx:9167},
+ {t:'Step 4: climbing concepts',s:'31,632 of 129,597, all to unrelated terms',v:31632,mx:129597}
 ];
 document.getElementById('multi').innerHTML=MU.map(e=>{const p=e.v/e.mx*100;const w=e.v?Math.max(p,1.2):0;return `<div class="row"><div class="lab"><b>${esc(e.t)}</b><span>${esc(e.s)}</span></div><div class="track"><div class="fill red" style="width:${w}%"></div><em style="left:calc(${w}% + 8px)">${p.toFixed(1)}%</em></div></div>`}).join('');
 const lst=g=>{if(!g.rows)return '';const two=g.cols[1]==='';const row=(r,h)=>`<li${h?' class="hd"':''}>${(two?[r[0],'\u2192',r[2]]:r).map(c=>`<span>${esc(c)}</span>`).join('')}</li>`;
