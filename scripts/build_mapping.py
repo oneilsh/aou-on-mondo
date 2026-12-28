@@ -72,6 +72,7 @@ def config_argv(path) -> list[str]:
     known = {"out_dir": "out", "cdr": "cdr", "billing": "billing", "space": "space",
              "universe": "universe", "mondo_version": "mondo_version",
              "mondo_cache": "mondo_cache", "hpo_version": "hpo_version",
+             "hpo_source": "hpo_source",
              "hierarchy_min_unrelated": "hierarchy_min_unrelated",
              "hierarchy_mode": "hierarchy_mode", "guards": "guards",
              "compare_guards": "compare_guards", "hpo_first_only": "hpo_first_only"}
@@ -102,6 +103,8 @@ def main(argv=None) -> int:
     ap.add_argument("--mondo-version", default=MONDO_VERSION)
     ap.add_argument("--mondo-cache", default="data/mondo")
     ap.add_argument("--hpo-version", default=HPO_VERSION)
+    ap.add_argument("--hpo-source", default="mapping_commons", choices=["mapping_commons", "obo"],
+                    help="SNOMED -> HPO xrefs: the pinned mapping commons file or the hp.obo xrefs")
     ap.add_argument("--hpo-first-only", action="store_true",
                     help="one HPO term per SNOMED code (reproduces charmpheno:main exp 0120)")
     ap.add_argument("--hierarchy-min-unrelated", type=int, default=None)
@@ -121,8 +124,8 @@ def main(argv=None) -> int:
     rungs = COUNT_SPACES[a.space]
     hpo = None
     if rungs.hpo_exact:
-        from aou_mondo.hpo import load_hpo_obo, xrefs_to_sssom
-        hpo = xrefs_to_sssom(load_hpo_obo(a.hpo_version, "data/hpo"))
+        from aou_mondo.hpo import hpo_snomed_sssom
+        hpo = hpo_snomed_sssom(a.hpo_source, hpo_version=a.hpo_version)
     on = Guards(hierarchy_mode=a.hierarchy_mode)
     if a.hierarchy_min_unrelated is not None:
         on = replace(on, hierarchy_min_unrelated=a.hierarchy_min_unrelated)

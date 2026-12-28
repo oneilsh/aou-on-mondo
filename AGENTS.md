@@ -78,7 +78,8 @@ not on our module source hashes.
 |---|---|
 | AoU CDR | v9 |
 | Mondo | 2026-06-02 |
-| HPO | 2026-06-23 (the last release with inline `SNOMEDCT_US` xrefs; fail loudly on zero xrefs) |
+| HPO | 2026-06-23 (the HPO hierarchy) |
+| HPO SNOMED xrefs | monarch-mapping-commons `hp-snomed-xref.sssom.tsv` at `0707f87`, sha256-checked; fail loudly on zero SNOMED rows (ADR `2026-12-28-hpo-snomed-xrefs-from-mapping-commons`). HPO removed these xrefs on 2026-09-01, so the HPO step cannot be rerun on a current HPO release |
 
 Changing a pin is an ADR.
 

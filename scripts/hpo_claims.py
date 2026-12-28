@@ -34,7 +34,7 @@ from aou_mondo.ontology import load_mondo  # noqa: E402
 
 _KNOWN = {"out_dir": "out", "cdr": "cdr", "billing": "billing",
           "mondo_version": "mondo_version", "mondo_cache": "mondo_cache",
-          "hpo_version": "hpo_version", "nodes": "nodes"}
+          "hpo_version": "hpo_version", "hpo_source": "hpo_source", "nodes": "nodes"}
 
 
 def config_argv(path) -> list[str]:
@@ -67,17 +67,19 @@ def main(argv=None) -> int:
     ap.add_argument("--mondo-version", default=MONDO_VERSION)
     ap.add_argument("--mondo-cache", default="data/mondo")
     ap.add_argument("--hpo-version", default=HPO_VERSION)
+    ap.add_argument("--hpo-source", default="mapping_commons", choices=["mapping_commons", "obo"],
+                    help="SNOMED -> HPO xrefs: the pinned mapping commons file or the hp.obo xrefs")
     ap.add_argument("--nodes", default="", help="comma-separated Mondo ids to list codes for")
     a = ap.parse_args(argv)
     print(f"[claims] options: {vars(a)}")
 
-    from aou_mondo.hpo import load_hpo_obo, parse_hpo_dag, xrefs_to_sssom
+    from aou_mondo.hpo import hpo_snomed_sssom, load_hpo_obo, parse_hpo_dag
     t0 = time.time()
     vocab = make_vocab(a.cdr, a.billing)
     mondo = load_mondo(a.mondo_version, a.mondo_cache)
     obo = load_hpo_obo(a.hpo_version, "data/hpo")
     hp_label, _ = parse_hpo_dag(obo)
-    kw = dict(guards=Guards(), hpo_sssom=xrefs_to_sssom(obo),
+    kw = dict(guards=Guards(), hpo_sssom=hpo_snomed_sssom(a.hpo_source, hpo_version=a.hpo_version),
               climb_universe="condition_occurrence")
     plain = build_mapping(mondo, vocab, rungs=COUNT_SPACES["source_climb"], **kw)
     hpo = build_mapping(mondo, vocab, rungs=COUNT_SPACES["source_climb_hpo"], **kw)

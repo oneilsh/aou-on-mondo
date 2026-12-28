@@ -37,7 +37,8 @@ from aou_mondo.ontology import load_mondo  # noqa: E402
 
 _KNOWN = {"out_dir": "out", "cdr": "cdr", "billing": "billing",
           "mondo_version": "mondo_version", "mondo_cache": "mondo_cache",
-          "hpo_version": "hpo_version", "sample_pct": "sample_pct", "max_gb": "max_gb",
+          "hpo_version": "hpo_version", "hpo_source": "hpo_source",
+          "sample_pct": "sample_pct", "max_gb": "max_gb",
           "timeout_min": "timeout_min", "thresholds": "thresholds", "configs": "configs"}
 
 
@@ -121,6 +122,8 @@ def main(argv=None) -> int:
     ap.add_argument("--mondo-version", default=MONDO_VERSION)
     ap.add_argument("--mondo-cache", default="data/mondo")
     ap.add_argument("--hpo-version", default=HPO_VERSION)
+    ap.add_argument("--hpo-source", default="mapping_commons", choices=["mapping_commons", "obo"],
+                    help="SNOMED -> HPO xrefs: the pinned mapping commons file or the hp.obo xrefs")
     ap.add_argument("--configs", default=",".join(L.DEFAULT_CONFIGS),
                     help=f"comma-separated labels.sizing_configs() names, at most 4 "
                          f"(default {','.join(L.DEFAULT_CONFIGS)})")
@@ -142,11 +145,11 @@ def main(argv=None) -> int:
         print(f"[labels] trial on about {a.sample_pct}% of persons: thresholds {nominal} "
               f"counted at {thresholds}")
 
-    from aou_mondo.hpo import load_hpo_obo, xrefs_to_sssom
+    from aou_mondo.hpo import hpo_snomed_sssom
     t0 = time.time()
     vocab = make_vocab(a.cdr, a.billing)
     mondo = load_mondo(a.mondo_version, a.mondo_cache)
-    sssom = xrefs_to_sssom(load_hpo_obo(a.hpo_version, "data/hpo"))
+    sssom = hpo_snomed_sssom(a.hpo_source, hpo_version=a.hpo_version)
     builds = {}
 
     def build_fn(rungs, guards):

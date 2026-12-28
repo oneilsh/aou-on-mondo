@@ -33,3 +33,7 @@ the old reasoning readable as the historical record. Cross-reference by filename
 - [2026-12-28-susceptibility-diseases-are-diseases](2026-12-28-susceptibility-diseases-are-diseases.md):
   a Mondo label that is a human disease as well as a disease susceptibility is kept
   (hereditary tumour syndromes); susceptibility-only labels stay out (guards-v6).
+- [2026-12-28-hpo-snomed-xrefs-from-mapping-commons](2026-12-28-hpo-snomed-xrefs-from-mapping-commons.md):
+  the HPO step's SNOMED xrefs come from the Monarch mapping commons
+  `hp-snomed-xref.sssom.tsv`, pinned by commit and sha256; `hp.obo` 2026-06-23 stays the
+  HPO hierarchy pin.

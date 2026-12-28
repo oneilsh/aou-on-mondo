@@ -29,6 +29,8 @@ def _script(monkeypatch):
     monkeypatch.setattr(mod, "load_mondo", lambda *a, **k: W.mondo())
     import aou_mondo.hpo
     monkeypatch.setattr(aou_mondo.hpo, "load_hpo_obo", lambda *a, **k: W.HPO_OBO)
+    monkeypatch.setattr(aou_mondo.hpo, "load_hpo_snomed_sssom", lambda *a, **k:
+                        aou_mondo.hpo.parse_commons_sssom(W.HPO_COMMONS_SSSOM))
     return mod
 
 
