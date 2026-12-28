@@ -288,7 +288,7 @@ const E=[
  {t:'4. Climb',s:'OHDSI standard concepts that climb; 31,632 reach two or more unrelated terms',v:129597}
 ];
 const M=[
- ['Mondo','2026-06-02'],['HPO','2026-06-23, the last release with SNOMED cross-references'],['AoU CDR','v9, vocabulary v5.0 30-AUG-24'],
+ ['Mondo','2026-06-02'],['HPO','2026-06-23 (hierarchy). Its SNOMED cross-references were removed from HPO on 2026-09-01; the release reads them from the Monarch mapping commons (hp-snomed-xref.sssom.tsv, 0707f87), so this step cannot be rerun on a current HPO release. The figures here predate that switch'],['AoU CDR','v9, vocabulary v5.0 30-AUG-24'],
  ['Guards','guards-v6'],['Mapping code','aou-on-mondo 0831198']
 ];
 const N={
@@ -315,7 +315,7 @@ const D=[
 const S=[
  {n:'1',t:'Source code',d:'The source code is in a Mondo term’s cross-references. It is checked first because the code as recorded can be more exact than its OHDSI standard concept, which may be broader or, as with I67.5 moyamoya, be listed by a genetic subtype.',o:'that term',c:[0]},
  {n:'2',t:'OHDSI standard concept',d:'The row’s OHDSI standard concept has a step 2 link to a Mondo term: a code in that term’s cross-references maps to it. This covers rows whose source code Mondo doesn’t list, or that have none. Guards remove bad links.',o:'the linked terms',c:[1]},
- {n:'3',t:'HPO phenotype',d:'The OHDSI standard concept has an HPO cross-reference, so it is a phenotype. Stopping here, with no label, keeps symptoms and findings from climbing into broad disease groups, such as splenomegaly to ‘splenic disorder’ or bundle branch block to ‘cardiac ventricle disorder’.',o:'no label',c:[2]},
+ {n:'3',t:'HPO phenotype',d:'The OHDSI standard concept has an HPO cross-reference, so it is a phenotype. Stopping here, with no label, keeps symptoms and findings from climbing into broad disease groups, such as splenomegaly to ‘splenic disorder’ or bundle branch block to ‘cardiac ventricle disorder’. HPO removed these cross-references on 2026-09-01: they come from a pinned Monarch mapping commons file, and this step cannot be rerun on a current HPO release.',o:'no label',c:[2]},
  {n:'4',t:'Climb',d:'Walk up the SNOMED hierarchy to the nearest concepts with a step 2 link, so a concept Mondo doesn’t name still gets the closest disease it does. Drop any term that is a Mondo ancestor of another.',o:'one or more terms',c:[3,4]},
  {n:'—',t:'No match',d:'Nothing above applies: mostly administrative, procedural or unmapped codes.',o:'no label',c:[5]}
 ];
