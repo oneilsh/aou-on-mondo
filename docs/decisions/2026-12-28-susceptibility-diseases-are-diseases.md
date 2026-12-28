@@ -48,6 +48,21 @@ Checked on Mondo 2026-06-02 (vocabulary only):
   guards). It is not a drop, so `GUARDS_OFF` keeps it on; `False` is mondo2omop's filter.
   `GUARD_SETTINGS["guards_v5_equivalent"]` (and the v2 to v4 equivalents) turn it off.
 - **guards-v6.** The change can change mappings; the guard version moves with it.
+- **Two curated entries in the same version**, for links the returning labels exposed
+  (experiment 2026-12-28-1647-susceptibility-diseases; reviewed by concept name with the
+  maintainer on 2026-12-28):
+  - `EXCLUDED_MAPS_TO` ('fibromatosis multiple non ossifying' MONDO:0023154, SNOMED
+    715432009, 377252). The code is 'Multiple non-ossifying fibromatosis', a
+    non-standard concept that OMOP maps to 'Neurofibromatosis type 1'. Mondo's xref is
+    right, so the code keeps its source-exact link; the 'Maps to' link goes, and NF1
+    diagnoses stop being labelled with it (the external report). It is the first SNOMED
+    entry in that list: a non-standard SNOMED code has a 'Maps to' hop like an ICD code.
+    `guards.link_review` now gives the curated lists precedence over `declared`.
+  - `EXCLUDED_MONDO_XREFS` ('goiter, multinodular 1, with or without Sertoli-Leydig cell
+    tumors' MONDO:0007681, SNOMED 267369002). The code is 'Simple goiter', a common
+    condition; the label is a rare DICER1-related familial form that returned with the
+    hereditary neoplastic syndrome subtree and took every simple goiter diagnosis. The
+    xref is wrong; its Mondo parent 'multinodular goiter' keeps its own code.
 - **This repository diverges from mondo2omop here on purpose** and says so in the module
   docstring. The port was a starting point, not a dependency: nothing is imported from
   monarch-initiative/mondo2omop at run time.
@@ -78,11 +93,9 @@ On Mondo 2026-06-02 the decision adds 289 Mondo labels to the 22,918 the filter 
 - Hereditary tumour syndromes enter the label space at every rung, including the
   ICD-10-CM codes Q85.0, Q85.01, Q85.02, Q85.03, Q85.1, E31.2, E31.21, E71.440 and D82.0 at
   the source-exact step.
-- The NF1 / MONDO:0023154 conflict becomes visible: once NF1 has its own links, an OHDSI
-  standard concept may reach both Mondo labels, which are not ancestor and descendant, so
-  no existing guard resolves it. The fix is a curated entry (`EXCLUDED_MONDO_XREFS` or
-  `EXCLUDED_MAPS_TO`, depending on the CDR vocabulary), decided after experiment
-  2026-12-28-1647-susceptibility-diseases.
+- Bringing back a subtree brings back its xrefs, including wrong ones that never mattered
+  while the labels were filtered out (the goiter case). The before/after run is where they
+  show up: a returning label whose published count is far above its peers.
 - DAG-gated models (CHARMPheno) see more labels; they key their caches on the identity
   tuple, which the guard-version bump changes.
 - Comparisons against CHARMPheno's dashboard and earlier experiments must name the guard

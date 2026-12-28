@@ -1,5 +1,5 @@
 ---
-status: done
+status: pending
 created: 2026-12-28
 ---
 
@@ -31,7 +31,9 @@ The run prints `[stats]` lines and writes `guards_on/mapping_stats.json` in
 
 ## Run log
 - 2026-12-28, run 1 (commit a77187d): completed, right after experiment
-  2026-12-28-1647-susceptibility-diseases in the same command. Vocabulary only.
+  2026-12-28-1647-susceptibility-diseases in the same command. Vocabulary only. Results
+  below are run 1's: guards-v6 before its two curated entries.
+- Run 2: pending, with the two curated entries; the explainer takes its figures.
 
 ## Results
 Identity: `aou_mondo=0.1.0|mondo=2026-06-02|hpo=hp/releases/2026-06-23|vocab=v5.0 30-AUG-24|guards=guards-v6|rungs=source_exact,standard_exact,hpo_exact,climb`.

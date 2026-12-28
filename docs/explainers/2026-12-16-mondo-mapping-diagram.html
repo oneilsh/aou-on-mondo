@@ -210,7 +210,7 @@ svg .imp .note2{fill:currentColor;font-weight:400}
 <h2>Known limitations</h2>
 <div class="two">
  <div class="card"><h3>The HPO step removes some real disease labels</h3><p>HPO lists some malformations and diseases as phenotypes too, so about a dozen codes no longer label their disease (meconium ileus, malignant hyperthermia, syndactyly, abducens palsy). We couldn't find a simple rule that keeps these and still stops the symptom codes.</p></div>
- <div class="card"><h3>Subtype capture can lose detail</h3><p>For a few of its 27 links, Mondo's cross-reference is the loose one (acute myocarditis, adult ARDS), and the label moves up to the parent. It never assigns a more specific disease than the code supports.</p></div>
+ <div class="card"><h3>Subtype capture can lose detail</h3><p>For a few of its 28 links, Mondo's cross-reference is the loose one (acute myocarditis, adult ARDS), and the label moves up to the parent. It never assigns a more specific disease than the code supports.</p></div>
  <div class="card"><h3>Reviews were done by name</h3><p>The curated lists were reviewed by concept name, not by expert curators. They're versioned with the guards, so an expert review can revise them, and each output records which version it used.</p></div>
 </div>
 </div></section>
@@ -224,13 +224,14 @@ svg .imp .note2{fill:currentColor;font-weight:400}
 {
 const G=[
  {k:'one rule',h:'Which Mondo terms are disease labels (new in v6)',p:"Every Mondo term under human disease can be a label, except those under injury or disease characteristic. Mondo also classes some diseases as susceptibilities, and the filter we started from dropped those. It removed the whole hereditary neoplastic syndrome branch: neurofibromatosis type 1, tuberous sclerosis, MEN1, Lynch and Li-Fraumeni syndromes. Since v6 a term is kept when Mondo classifies it as a disease, even if it is a susceptibility too: 289 terms return. Terms that are only susceptibilities stay out. Their cross-references are codes for the common disease, such as migraine or osteoarthritis, which do not attest a susceptibility."},
- {k:'3 cross-references',h:'Wrong cross-references',p:"Mondo cross-references we reviewed and found wrong. They're removed from steps 1 and 2.",
+ {k:'4 cross-references',h:'Wrong cross-references',p:"Mondo cross-references we reviewed and found wrong. They're removed from steps 1 and 2.",
   cols:['Mondo term','Code','OHDSI standard concept'],rows:[
   ['thrombophilia due to thrombin defect','SNOMED 111293003','Venous thrombosis (DVT codes were labelled with it)'],
   ['epilepsy with generalized tonic-clonic seizures','SNOMED 352818000','Epilepsy'],
-  ['TWIST1-related craniosynostosis','SNOMED 57219006','Craniosynostosis syndrome']]},
- {k:'18 links',h:'Mappings that are too broad',p:"The cross-reference is fine, but OMOP maps the code too broadly, e.g. a subtype to its class or one site to all sites. Only the link to the OHDSI standard concept is removed, so step 1 still works for the code. Three of the cross-references are loose themselves (periodontitis, polyp, cystic fibrosis-related diabetes) and should go back to Mondo.",
-  cols:['Mondo term','ICD-10-CM','Too-broad OHDSI standard concept'],rows:[
+  ['TWIST1-related craniosynostosis','SNOMED 57219006','Craniosynostosis syndrome'],
+  ['goiter, multinodular 1, with or without Sertoli-Leydig cell tumors','SNOMED 267369002','Simple goiter (simple goiter codes were labelled with this rare familial form)']]},
+ {k:'19 links',h:'Mappings that are too broad',p:"The cross-reference is fine, but OMOP maps the code too broadly, e.g. a subtype to its class or one site to all sites. Only the link to the OHDSI standard concept is removed, so step 1 still works for the code. Three of the cross-references are loose themselves (periodontitis, polyp, cystic fibrosis-related diabetes) and should go back to Mondo.",
+  cols:['Mondo term','Source code','Too-broad OHDSI standard concept'],rows:[
   ['lymphocytic colitis','K52.832','Colitis'],
   ['cornea plana','Q13.4','Congenital structural abnormality of cornea'],
   ['vertebral artery occlusion','I65.0','Finding of head and neck region'],
@@ -248,9 +249,10 @@ const G=[
   ['congenital mitral valve insufficiency and/or stenosis','Q23','Congenital anomaly of heart valve'],
   ['apocrine sweat gland disorder','L75','Disorder of sweat gland'],
   ['indeterminate sex and/or pseudohermaphroditism','Q56','Congenital malformation of genital organs'],
-  ['cystic fibrosis-related diabetes','E13','Diabetes mellitus']]},
+  ['cystic fibrosis-related diabetes','E13','Diabetes mellitus'],
+  ['fibromatosis multiple non ossifying','SNOMED 715432009','Neurofibromatosis type 1 (NF1 codes were labelled with it)']]},
  {k:'one rule',h:'Multi-map guard',p:"Applies only to codes that OMOP maps to more than one concept. It drops a target that is an ancestor of another target, or one shared by unrelated diseases. It was written for O90.3 (peripartum cardiomyopathy) and O14.9 (preeclampsia), which in the CDR v8 vocabulary also mapped to 'Finding related to pregnancy'. In the v9 vocabulary only 3 source codes map to more than one concept, and none is dropped; the rule stays as a safeguard for later vocabularies."},
- {k:'27 links',h:'Subtype capture (new in v4)',p:"If a general SNOMED concept is in a subtype's cross-references, and an ICD-10-CM code in the parent disease's cross-references maps to that same OHDSI standard concept, the concept is linked to the parent only. In most of these the subtype is a specific or genetic form; in a few, Mondo's ICD cross-reference is the loose one, and the label just becomes less specific.",
+ {k:'28 links',h:'Subtype capture (new in v4)',p:"If a general SNOMED concept is in a subtype's cross-references, and an ICD-10-CM code in the parent disease's cross-references maps to that same OHDSI standard concept, the concept is linked to the parent only. In most of these the subtype is a specific or genetic form; in a few, Mondo's ICD cross-reference is the loose one, and the label just becomes less specific.",
   cols:['Subtype (loses the concept)','','Parent (keeps it)'],rows:[
   ['residual stage of open angle glaucoma','','open-angle glaucoma'],['secondary hypertension','','hypertensive disorder'],
   ['chronic pulmonary heart disease','','cor pulmonale'],['monoclonal paraproteinemia disease','','monoclonal gammopathy'],
@@ -258,7 +260,7 @@ const G=[
   ['malignant pleural mesothelioma','','pleural mesothelioma'],['human African trypanosomiasis','','trypanosomiasis'],
   ['viral encephalitis','','encephalitis'],['malignant mesothelioma','','mesothelioma'],
   ['juvenile dermatitis herpetiformis','','dermatitis herpetiformis'],['primary familial polycythemia due to EPO receptor mutation','','familial polycythemia'],
-  ['hypercholesterolemia, familial, 1','','familial hypercholesterolemia'],['southeast Asian ovalocytosis','','hereditary elliptocytosis'],
+  ['hypercholesterolemia, familial, 1','','familial hypercholesterolemia'],['neurofibromatosis, type III, mixed central and peripheral','','schwannomatosis'],['southeast Asian ovalocytosis','','hereditary elliptocytosis'],
   ['spondyloepiphyseal dysplasia congenita','','spondyloepiphyseal dysplasia'],['anencephaly 1','','anencephaly'],
   ['citrullinemia type I','','citrullinemia'],['moyamoya disease 1','','Moyamoya disease'],
   ['periodontitis, chronic, adult','','chronic periodontitis'],['autoimmune lymphoproliferative syndrome type 1','','autoimmune lymphoproliferative syndrome'],

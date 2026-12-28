@@ -50,6 +50,12 @@ guards-v6 (2026-12-28): the disease filter keeps Mondo labels that are human dis
     'hereditary neoplastic syndrome' subtree (NF1, tuberous sclerosis, MEN1, Lynch,
     Li-Fraumeni). On Mondo 2026-06-02, 289 Mondo labels return, 64 with a SNOMED or
     ICD-10-CM `same_as`; labels that are only susceptibilities, and injury, stay out.
+    Two curated entries for links the returning labels exposed (experiment
+    2026-12-28-1647-susceptibility-diseases): EXCLUDED_MAPS_TO 'fibromatosis multiple
+    non ossifying' -> SCTID 715432009 -> 377252 'Neurofibromatosis type 1' (a
+    non-standard SNOMED code; NF1 diagnoses were labelled with it), and
+    EXCLUDED_MONDO_XREFS 'goiter, multinodular 1, ...' -> SCTID 267369002 'Simple
+    goiter'. `link_review` now lets the curated lists win over `declared`.
     Issue #1; ADR 2026-12-28-susceptibility-diseases-are-diseases.
     `GUARD_SETTINGS["guards_v5_equivalent"]` reproduces v5.
 """

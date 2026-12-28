@@ -1,5 +1,5 @@
 ---
-status: done
+status: pending
 created: 2026-12-28
 ---
 
@@ -47,7 +47,9 @@ concept ids and what they show.
 
 ## Run log
 - 2026-12-28, run 1 (commit a77187d): completed. Two counting queries, 4.1 GB billed each
-  (8.3 GB), 0.55 and 0.53 slot-hours (1.08 in all), 8 to 9 s each.
+  (8.3 GB), 0.55 and 0.53 slot-hours (1.08 in all), 8 to 9 s each. Results below are
+  run 1's: guards-v6 before its two curated entries.
+- Run 2: pending, with the two curated entries (same command).
 
 ## Results
 v9 CDR; rungs `source_climb_hpo`; every HPO xref per SNOMED code. Counts of Mondo labels,
@@ -120,4 +122,9 @@ OHDSI standard concept alone: its published count under v5 equals NF1's under v6
   because Mondo also classes it under hereditary neoplastic syndrome. The likely remedy is a
   curated entry for that cross-reference, so those diagnoses return to multinodular goiter;
   which list depends on the concept name and its 'Maps to'.
-- Both entries bump the guard version (guards-v7), with a before/after.
+- **Decided (maintainer, 2026-12-28), from the concept names** (SNOMED 715432009
+  'Multiple non-ossifying fibromatosis', non-standard, Maps to 377252 'Neurofibromatosis
+  type 1'; SNOMED 267369002 'Simple goiter', standard): `EXCLUDED_MAPS_TO` for the
+  fibromatosis link (the xref is right, the 'Maps to' is not) and `EXCLUDED_MONDO_XREFS`
+  for the goiter xref (the xref is wrong). Both go into guards-v6, which is not yet
+  released. Run 2 measures the release with them.
