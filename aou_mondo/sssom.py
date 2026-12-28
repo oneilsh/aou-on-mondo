@@ -88,3 +88,106 @@ def climb_chains(ladder, isa_edges) -> dict[tuple[int, str], ClimbChain]:
             chain, amb = _shortest_path(int(std), int(a), int(lev), parents_of)
             out[(int(std), str(t))] = ClimbChain(int(a), int(lev), chain, amb)
     return out
+
+
+# --------------------------------------------------------------------------- #
+# CURIEs and columns                                                           #
+# --------------------------------------------------------------------------- #
+# OMOP vocabulary_id -> CURIE prefix. Any other vocabulary is written `OMOP:<concept_id>`.
+CURIE_PREFIX = {"SNOMED": "SCTID", "ICD10CM": "ICD10CM", "ICD9CM": "ICD9CM", "MeSH": "MESH"}
+CURIE_MAP = {
+    "SCTID": "http://snomed.info/id/",                     # as Mondo's own SSSOM files
+    "ICD10CM": "http://purl.bioontology.org/ontology/ICD10CM/",
+    "ICD9CM": "http://purl.bioontology.org/ontology/ICD9CM/",
+    "MESH": "http://id.nlm.nih.gov/mesh/",
+    "MONDO": "http://purl.obolibrary.org/obo/MONDO_",
+    "HP": "http://purl.obolibrary.org/obo/HP_",
+    "OMOP": "https://athena.ohdsi.org/search-terms/terms/",
+    "skos": "http://www.w3.org/2004/02/skos/core#",
+    "semapv": "https://w3id.org/semapv/vocab/",
+    "oboInOwl": "http://www.geneontology.org/formats/oboInOwl#",
+}
+LABELLED_VOCABULARIES = ("ICD10CM", "ICD9CM")      # public domain; SNOMED text is not
+ROW_COLUMNS = ["subject_id", "subject_label", "predicate_id", "predicate_modifier",
+               "object_id", "object_label", "mapping_justification", "mapping_provider",
+               "comment", "aou_rung", "omop_concept_id", "mapping_chain", "climb_distance",
+               "chain_ambiguous", "hierarchy_flag", "link_review"]
+MONDO_RELEASE_IRI = "http://purl.obolibrary.org/obo/mondo/releases/{v}/mondo.owl"
+
+
+def curie(concept_id: int, identities: dict) -> str:
+    """`PREFIX:code` for a concept whose vocabulary has a prefix, else `OMOP:<id>` (also
+    when `identities` lacks the id). `identities` is `{concept_id: (vocabulary_id,
+    concept_code)}`."""
+    ident = identities.get(int(concept_id))
+    if ident and ident[0] in CURIE_PREFIX:
+        return f"{CURIE_PREFIX[ident[0]]}:{ident[1]}"
+    return f"OMOP:{int(concept_id)}"
+
+
+def _frame(rows: list[dict]):
+    import pandas as pd
+    df = pd.DataFrame([{c: r.get(c, "") for c in ROW_COLUMNS} for r in rows],
+                      columns=ROW_COLUMNS)
+    return df.fillna("").astype(str)
+
+
+def _label(concept_id: int, identities: dict, icd_names: dict) -> str:
+    ident = identities.get(int(concept_id))
+    if ident and ident[0] in LABELLED_VOCABULARIES:
+        return str(icd_names.get(int(concept_id), ""))
+    return ""
+
+
+def _sorted(df):
+    return df.sort_values(["aou_rung", "subject_id", "object_id"], kind="stable") \
+        .reset_index(drop=True)
+
+
+# --------------------------------------------------------------------------- #
+# The main file: source_exact and standard_exact                               #
+# --------------------------------------------------------------------------- #
+def mapping_rows(build, identities: dict, icd_names: dict, mondo_label_of: dict,
+                 mondo_version: str):
+    """The `aou_mondo` file's rows: one per (code, Mondo label, rung) of the ladder's
+    source_exact and standard_exact tables (`build.MappingBuild`)."""
+    lad = build.ladder
+    provider = MONDO_RELEASE_IRI.format(v=mondo_version)
+    rows = []
+    if lad.rungs.source_exact:
+        for cid, terms in lad.source_exact.items():
+            subj = curie(cid, identities)
+            for t in sorted(terms):
+                rows.append(dict(
+                    subject_id=subj, subject_label=_label(cid, identities, icd_names),
+                    predicate_id="skos:exactMatch", object_id=t,
+                    object_label=mondo_label_of.get(t, ""),
+                    mapping_justification="semapv:UnspecifiedMatching",
+                    mapping_provider=provider, aou_rung="source_exact",
+                    omop_concept_id=str(int(cid)), mapping_chain=f"{t} same_as {subj}"))
+    if lad.rungs.standard_exact:
+        routes: dict = {}
+        m = build.mapping
+        for mid, src, std in zip(m["mondo_id"], m["concept_id"], m["standard_concept_id"]):
+            routes.setdefault((int(std), str(mid)), set()).add(int(src))
+        for std, terms in lad.standard_exact.items():
+            subj = curie(std, identities)
+            for t in sorted(terms):
+                srcs = routes.get((int(std), t), set())
+                direct = int(std) in srcs
+                chain = sorted(f"{t} same_as {subj}" if s == int(std) else
+                               f"{t} same_as {curie(s, identities)} >Maps to> {subj}"
+                               for s in srcs)
+                flag = lad.flag_of(std, t)
+                rows.append(dict(
+                    subject_id=subj, subject_label=_label(std, identities, icd_names),
+                    predicate_id="skos:exactMatch" if direct else "skos:closeMatch",
+                    object_id=t, object_label=mondo_label_of.get(t, ""),
+                    mapping_justification=("semapv:UnspecifiedMatching" if direct
+                                           else "semapv:MappingChaining"),
+                    mapping_provider=provider if direct else "",
+                    aou_rung="standard_exact", omop_concept_id=str(int(std)),
+                    mapping_chain=" | ".join(chain),
+                    hierarchy_flag=flag[1] if flag else "",
+                    link_review=flag[2] if flag else ""))
+    return _sorted(_frame(rows))

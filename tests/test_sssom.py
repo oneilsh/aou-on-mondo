@@ -56,3 +56,82 @@ def test_frame_vocab_condition_isa_edges_and_concepts():
     assert set(c.concept_id) >= {W.C_PPCM, W.C_HYPOMG}
     assert W.I_O903 not in set(c.concept_id)
     assert list(c.columns) == ["concept_id", "vocabulary_id", "concept_code"]
+
+
+# --------------------------------------------------------------------------- #
+# the synthetic world's release build                                          #
+# --------------------------------------------------------------------------- #
+def _world():
+    from aou_mondo.build import Guards, build_mapping
+    from aou_mondo.hpo import parse_commons_sssom
+    from aou_mondo.ladder import COUNT_SPACES
+    hpo = parse_commons_sssom(W.HPO_COMMONS_SSSOM)
+    b = build_mapping(W.mondo(), W.vocab(), guards=Guards(hierarchy_min_unrelated=3),
+                      rungs=COUNT_SPACES["source_climb_hpo"], hpo_sssom=hpo)
+    c = W.vocab_frames()[0]
+    identities = {int(i): (v, k) for i, v, k in
+                  zip(c.concept_id, c.vocabulary_id, c.concept_code)}
+    icd_names = {int(i): n for i, v, n in zip(c.concept_id, c.vocabulary_id,
+                                              c.concept_name) if v in ("ICD10CM", "ICD9CM")}
+    hpo_labels = dict(zip(hpo.subject_id, hpo.subject_label))
+    return b, identities, icd_names, W.mondo().label_of, hpo_labels
+
+
+def row(df, rung, subject, obj):
+    hit = df[(df.aou_rung == rung) & (df.subject_id == subject) & (df.object_id == obj)]
+    assert len(hit) == 1, (rung, subject, obj, len(hit))
+    return hit.iloc[0]
+
+
+def _main_rows():
+    b, ident, icd, labels, _ = _world()
+    return S.mapping_rows(b, ident, icd, labels, "2026-06-02")
+
+
+def test_main_rows_have_exactly_the_sssom_columns():
+    assert list(_main_rows().columns) == S.ROW_COLUMNS
+
+
+def test_icd_source_exact_row_has_its_label():
+    r = row(_main_rows(), "source_exact", "ICD10CM:A21.3", W.TUL)
+    assert (r.predicate_id, r.subject_label, r.mapping_justification) == \
+        ("skos:exactMatch", "icd A21.3", "semapv:UnspecifiedMatching")
+    assert r.mapping_chain == "MONDO:0000020 same_as ICD10CM:A21.3"
+    assert r.mapping_provider == \
+        "http://purl.obolibrary.org/obo/mondo/releases/2026-06-02/mondo.owl"
+    assert r.omop_concept_id == str(W.I_A213) and r.object_label == "tularemia"
+
+
+def test_maps_to_only_link_is_a_close_match_with_its_chain_and_flag():
+    r = row(_main_rows(), "standard_exact", "SCTID:s5000", W.TUL)
+    assert (r.predicate_id, r.mapping_justification) == \
+        ("skos:closeMatch", "semapv:MappingChaining")
+    assert r.mapping_chain == "MONDO:0000020 same_as ICD10CM:A21.3 >Maps to> SCTID:s5000"
+    assert (r.hierarchy_flag, r.link_review) == ("flag", "pending")
+    assert r.subject_label == "" and r.mapping_provider == ""
+
+
+def test_a_pair_reached_directly_and_through_maps_to_is_exact_and_lists_both_routes():
+    r = row(_main_rows(), "standard_exact", "SCTID:s1001", W.PPCM)
+    assert r.predicate_id == "skos:exactMatch"
+    assert r.mapping_chain == ("MONDO:0000010 same_as ICD10CM:O90.3 >Maps to> SCTID:s1001"
+                               " | MONDO:0000010 same_as SCTID:s1001")
+    assert r.mapping_provider.endswith("/mondo.owl")
+
+
+def test_a_standard_snomed_same_as_code_appears_once_per_rung():
+    rows = _main_rows()
+    assert row(rows, "source_exact", "SCTID:s1001", W.PPCM).predicate_id == "skos:exactMatch"
+    assert row(rows, "standard_exact", "SCTID:s1001", W.PPCM).predicate_id == \
+        "skos:exactMatch"
+
+
+def test_unknown_vocabulary_falls_back_to_omop_curie():
+    assert S.curie(42, {42: ("OMOP Extension", "OMOP123")}) == "OMOP:42"
+    assert S.curie(43, {}) == "OMOP:43"
+    assert S.curie(7, {7: ("SNOMED", "123")}) == "SCTID:123"
+
+
+def test_no_snomed_text_in_rows():
+    names = {n for n in W.vocab_frames()[0].concept_name if n.startswith("concept ")}
+    assert not names & set(_main_rows().to_numpy().ravel())
