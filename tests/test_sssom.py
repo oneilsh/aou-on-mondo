@@ -214,3 +214,84 @@ def test_excluded_maps_to_that_survives_another_way_gets_no_row():
                                       xrefs=frozenset(), maps_to=frozenset({key}),
                                       reasons={key: "test"})
     assert rows.empty and survivors == [key]
+
+
+# --------------------------------------------------------------------------- #
+# metadata, writer, export                                                     #
+# --------------------------------------------------------------------------- #
+import pytest  # noqa: E402
+import yaml  # noqa: E402
+
+from aou_mondo.hpo import read_sssom_tsv  # noqa: E402
+
+
+def exported(release_tag="t"):
+    b, ident, icd, labels, hpo_labels = _world()
+    files, report = S.export_sssom(
+        b, ident, icd, W.vocab().condition_isa_edges().itertuples(index=False, name=None),
+        labels, hpo_labels, mondo_version="2026-06-02", release_tag=release_tag,
+        mapping_date="2026-12-28")
+    return b, files, report
+
+
+def yaml_header(path):
+    return yaml.safe_load("\n".join(line[2:] for line in path.read_text().splitlines()
+                                    if line.startswith("# ")))
+
+
+def test_export_gives_the_four_files_in_order_and_a_report():
+    _, files, report = exported()
+    assert [f.name for f in files] == ["aou_mondo", "aou_mondo_hpo", "aou_mondo_climb",
+                                       "aou_mondo_excluded"]
+    assert report["chains"] == 2 and report["ambiguous"] == 0 and report["unrealised"] == 0
+    assert report["excluded_survivors"] == []
+
+
+def test_written_file_round_trips(tmp_path):
+    b, files, _ = exported()
+    p = S.write_sssom(files[0], tmp_path)
+    assert p.name == "aou_mondo.sssom.tsv"
+    back = read_sssom_tsv(p)
+    assert len(back) == len(files[0].rows)
+    h = yaml_header(p)
+    assert h["mapping_set_version"] == b.identity.key()
+    assert h["mapping_set_id"] == \
+        "https://github.com/oneilsh/aou-on-mondo/releases/download/t/aou_mondo.sssom.tsv"
+    assert h["mapping_date"] == "2026-12-28"
+    assert "license" not in h
+    assert set(h["curie_map"]) >= {"SCTID", "ICD10CM", "MONDO", "skos", "semapv"}
+    assert "HP" not in h["curie_map"]
+    slots = {d["slot_name"]: d for d in h["extension_definitions"]}
+    assert set(slots) == {"aou_rung", "omop_concept_id", "mapping_chain",
+                          "hierarchy_flag", "link_review"}
+    assert slots["aou_rung"]["property"] == \
+        "https://github.com/oneilsh/aou-on-mondo/blob/HEAD/docs/sssom.md#aou_rung"
+    assert "climb_distance" not in back.columns and "predicate_modifier" not in back.columns
+
+
+def test_hpo_file_carries_the_hpo_licence_and_statement(tmp_path):
+    _, files, _ = exported()
+    h = yaml_header(S.write_sssom(files[1], tmp_path))
+    assert h["license"] == "https://hpo.jax.org/app/license"
+    assert "2026-09-01" in h["mapping_set_description"]
+    assert "cannot be rerun" in h["mapping_set_description"]
+    assert "monarch-mapping-commons@0707f87" in h["mapping_set_description"]
+
+
+def test_header_survives_awkward_text(tmp_path):
+    _, files, _ = exported()
+    f = S.SssomFile("x", {"mapping_set_id": "https://e/x",
+                          "mapping_set_description": 'a: "b" # c'},
+                    files[0].rows.head(1).assign(object_label="tab\there\nand"))
+    p = S.write_sssom(f, tmp_path)
+    assert yaml_header(p)["mapping_set_description"] == 'a: "b" # c'
+    assert read_sssom_tsv(p).object_label[0] == "tab here and"
+
+
+def test_files_validate_with_sssom_py(tmp_path):
+    pytest.importorskip("sssom")
+    from sssom.parsers import parse_sssom_table
+    _, files, _ = exported()
+    for f in files:
+        msdf = parse_sssom_table(S.write_sssom(f, tmp_path))
+        assert len(msdf.df) == len(f.rows), f.name

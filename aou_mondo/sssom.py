@@ -275,3 +275,150 @@ def excluded_rows(identities: dict, mondo_label_of: dict, released: set, *,
             comment=reasons.get(key, ""), omop_concept_id=str(int(std)),
             mapping_chain=f"{mid} same_as {src} >Maps to> {subj}"))
     return _sorted(_frame(rows)), survivors
+
+
+# --------------------------------------------------------------------------- #
+# Metadata, writer, export                                                     #
+# --------------------------------------------------------------------------- #
+class SssomFile(NamedTuple):
+    name: str               # file stem: <name>.sssom.tsv
+    metadata: dict
+    rows: object            # pandas DataFrame, ROW_COLUMNS
+
+
+REPO = "https://github.com/oneilsh/aou-on-mondo"
+DOCS = f"{REPO}/blob/HEAD/docs/sssom.md"
+RELEASE_URL = REPO + "/releases/download/{tag}/{name}.sssom.tsv"
+EXTENSION_SLOTS = {"aou_rung": "xsd:string", "omop_concept_id": "xsd:integer",
+                   "mapping_chain": "xsd:string", "climb_distance": "xsd:integer",
+                   "chain_ambiguous": "xsd:boolean", "hierarchy_flag": "xsd:string",
+                   "link_review": "xsd:string"}
+HPO_LICENSE = "https://hpo.jax.org/app/license"
+HPO_PR = "https://github.com/obophenotype/human-phenotype-ontology/pull/11730"
+
+_TITLES = {
+    "aou_mondo": "All of Us Mondo mapping: source codes and OHDSI standard concepts to "
+                 "Mondo labels (exact rungs)",
+    "aou_mondo_hpo": "All of Us Mondo mapping: OHDSI standard concepts to HPO phenotypes "
+                     "(HPO rung)",
+    "aou_mondo_climb": "All of Us Mondo mapping: OHDSI standard concepts climbed to their "
+                       "nearest mapped Mondo label",
+    "aou_mondo_excluded": "All of Us Mondo mapping: curated exclusions",
+}
+_ABOUT = {
+    "aou_mondo": "Rungs source_exact (a source code in a Mondo label's same_as) and "
+                 "standard_exact (the OHDSI standard concept of such a code, directly or "
+                 "through OMOP 'Maps to').",
+    "aou_mondo_hpo": "Rung hpo_exact: an OHDSI standard concept with no exact Mondo label "
+                     "that an HPO phenotype lists as a SNOMED CT cross-reference.",
+    "aou_mondo_climb": "Rung climb: an OHDSI standard concept with no exact match, climbed "
+                       "up the SNOMED CT Is a hierarchy to the nearest concept with an "
+                       "exact Mondo label; mapping_chain gives the path.",
+    "aou_mondo_excluded": "Links the maintainers reviewed and rejected (predicate_modifier "
+                          "Not), with the reason in comment.",
+}
+
+
+def _metadata(name: str, rows, identity, *, release_tag: str, mapping_date: str,
+              mondo_version: str) -> dict:
+    used = set()
+    for col in ("subject_id", "object_id", "predicate_id", "mapping_justification"):
+        used |= {str(v).split(":", 1)[0] for v in rows[col] if ":" in str(v)}
+    desc = (f"{_ABOUT[name]} Built by aou-on-mondo on the OMOP vocabulary "
+            f"{identity.omop_vocabulary_version} (All of Us). Vocabulary-only: no counts, "
+            f"no patient data. Columns: {DOCS}")
+    meta = {
+        "curie_map": {p: CURIE_MAP[p] for p in sorted(used) if p in CURIE_MAP},
+        "mapping_set_id": RELEASE_URL.format(tag=release_tag, name=name),
+        "mapping_set_version": identity.key(),
+        "mapping_set_title": _TITLES[name],
+        "mapping_set_description": desc,
+        "mapping_date": mapping_date,
+        "subject_source_version": identity.omop_vocabulary_version,
+        "see_also": [REPO],
+    }
+    if name == "aou_mondo_hpo":
+        meta["mapping_set_description"] = desc + (
+            " The SNOMED CT cross-references behind these rows were removed from HPO on "
+            "2026-09-01 (HPO pull request 11730) and were never reviewed as mappings; "
+            f"they are taken from {identity.hpo_source_version}. This step cannot be "
+            "rerun on a current HPO release.")
+        meta["license"] = HPO_LICENSE
+        meta["object_source"] = "http://purl.obolibrary.org/obo/hp.owl"
+        meta["see_also"] = [REPO, HPO_PR, "https://github.com/monarch-initiative/"
+                            "monarch-mapping-commons/blob/0707f878d80c50ba4897609e95a07"
+                            "29ef947c96f/mappings/hp-snomed-xref.sssom.tsv"]
+    else:
+        meta["object_source"] = MONDO_RELEASE_IRI.format(v=mondo_version)
+        meta["object_source_version"] = mondo_version
+    present = [s for s in EXTENSION_SLOTS if s in rows.columns
+               and rows[s].astype(str).ne("").any()]
+    meta["extension_definitions"] = [
+        {"slot_name": s, "property": f"{DOCS}#{s}", "type_hint": EXTENSION_SLOTS[s]}
+        for s in present]
+    return meta
+
+
+def export_sssom(build, identities: dict, icd_names: dict, isa_edges, mondo_label_of: dict,
+                 hpo_label_of: dict, *, mondo_version: str, release_tag: str = "unreleased",
+                 mapping_date: str) -> tuple[list[SssomFile], dict]:
+    """The four files of one guarded build, and a report of the chains and of the
+    excluded 'Maps to' links that survive through another source code."""
+    lad = build.ladder
+    chains = climb_chains(lad, isa_edges)
+    released = {(int(c), str(t)) for c, ts in lad.standard_exact.items() for t in ts}
+    excl, survivors = excluded_rows(identities, mondo_label_of, released)
+    frames = {
+        "aou_mondo": mapping_rows(build, identities, icd_names, mondo_label_of,
+                                  mondo_version),
+        "aou_mondo_hpo": hpo_rows(build, identities, hpo_label_of),
+        "aou_mondo_climb": climb_rows(build, identities, chains, mondo_label_of),
+        "aou_mondo_excluded": excl,
+    }
+    files = [SssomFile(n, _metadata(n, df, build.identity, release_tag=release_tag,
+                                    mapping_date=mapping_date, mondo_version=mondo_version),
+                       df) for n, df in frames.items()]
+    report = {"chains": len(chains),
+              "ambiguous": sum(1 for c in chains.values() if c.ambiguous),
+              "unrealised": sum(1 for c in chains.values() if c.chain is None),
+              "excluded_survivors": survivors}
+    return files, report
+
+
+def _yaml_lines(key: str, value, indent: str = "") -> list[str]:
+    """A tiny YAML emitter for the header: dicts, lists of scalars or dicts, scalars as
+    JSON strings (valid YAML, so ':' '#' and quotes are safe)."""
+    import json
+    if isinstance(value, dict):
+        out = [f"{indent}{key}:"]
+        for k, v in value.items():
+            out += _yaml_lines(k, v, indent + "  ")
+        return out
+    if isinstance(value, list):
+        out = [f"{indent}{key}:"]
+        for v in value:
+            if isinstance(v, dict):
+                items = list(v.items())
+                out.append(f"{indent}  - {items[0][0]}: {json.dumps(str(items[0][1]))}")
+                out += [f"{indent}    {k}: {json.dumps(str(x))}" for k, x in items[1:]]
+            else:
+                out.append(f"{indent}  - {json.dumps(str(v))}")
+        return out
+    return [f"{indent}{key}: {json.dumps(str(value))}"]
+
+
+def write_sssom(f: SssomFile, directory):
+    """`<directory>/<name>.sssom.tsv`: the metadata as `# `-prefixed YAML, then the rows
+    with only the columns that are non-empty somewhere (tabs and newlines in cells become
+    spaces)."""
+    from pathlib import Path
+    path = Path(directory) / f"{f.name}.sssom.tsv"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rows = f.rows.astype(str).replace({r"[\t\r\n]+": " "}, regex=True)
+    keep = [c for c in rows.columns if rows[c].ne("").any()
+            or c in ("subject_id", "predicate_id", "object_id", "mapping_justification")]
+    header = [line for k, v in f.metadata.items() for line in _yaml_lines(k, v)]
+    with path.open("w", encoding="utf-8", newline="") as fh:
+        fh.write("".join(f"# {line}\n" for line in header))
+        rows[keep].to_csv(fh, sep="\t", index=False, lineterminator="\n")
+    return path
