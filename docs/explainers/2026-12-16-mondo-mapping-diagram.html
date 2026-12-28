@@ -199,11 +199,11 @@ svg .imp .note2{fill:currentColor;font-weight:400}
 
 <section class="band" style="background:var(--panel2)"><div class="wrap">
 <h2>The mapping in numbers</h2>
-<p>Built from Mondo and the OHDSI vocabulary of the v9 CDR alone; no patient data. Counts are from the guards-v4 build; guards-v5 changes only the 44 step 2 concepts above.</p>
+<p>Built from Mondo and the OHDSI vocabulary of the v9 CDR alone; no patient data. Counts are from the guards-v6 build.</p>
 <div class="tiles" id="tiles"></div>
 <h3 style="margin-top:22px">Codes handled at each step</h3>
 <div class="eff" id="eff"></div>
-<p class="note">Step 1 counts source codes. Steps 2 to 4 count OHDSI standard Condition concepts, each at the one step where it would stop, including concepts not used in the CDR. From aou-on-mondo experiment 2026-12-15-2149-mapping-stats.</p>
+<p class="note">Step 1 counts source codes. Steps 2 to 4 count OHDSI standard Condition concepts, each at the one step where it would stop, including concepts not used in the CDR. From aou-on-mondo experiment 2026-12-28-1707-mapping-stats-v6.</p>
 </div></section>
 
 <section class="band dark"><div class="wrap">
@@ -266,7 +266,7 @@ const G=[
   ['avascular necrosis','','osteonecrosis'],['inherited epidermolysis bullosa','','epidermolysis bullosa'],
   ['maculopapular cutaneous mastocytosis','','cutaneous mastocytosis'],['monosomy X','','Turner syndrome'],
   ['adult acute respiratory distress syndrome','','acute respiratory distress syndrome']]},
- {k:'44 codes',h:'Most specific term (new in v5)',p:"When a code reaches a Mondo term and also one of that term's Mondo ancestors at step 1 or 2, the ancestor is dropped for that code; a person with the term still has the ancestor through the Mondo hierarchy. The climb has always done this with its ties. On the v9 vocabulary it changes 44 OHDSI standard concepts at step 2 and no source code."},
+ {k:'45 codes',h:'Most specific term (new in v5)',p:"When a code reaches a Mondo term and also one of that term's Mondo ancestors at step 1 or 2, the ancestor is dropped for that code; a person with the term still has the ancestor through the Mondo hierarchy. The climb has always done this with its ties. On the v9 vocabulary it changes 45 OHDSI standard concepts at step 2 and no source code."},
  {k:'flags only',h:'Hierarchy test',p:"Counts how many unrelated Mondo terms sit under a link's target in SNOMED. A score of 10 or more is flagged for review and 3 to 9 is noted; nothing is dropped automatically. A high score can mean an over-broad mapping or just that SNOMED splits a disease more finely than Mondo, so a person decides. In the release, 301 links carry a flag: 295 come from SNOMED codes in Mondo's cross-references, mostly for grouping terms such as 'disorder of skin' or 'autosomal recessive disease', which stay as declared. Reviewing the first 24 ICD-10-CM flags gave the 18 exclusions above and these 6 links kept as correct.",
   cols:['Mondo term','ICD-10-CM','OHDSI standard concept'],rows:[
   ['anencephaly','Q00.0','Anencephalus'],['degeneration of macula and posterior pole','H35.3','Degeneration of posterior pole of eye'],
@@ -274,20 +274,20 @@ const G=[
   ['cleft palate','Q35','Cleft palate'],['syndactyly','Q70','Syndactyly']]}
 ];
 const T=[
- ['22,918','Mondo human-disease terms'],
- ['8,940','reached by the mapping (39%)'],
- ['5,849','of 16,095 rare terms reached (36%)'],
- ['9,200','links from Mondo terms to OHDSI standard concepts']
+ ['23,207','Mondo human-disease terms'],
+ ['9,004','reached by the mapping (39%)'],
+ ['5,913','of 16,376 rare terms reached (36%)'],
+ ['9,218','links from Mondo terms to OHDSI standard concepts']
 ];
 const E=[
- {t:'1. Source code',s:'ICD-10-CM and SNOMED codes in Mondo cross-references',v:10811},
- {t:'2. OHDSI standard concept',s:'OHDSI standard concepts linked to a Mondo term',v:9107},
- {t:'3. HPO phenotype',s:'OHDSI standard concepts with an HPO cross-reference',v:2637},
- {t:'4. Climb',s:'OHDSI standard concepts that climb; 31,639 reach two or more unrelated terms',v:129655}
+ {t:'1. Source code',s:'ICD-10-CM and SNOMED codes in Mondo cross-references',v:10884},
+ {t:'2. OHDSI standard concept',s:'OHDSI standard concepts linked to a Mondo term',v:9168},
+ {t:'3. HPO phenotype',s:'OHDSI standard concepts with an HPO cross-reference',v:2635},
+ {t:'4. Climb',s:'OHDSI standard concepts that climb; 31,639 reach two or more unrelated terms',v:129596}
 ];
 const M=[
  ['Mondo','2026-06-02'],['HPO','2026-06-23, the last release with SNOMED cross-references'],['AoU CDR','v9, vocabulary v5.0 30-AUG-24'],
- ['Guards','guards-v6'],['Mapping code','aou-on-mondo 9b0ecb2']
+ ['Guards','guards-v6'],['Mapping code','aou-on-mondo a77187d']
 ];
 const N={
  HPO:[100,125,140,'Cardiomegaly'],
@@ -358,9 +358,9 @@ function show(i){
 document.getElementById('steps').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(+b.id.slice(2))});
 show(4);
 const MU=[
- {t:'Step 1: source codes',s:'0 of 10,811',v:0,mx:10811},
- {t:'Step 2: OHDSI standard concepts',s:'47 of 9,107, all to unrelated terms (another 44 reached a term and its Mondo ancestor before guards-v5)',v:47,mx:9107},
- {t:'Step 4: climbing concepts',s:'31,639 of 129,655, all to unrelated terms',v:31639,mx:129655}
+ {t:'Step 1: source codes',s:'0 of 10,884',v:0,mx:10884},
+ {t:'Step 2: OHDSI standard concepts',s:'50 of 9,168, all to unrelated terms (another 45 reached a term and its Mondo ancestor before guards-v5)',v:50,mx:9168},
+ {t:'Step 4: climbing concepts',s:'31,639 of 129,596, all to unrelated terms',v:31639,mx:129596}
 ];
 document.getElementById('multi').innerHTML=MU.map(e=>{const p=e.v/e.mx*100;const w=e.v?Math.max(p,1.2):0;return `<div class="row"><div class="lab"><b>${esc(e.t)}</b><span>${esc(e.s)}</span></div><div class="track"><div class="fill red" style="width:${w}%"></div><em style="left:calc(${w}% + 8px)">${p.toFixed(1)}%</em></div></div>`}).join('');
 const lst=g=>{if(!g.rows)return '';const two=g.cols[1]==='';const row=(r,h)=>`<li${h?' class="hd"':''}>${(two?[r[0],'\u2192',r[2]]:r).map(c=>`<span>${esc(c)}</span>`).join('')}</li>`;
