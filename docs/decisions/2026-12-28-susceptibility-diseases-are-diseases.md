@@ -1,6 +1,6 @@
 # 2026-12-28 — A Mondo label that is a disease as well as a susceptibility is a disease label
 
-**Status:** Proposed (maintainer accepts on merge)
+**Status:** Accepted (maintainer, 2026-12-28)
 **Date:** 2026-12-28
 **Guard version:** guards-v6
 **Issue:** #1
@@ -86,7 +86,7 @@ On Mondo 2026-06-02 the decision adds 289 Mondo labels to the 22,918 the filter 
   nervous system injury, traumatic brain injury. Deferred, not rejected: 'nervous system
   injury' carries a broad SNOMED code, and the climb would send every nervous system
   injury code without a Mondo label of its own to it. That needs a look at what it does
-  to the counts first (issue #1, open question).
+  to the counts first (issue #5).
 
 ## Consequences
 
