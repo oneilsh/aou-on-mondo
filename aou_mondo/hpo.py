@@ -4,21 +4,32 @@ The rung takes a SNOMED -> HPO mapping set with predicates instead of reading `h
 xrefs directly, so the source is swappable (frozen xrefs, OMOP2OBO, a UMLS crosswalk,
 Monarch-SNOMED sets when they ship) and the HPO axis's sensitivity to it can be measured.
 
-The baseline source is the inline `SNOMEDCT_US` xrefs of HPO 2026-06-23, the last release
-that carries them (HPO PR #11730 removed them in 2026-09-01). `xrefs_to_sssom` converts
-them; a release with zero SNOMED xrefs is refused loudly.
+HPO PR #11730 removed every SNOMED xref from HPO on 2026-09-01, so the HPO step cannot be
+rerun on a current HPO release. Two sources (`hpo_snomed_sssom`):
+
+- `mapping_commons` (the default): the removed xrefs as the Monarch mapping commons
+  publishes them, `hp-snomed-xref.sssom.tsv`, pinned by commit and sha256 (`COMMONS_PIN`;
+  ADR 2026-12-28-hpo-snomed-xrefs-from-mapping-commons). A strict subset of the next
+  source: 12 xrefs on 8 HPO phenotypes were removed between June and the snapshot.
+- `obo`: the inline `SNOMEDCT_US` xrefs of `hp.obo` 2026-06-23, the last release that
+  carries them (`xrefs_to_sssom`), kept for comparison.
+
+Either is refused loudly when it carries no SNOMED xref. `hp.obo` 2026-06-23 stays the
+source of the HPO hierarchy (`parse_hpo_dag`).
 
 OBO parsing is ported from `charmpheno:main:analysis/cloud/mondo_usage_cloud.py`
 (`parse_hpo_xrefs`, `parse_hpo_dag`, `hpo_data_version`, `normalize_xref_vocab`;
-commit 7f7883c). Pure: no I/O except `load_hpo_obo`.
+commit 7f7883c). Pure: no I/O except `load_hpo_obo` and `load_hpo_snomed_sssom`.
 """
 from __future__ import annotations
 
+import hashlib
+import io
 import sys
 import urllib.request
 from pathlib import Path
 
-from aou_mondo.identity import HPO_VERSION
+from aou_mondo.identity import HPO_VERSION, HPO_XREF_SOURCE
 
 HPO_OBO_URL = "https://purl.obolibrary.org/obo/hp/releases/{v}/hp.obo"
 
@@ -198,3 +209,57 @@ def hpo_by_code(sssom_df, *, vocabulary="SNOMED", predicates=DEFAULT_PREDICATES,
             continue
         out.setdefault(code, set()).add(hp)
     return out
+
+
+# --------------------------------------------------------------------------- #
+# The mapping commons file (issue #2)                                          #
+# --------------------------------------------------------------------------- #
+COMMONS_PIN = {
+    "repo": "monarch-initiative/monarch-mapping-commons",
+    "commit": "0707f878d80c50ba4897609e95a0729ef947c96f",
+    "path": "mappings/hp-snomed-xref.sssom.tsv",
+    "sha256": "b0a4fa3b4ad05b5f13b52b808d915389fc990a028c533a3f45c9e2e43c73f115",
+    "publication_date": "2026-12-22",
+}
+COMMONS_URL = "https://raw.githubusercontent.com/{repo}/{commit}/{path}"
+HPO_SOURCES = ("mapping_commons", "obo")
+
+
+def parse_commons_sssom(text: str):
+    """The commons file's text as an SSSOM frame, `mapping_set_version` filled with
+    `HPO_XREF_SOURCE` (the file carries none). Raises when no row has a SNOMED object."""
+    df = read_sssom_tsv(io.StringIO(text))
+    if not df["object_id"].astype(str).str.startswith("SCTID:").any():
+        raise ValueError("the HPO SNOMED xref file carries 0 SNOMED (SCTID) xrefs")
+    df["mapping_set_version"] = HPO_XREF_SOURCE
+    return df
+
+
+def load_hpo_snomed_sssom(cache_dir="data/hpo"):
+    """The pinned commons file (`COMMONS_PIN`), cached as
+    `<cache_dir>/<commit7>_hp-snomed-xref.sssom.tsv` and checked against its sha256
+    before it is read."""
+    cache = Path(cache_dir)
+    cache.mkdir(parents=True, exist_ok=True)
+    pin = COMMONS_PIN
+    dest = cache / f"{pin['commit'][:7]}_{Path(pin['path']).name}"
+    if not (dest.exists() and dest.stat().st_size > 0):
+        url = COMMONS_URL.format(**pin)
+        sys.stderr.write(f"[hpo] downloading {url}\n")
+        urllib.request.urlretrieve(url, dest)  # noqa: S310 (pinned commit URL)
+    data = dest.read_bytes()
+    got = hashlib.sha256(data).hexdigest()
+    if got != pin["sha256"]:
+        raise ValueError(f"{dest}: sha256 {got} does not match the pinned "
+                         f"{pin['sha256']}; delete the file to download it again")
+    return parse_commons_sssom(data.decode("utf-8"))
+
+
+def hpo_snomed_sssom(source: str = "mapping_commons", *, hpo_version: str = HPO_VERSION,
+                     cache_dir="data/hpo"):
+    """The HPO step's SNOMED -> HPO mapping set from one of `HPO_SOURCES`."""
+    if source == "mapping_commons":
+        return load_hpo_snomed_sssom(cache_dir)
+    if source == "obo":
+        return xrefs_to_sssom(load_hpo_obo(hpo_version, cache_dir))
+    raise ValueError(f"unknown HPO source {source!r}; one of {HPO_SOURCES}")

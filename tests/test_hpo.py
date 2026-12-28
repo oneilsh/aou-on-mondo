@@ -102,3 +102,42 @@ def test_hpo_by_code_reads_either_direction_filters_predicates_and_first_only():
     assert h.hpo_by_code(s, first_only=True) == {"42": {"HP:1"}}
     assert h.hpo_by_code(s, predicates=None)["42"] == {"HP:1", "HP:2", "HP:3"}
     assert h.hpo_by_code(s, vocabulary="ICD10CM") == {"A00": {"HP:4"}}
+
+
+# --------------------------------------------------------------------------- #
+# The mapping commons file (issue #2)                                          #
+# --------------------------------------------------------------------------- #
+import synthetic as W  # noqa: E402
+
+COMMONS_VERSION = "monarch-mapping-commons@0707f87 (2026-12-22)"
+
+
+def test_parse_commons_sssom_reads_the_pinned_format():
+    df = h.parse_commons_sssom(W.HPO_COMMONS_SSSOM)
+    assert set(df["mapping_set_version"]) == {COMMONS_VERSION}
+    assert h.hpo_by_code(df) == {"190855004": {"HP:0002917"}}
+    assert h.sssom_version(df) == COMMONS_VERSION
+
+
+def test_parse_commons_sssom_refuses_a_file_without_snomed_rows():
+    text = W.HPO_COMMONS_SSSOM.replace("SCTID:190855004", "UMLS:C0151723")
+    with pytest.raises(ValueError, match="SNOMED"):
+        h.parse_commons_sssom(text)
+
+
+def test_load_hpo_snomed_sssom_refuses_a_cached_file_with_the_wrong_checksum(tmp_path):
+    (tmp_path / "0707f87_hp-snomed-xref.sssom.tsv").write_text(W.HPO_COMMONS_SSSOM)
+    with pytest.raises(ValueError, match="sha256") as e:
+        h.load_hpo_snomed_sssom(tmp_path)
+    assert "0707f87_hp-snomed-xref.sssom.tsv" in str(e.value)
+    assert h.COMMONS_PIN["sha256"] in str(e.value)
+
+
+def test_hpo_snomed_sssom_switches_source(monkeypatch):
+    monkeypatch.setattr(h, "load_hpo_obo", lambda *a, **k: W.HPO_OBO)
+    monkeypatch.setattr(h, "load_hpo_snomed_sssom",
+                        lambda *a, **k: h.parse_commons_sssom(W.HPO_COMMONS_SSSOM))
+    assert h.sssom_version(h.hpo_snomed_sssom("obo")) == "hp/releases/2026-06-23"
+    assert h.sssom_version(h.hpo_snomed_sssom()) == COMMONS_VERSION
+    with pytest.raises(ValueError):
+        h.hpo_snomed_sssom("curated")

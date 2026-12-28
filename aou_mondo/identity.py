@@ -69,7 +69,10 @@ GUARD_VERSION = "guards-v6"
 # The shared basis with the clinical paper (AGENTS.md "Version pins"). Changing one is
 # an ADR.
 MONDO_VERSION = "2026-06-02"
-HPO_VERSION = "2026-06-23"     # the last HPO release with inline SNOMEDCT_US xrefs
+HPO_VERSION = "2026-06-23"     # the HPO hierarchy; the last release with inline SNOMEDCT_US xrefs
+# The HPO step's SNOMED xrefs: the Monarch mapping commons file, pinned by commit
+# (ADR 2026-12-28-hpo-snomed-xrefs-from-mapping-commons; `hpo.COMMONS_PIN`).
+HPO_XREF_SOURCE = "monarch-mapping-commons@0707f87 (2026-12-22)"
 CDR_VERSION = "v9"
 
 

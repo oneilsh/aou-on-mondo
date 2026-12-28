@@ -107,3 +107,18 @@ xref: UMLS:C0151723
 id: HP:0000118
 name: Phenotypic abnormality
 """
+
+# The Monarch mapping commons' `hp-snomed-xref.sssom.tsv` format (its real header lines),
+# with the one match HPO_OBO carries.
+HPO_COMMONS_SSSOM = (
+    "# curie_map:\n"
+    "#   HP: http://purl.obolibrary.org/obo/HP_\n"
+    "#   SCTID: http://purl.obolibrary.org/obo/SCTID_\n"
+    "#   oboInOwl: http://www.geneontology.org/formats/oboInOwl#\n"
+    "#   semapv: https://w3id.org/semapv/vocab/\n"
+    "# mapping_set_id: http://w3id.org/sssom/commons/monarch/mappings/hp-snomed-xref.sssom.tsv\n"
+    "# license: https://hpo.jax.org/app/license\n"
+    "# publication_date: 2026-12-22\n"
+    "subject_id\tsubject_label\tpredicate_id\tobject_id\tmapping_justification\tcomment\n"
+    "HP:0002917\tHypomagnesemia\toboInOwl:hasDbXref\tSCTID:190855004\t"
+    "semapv:UnspecifiedMatching\t\n")
