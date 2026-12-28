@@ -9,7 +9,15 @@ resolution, and the same rare-subset flags. Changes from the original:
 
 - file reads and `input()` become function arguments;
 - `networkx.descendants` becomes an identical closure (`aou_mondo.graph.descendants`);
-- an optional `restrict_mondo_ids` prefilters the node set.
+- an optional `restrict_mondo_ids` prefilters the node set;
+- **the disease filter differs on purpose since guards-v6** (`disease_nodes`,
+  `susceptibility_diseases=True`, the default): a Mondo label that Mondo classifies
+  as a human disease is kept even when Mondo also classes it as a disease
+  susceptibility. The original dropped everything under disease susceptibility, which
+  removed the whole 'hereditary neoplastic syndrome' subtree (NF1, tuberous sclerosis,
+  MEN1, Lynch, Li-Fraumeni). `susceptibility_diseases=False` is the original filter,
+  kept for comparison. This repository is the successor to that early port; the
+  divergence is ours (issue #1, ADR 2026-12-28-susceptibility-diseases-are-diseases).
 
 Ported from `charmpheno:claude/dismech-ribbon:charmpheno/charmpheno/mondo/omop_mapping.py`
 (commit f1eaa28), which is semantically identical to
@@ -24,6 +32,7 @@ from __future__ import annotations
 import pandas as pd
 
 from aou_mondo.graph import descendants as _descendants
+from aou_mondo.graph import descendants_avoiding
 
 # Mondo roots used by the original's include / exclude filters.
 HUMAN_DISEASE = "MONDO:0700096"
@@ -61,16 +70,28 @@ def disease_child_adjacency(edges_df: pd.DataFrame, nodes_df: pd.DataFrame) -> d
     return adj
 
 
-def disease_nodes(nodes_df: pd.DataFrame, child_adj: dict) -> pd.DataFrame:
-    """Disease nodes under human disease, minus susceptibility / characteristic /
-    injury / obsolete: the original's node filter."""
+def disease_nodes(nodes_df: pd.DataFrame, child_adj: dict, *,
+                  susceptibility_diseases: bool = True) -> pd.DataFrame:
+    """Disease nodes under human disease, minus obsolete ones and those under disease
+    characteristic or injury.
+
+    Disease susceptibility (guards-v6, `susceptibility_diseases=True`): a node is kept
+    when some is-a path reaches it from human disease without passing through disease
+    susceptibility. So a Mondo label that is a disease as well as a susceptibility
+    ('hereditary neoplastic syndrome' and its subtree) is kept, and a label that is only
+    a susceptibility (a susceptibility locus) stays out, whether Mondo places the
+    susceptibility root under human disease (older releases) or at the top level
+    (2026-06-02). `susceptibility_diseases=False` is mondo2omop's filter: every
+    descendant of disease susceptibility is dropped."""
     nodes = nodes_df[nodes_df["category"] == "biolink:Disease"].copy()
     nodes["name"] = nodes["name"].astype(str)
     nodes = nodes[~nodes["name"].str.contains(r"obsolete(?!$)", regex=True)]
-    keep = _descendants(child_adj, HUMAN_DISEASE)
-    drop = (_descendants(child_adj, DISEASE_SUSCEPTIBILITY)
-            | _descendants(child_adj, DISEASE_CHARACTERISTIC)
-            | _descendants(child_adj, INJURY))
+    drop = _descendants(child_adj, DISEASE_CHARACTERISTIC) | _descendants(child_adj, INJURY)
+    if susceptibility_diseases:
+        keep = descendants_avoiding(child_adj, HUMAN_DISEASE, avoid={DISEASE_SUSCEPTIBILITY})
+    else:
+        keep = _descendants(child_adj, HUMAN_DISEASE)
+        drop |= _descendants(child_adj, DISEASE_SUSCEPTIBILITY)
     return nodes[nodes["id"].isin(keep) & ~nodes["id"].isin(drop)]
 
 
@@ -101,13 +122,15 @@ def subsets_table(nodes: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def source_xrefs(*, mondo_edges_df, mondo_nodes_df, restrict_mondo_ids=None):
+def source_xrefs(*, mondo_edges_df, mondo_nodes_df, restrict_mondo_ids=None,
+                 susceptibility_diseases: bool = True):
     """(mondo_id, concept_code, vocabulary_id) `same_as` xrefs of the disease nodes.
 
     Lets a caller bound the large `concept` / `concept_relationship` reads to the codes
     the mapping can hit. (CHARMPheno name: `seed_source_xrefs`.)"""
     child_adj = disease_child_adjacency(mondo_edges_df, mondo_nodes_df)
-    nodes = disease_nodes(mondo_nodes_df, child_adj)
+    nodes = disease_nodes(mondo_nodes_df, child_adj,
+                          susceptibility_diseases=susceptibility_diseases)
     if restrict_mondo_ids is not None:
         nodes = nodes[nodes["id"].isin(restrict_mondo_ids)]
     return same_as_table(nodes).rename(columns={"id": "mondo_id"})
@@ -120,6 +143,7 @@ def build_mondo_to_omop(
     concept_df: pd.DataFrame,
     concept_relationship_df: pd.DataFrame,
     restrict_mondo_ids: set[str] | None = None,
+    susceptibility_diseases: bool = True,
 ) -> pd.DataFrame:
     """Mondo -> OMOP standard Condition concept, one row per (xref, mapping).
 
@@ -129,9 +153,11 @@ def build_mondo_to_omop(
     vocabulary_id, concept_id (the source concept), concept_name, domain_id,
     standard_concept, concept_id_1, concept_id_2, standard_concept_id,
     standard_concept_name, standard_vocabulary_id, standard_domain_id,
-    standard_concept_code, and the rare flags."""
+    standard_concept_code, and the rare flags. `susceptibility_diseases`: see
+    `disease_nodes`."""
     child_adj = disease_child_adjacency(mondo_edges_df, mondo_nodes_df)
-    nodes = disease_nodes(mondo_nodes_df, child_adj)
+    nodes = disease_nodes(mondo_nodes_df, child_adj,
+                          susceptibility_diseases=susceptibility_diseases)
     if restrict_mondo_ids is not None:
         nodes = nodes[nodes["id"].isin(restrict_mondo_ids)]
 

@@ -42,13 +42,29 @@ guards-v5 (2026-12-15): the most-specific guard is ON by default (`Guards.most_s
     CDR v9 it touches 44 OHDSI standard concepts at step 2 and no source code (experiment
     2026-12-15-2149-mapping-stats, run 2). `GUARD_SETTINGS["guards_v4_equivalent"]`
     reproduces v4.
+guards-v6 (2026-12-28): the disease filter keeps Mondo labels that are human diseases as
+    well as disease susceptibilities (`Guards.susceptibility_diseases`,
+    `omop_mapping.disease_nodes`): a label is kept when an is-a path reaches it from
+    human disease without passing through disease susceptibility. mondo2omop's filter
+    dropped every descendant of disease susceptibility, and with it the whole
+    'hereditary neoplastic syndrome' subtree (NF1, tuberous sclerosis, MEN1, Lynch,
+    Li-Fraumeni). On Mondo 2026-06-02, 289 Mondo labels return, 64 with a SNOMED or
+    ICD-10-CM `same_as`; labels that are only susceptibilities, and injury, stay out.
+    Two curated entries for links the returning labels exposed (experiment
+    2026-12-28-1647-susceptibility-diseases): EXCLUDED_MAPS_TO 'fibromatosis multiple
+    non ossifying' -> SCTID 715432009 -> 377252 'Neurofibromatosis type 1' (a
+    non-standard SNOMED code; NF1 diagnoses were labelled with it), and
+    EXCLUDED_MONDO_XREFS 'goiter, multinodular 1, ...' -> SCTID 267369002 'Simple
+    goiter'. `link_review` now lets the curated lists win over `declared`.
+    Issue #1; ADR 2026-12-28-susceptibility-diseases-are-diseases.
+    `GUARD_SETTINGS["guards_v5_equivalent"]` reproduces v5.
 """
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 
 PACKAGE_VERSION = "0.1.0"
-GUARD_VERSION = "guards-v5"
+GUARD_VERSION = "guards-v6"
 
 # The shared basis with the clinical paper (AGENTS.md "Version pins"). Changing one is
 # an ADR.

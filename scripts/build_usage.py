@@ -25,6 +25,11 @@ And in --out:
                                         embedded, for triage on the workbench
   strategies.json                       (several strategies) figures side by side
 
+`--focus-terms MONDO:...,...` prints, per strategy, each Mondo label's links, the OHDSI
+standard concepts it shares with other labels, and its published count (`[focus]`); with
+strategies aou_mondo and aou_mondo_v5, `[returned]` lines list the Mondo labels guards-v6
+brought back (issue #1). Console only: the focus lines carry concept names.
+
 `--guards off` alone is phase 1's equivalence configuration (handoff step 3).
 
 Usually run through the experiment runner (`make aou-run SLUG=<slug>`), which passes
@@ -49,7 +54,8 @@ from aou_mondo.build import GUARD_SETTINGS, GUARDS_OFF, Guards, build_mapping  #
 from aou_mondo.identity import HPO_VERSION, MONDO_VERSION  # noqa: E402
 from aou_mondo.ladder import COUNT_SPACES  # noqa: E402
 from aou_mondo.ontology import load_mondo  # noqa: E402
-from aou_mondo.usage_run import HpoAxis, run_usage  # noqa: E402
+from aou_mondo.usage_run import (HpoAxis, focus_lines, returned_lines,  # noqa: E402
+                                 run_usage)
 
 # CHARMPheno exp 0120 run 2 (charmpheno:main:docs/experiments/0120-mondo-usage-provenance-
 # split.md), as quoted in the handoff §2a, plus the mapping-side stats of the payload it
@@ -66,14 +72,17 @@ REFERENCE_0120 = {"cdr": "R2024Q3R8",
 
 # The link sets the dashboard compares (spec "A link set (strategy)").
 STRATEGIES = {"aou_mondo": Guards(), "aou_mondo_guards_off": GUARDS_OFF,
-              "aou_mondo_v2": GUARD_SETTINGS["guards_v2_equivalent"]}
+              "aou_mondo_v2": GUARD_SETTINGS["guards_v2_equivalent"],
+              # guards-v5: mondo2omop's disease filter, before guards-v6 (issue #1)
+              "aou_mondo_v5": GUARD_SETTINGS["guards_v5_equivalent"]}
 
 _FLAGS = ("hpo_first_only",)
 _KNOWN = {"out_dir": "out", "cdr": "cdr", "billing": "billing", "guards": "guards",
           "mondo_version": "mondo_version", "mondo_cache": "mondo_cache",
           "hpo_version": "hpo_version", "hpo_first_only": "hpo_first_only",
           "compare_to": "compare_to", "sample_pct": "sample_pct", "max_gb": "max_gb",
-          "timeout_min": "timeout_min", "strategies": "strategies"}
+          "timeout_min": "timeout_min", "strategies": "strategies",
+          "focus_terms": "focus_terms"}
 
 
 def config_argv(path) -> list[str]:
@@ -139,6 +148,9 @@ def main(argv=None) -> int:
     ap.add_argument("--hpo-first-only", action="store_true",
                     help="one HPO term per SNOMED code (reproduces charmpheno:main exp 0120)")
     ap.add_argument("--compare-to", choices=["none", "0120"], default="none")
+    ap.add_argument("--focus-terms", default=None,
+                    help="comma-separated Mondo ids: print each one's links, shared OHDSI "
+                         "standard concepts and published count per strategy ([focus])")
     ap.add_argument("--sample-pct", type=int, default=0,
                     help="count about this percent of persons (a trial run; 0 = all)")
     ap.add_argument("--max-gb", type=float, default=200.0,
@@ -235,6 +247,18 @@ def main(argv=None) -> int:
                                                         ensure_ascii=False) + "\n")
         for name, st in cmp.items():
             print(f"[strategy] {name}: " + json.dumps(st, ensure_ascii=False))
+
+    # --- focus terms and the labels guards-v6 brought back (issue #1) ----------------
+    nodes_of = {n: r.payloads["mondo_usage.json"]["nodes"] for n, (_b, r) in done.items()}
+    if a.focus_terms:
+        terms = [x.strip() for x in a.focus_terms.split(",") if x.strip()]
+        for name, (b, _r) in done.items():
+            for line in focus_lines(name, b, nodes_of[name], terms, mondo.label_of):
+                print(line)
+    if "aou_mondo" in done and "aou_mondo_v5" in done:
+        for line in returned_lines("aou_mondo", done["aou_mondo"][0], nodes_of["aou_mondo"],
+                                   "aou_mondo_v5", done["aou_mondo_v5"][0], mondo.label_of):
+            print(line)
 
     if a.compare_to == "0120":
         eq = {"reference_0120": REFERENCE_0120, "ours": first_run.equivalence}

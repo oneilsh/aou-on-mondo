@@ -52,7 +52,7 @@ def test_build_usage_writes_safe_payloads(monkeypatch, tmp_path, capsys):
     sv = m["meta"]["survey"]
     assert sv["persons_climbed"] == "≤20" and sv["persons_source_exact"] == "≤20"
     assert sv["hpo"]["drop"]["mass"] == "≤20" and sv["hpo"]["drop"]["concepts"] == 2
-    assert m["meta"]["identity"]["guards"] == []
+    assert m["meta"]["identity"]["guards"] == ["susceptibility_diseases"]
     assert {n["id"] for n in h["nodes"]} >= {"HP:0002917"}
     eq = json.loads((tmp_path / "equivalence.json").read_text())
     assert eq["ours"]["catalog_entries_by_step"] == {"1": 2, "2": 1, "4": 2}
@@ -91,7 +91,7 @@ def test_build_usage_counts_strategies_and_writes_the_review_queue(monkeypatch, 
                              "diagnoses": 10}
     st = json.loads((tmp_path / "strategies.json").read_text())
     assert set(st) == {"aou_mondo", "aou_mondo_guards_off", "aou_mondo_v2"}
-    assert st["aou_mondo_guards_off"]["guards"] == []
+    assert st["aou_mondo_guards_off"]["guards"] == ["susceptibility_diseases"]
     out = capsys.readouterr().out
     assert "[review] 1 flagged link rows: near/pending 1" in out
     page = (tmp_path / "review.html").read_text()
@@ -109,3 +109,23 @@ def test_build_usage_counts_strategies_and_writes_the_review_queue(monkeypatch, 
     assert row["unrelated"] and len(row["unrelated"]) == row["n_unrelated"]
     assert '<script id="mondo-data" type="application/json">{' in page
     assert "[strategy] aou_mondo_v2:" in out
+
+
+def test_focus_terms_and_the_v5_strategy(monkeypatch, tmp_path, capsys):
+    """guards-v6 experiment: the v5 strategy counts beside the release, and --focus-terms
+    prints a Mondo label's links, the OHDSI standard concepts it shares with other labels,
+    and its published count (a sum of published cells) per strategy."""
+    mod = _script(monkeypatch)
+    assert mod.main(["--out", str(tmp_path), "--hpo-first-only", "--strategies",
+                     "aou_mondo,aou_mondo_v5", "--focus-terms", f"{W.PPCM},MONDO:NOPE"]) == 0
+    st = json.loads((tmp_path / "strategies.json").read_text())
+    assert "susceptibility_diseases" not in st["aou_mondo_v5"]["guards"]
+    out = capsys.readouterr().out
+    focus = [ln for ln in out.splitlines() if ln.startswith("[focus]")]
+    assert any(ln.startswith(f"[focus] aou_mondo {W.PPCM} ") and "count=" in ln
+               for ln in focus)
+    assert any(f"[focus] aou_mondo_v5 {W.PPCM} " in ln for ln in focus)
+    assert any("link ICD10CM O90.3" in ln for ln in focus)
+    assert any("MONDO:NOPE" in ln and "not a disease node" in ln for ln in focus)
+    # the synthetic world has no susceptibility layout: nothing returns
+    assert "[returned] aou_mondo vs aou_mondo_v5: 0 Mondo labels" in out

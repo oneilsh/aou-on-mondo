@@ -58,6 +58,7 @@ def test_curated_xref_exclusion_and_snomed_suspects():
     assert ("MONDO:0008559", "SNOMED", "111293003") in EXCLUDED_MONDO_XREFS
     assert ("MONDO:0005754", "SNOMED", "352818000") in EXCLUDED_MONDO_XREFS
     assert ("MONDO:0007399", "SNOMED", "57219006") in EXCLUDED_MONDO_XREFS
+    assert ("MONDO:0007681", "SNOMED", "267369002") in EXCLUDED_MONDO_XREFS
     df = pd.DataFrame({"mondo_id": ["MONDO:0008559", "MONDO:0008559", "MONDO:0002305"],
                        "vocabulary_id": ["SNOMED", "ICD10CM", "SNOMED"],
                        "concept_code": ["111293003", "D68.59", "234467004"]})
@@ -71,11 +72,14 @@ def test_curated_xref_exclusion_and_snomed_suspects():
 
 def test_curated_maps_to_lists_are_well_formed_and_disjoint():
     from aou_mondo.guards import EXCLUDED_MAPS_TO, REVIEWED_KEEP_MAPS_TO
-    assert len(EXCLUDED_MAPS_TO) == 18 and len(REVIEWED_KEEP_MAPS_TO) == 6
+    assert len(EXCLUDED_MAPS_TO) == 19 and len(REVIEWED_KEEP_MAPS_TO) == 6
     assert not EXCLUDED_MAPS_TO & REVIEWED_KEEP_MAPS_TO
+    # a SNOMED xref is curated in EXCLUDED_MONDO_XREFS, unless its code is non-standard
+    # and OMOP maps it on (a 'Maps to' hop, like an ICD code's): one such entry
+    snomed_hops = {("MONDO:0023154", "SNOMED", "715432009", 377252)}
     for m, v, c, t in EXCLUDED_MAPS_TO | REVIEWED_KEEP_MAPS_TO:
-        assert m.startswith("MONDO:") and v == "ICD10CM" and isinstance(t, int)
-        assert v != "SNOMED"          # SNOMED xrefs are curated in EXCLUDED_MONDO_XREFS
+        assert m.startswith("MONDO:") and isinstance(t, int)
+        assert v == "ICD10CM" or (m, v, c, t) in snomed_hops
     # the motivating case: gastrointestinal tularemia -> Disorder of GI tract
     assert ("MONDO:0001916", "ICD10CM", "A21.3", 4000610) in EXCLUDED_MAPS_TO
 
@@ -94,3 +98,11 @@ def test_drop_excluded_maps_to_and_link_review():
     assert link_review("M:2", "ICD10CM", "B2", 20, excluded=bad,
                        kept={("M:2", "ICD10CM", "B2", 20)}) == "kept"
     assert link_review("M:2", "ICD10CM", "B2", 21, excluded=bad, kept=set()) == "pending"
+
+
+def test_link_review_curated_lists_win_over_declared():
+    from aou_mondo.guards import link_review
+    assert link_review("MONDO:0023154", "SNOMED", "715432009", 377252) == "excluded"
+    assert link_review("MONDO:0018975", "SNOMED", "92824003", 377252) == "declared"
+    assert link_review("MONDO:0001916", "ICD10CM", "A21.3", 4000610) == "excluded"
+    assert link_review("MONDO:X", "ICD10CM", "Z99", 1) == "pending"

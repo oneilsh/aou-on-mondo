@@ -63,6 +63,13 @@ EXCLUDED_MONDO_XREFS = frozenset({
     # 'TWIST1-related craniosynostosis' -> SCTID 57219006, standard 4210998
     # 'Craniosynostosis syndrome' (43 unrelated Mondo terms under it).
     ("MONDO:0007399", "SNOMED", "57219006"),
+    # guards-v6, reviewed 2026-12-28 (experiment 2026-12-28-1647-susceptibility-diseases,
+    # issue #1): 'goiter, multinodular 1, with or without Sertoli-Leydig cell tumors', a
+    # rare DICER1-related familial form, -> SCTID 267369002 'Simple goiter' (standard
+    # 141825), a common condition. Returned with the hereditary neoplastic syndrome
+    # subtree and took every simple goiter diagnosis; its Mondo parent 'multinodular
+    # goiter' has its own code (SCTID 237570007). Report to Mondo.
+    ("MONDO:0007681", "SNOMED", "267369002"),
 })
 
 
@@ -92,7 +99,7 @@ HIERARCHY_NEAR_FLOOR = 3
 # concept through its own SNOMED xref). Reviewed by concept name with the maintainer,
 # not by expert curation. Record: docs/reports/2026-12-14-hierarchy-drop-review.md;
 # experiment 2026-12-14-guards-one-at-a-time; ADR 2026-12-14-hierarchy-test-flags-not-drops.
-# Each entry: Mondo term | ICD-10-CM name | standard target, and why.
+# Each entry: Mondo term | source code name | standard target, and why.
 EXCLUDED_MAPS_TO = frozenset({
     # lymphocytic colitis | Lymphocytic colitis | Colitis: subtype -> class
     ("MONDO:0000704", "ICD10CM", "K52.832", 4272488),
@@ -145,6 +152,15 @@ EXCLUDED_MAPS_TO = frozenset({
     #   Diabetes mellitus: broad class. The xref itself is loose (E13 is a catch-all):
     #   report to Mondo.
     ("MONDO:7770003", "ICD10CM", "E13", 201820),
+    # guards-v6, reviewed 2026-12-28 (experiment 2026-12-28-1647-susceptibility-diseases,
+    # issue #1). The one SNOMED entry: the source code is a NON-standard SNOMED concept,
+    # so its link has a 'Maps to' hop like an ICD code's.
+    # fibromatosis multiple non ossifying | Multiple non-ossifying fibromatosis (SCTID
+    #   715432009, concept 37395851, not standard) | Neurofibromatosis type 1: OMOP folds
+    #   the disorder into NF1, so every NF1 diagnosis was labelled with it (reported from
+    #   the CHARMPheno dashboard). The xref is right, so the code keeps its source-exact
+    #   link.
+    ("MONDO:0023154", "SNOMED", "715432009", 377252),
 })
 
 # Links the hierarchy test flags that were reviewed and KEPT: the target is the disease's
@@ -179,13 +195,16 @@ def drop_excluded_maps_to(mapping_df, excluded=EXCLUDED_MAPS_TO):
 
 def link_review(mondo_id, vocabulary_id, concept_code, standard_concept_id, *,
                 excluded=EXCLUDED_MAPS_TO, kept=REVIEWED_KEEP_MAPS_TO) -> str:
-    """The review state of one flagged link: `declared` (a SNOMED `same_as`: Mondo's own
-    equivalent, reviewed only through `EXCLUDED_MONDO_XREFS`), `excluded`, `kept`, or
-    `pending`."""
-    if str(vocabulary_id) == "SNOMED":
-        return "declared"
+    """The review state of one flagged link: `excluded` or `kept` when a curated list
+    names it; else `declared` for a SNOMED `same_as` (Mondo's own equivalent, reviewed
+    through `EXCLUDED_MONDO_XREFS`, or through `EXCLUDED_MAPS_TO` when the SNOMED code is
+    non-standard and OMOP maps it on); else `pending`."""
     k = maps_to_key(mondo_id, vocabulary_id, concept_code, standard_concept_id)
-    return "excluded" if k in excluded else "kept" if k in kept else "pending"
+    if k in excluded:
+        return "excluded"
+    if k in kept:
+        return "kept"
+    return "declared" if str(vocabulary_id) == "SNOMED" else "pending"
 
 
 def unrelated_counts(pairs, subsumed_terms, parent_adj) -> dict:

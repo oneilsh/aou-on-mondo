@@ -346,3 +346,67 @@ def _hpo_probe(hpo, vocab, ladder, persons_by_std, label_of) -> dict:
     ex.sort(key=lambda t: -t[0])
     return {"hpo_snomed_terms": len(hpo.by_snomed), "climb": agg["climb"],
             "drop": agg["drop"], "examples": [e for _, e in ex[:8]]}
+
+
+# --------------------------------------------------------------------------- #
+# Diagnostics for one Mondo label across strategies (guards-v6 experiment)     #
+# --------------------------------------------------------------------------- #
+def focus_lines(name: str, build, nodes: list, term_ids, label_of: dict) -> list[str]:
+    """`[focus]` lines for each Mondo label in `term_ids` under one strategy: its state
+    and published count (from the payload `nodes`, so a sum of published cells), its
+    source codes by step, its exact links (the source code Mondo lists, the OHDSI
+    standard concept it reaches and that concept's name), and the other Mondo labels
+    that share each standard concept at the standard-exact step.
+
+    Concept names are printed for the workbench console only (SNOMED CT text is
+    licensed); nothing here is written to a published file."""
+    node = {nd["id"]: nd for nd in nodes}
+    sx = build.source_xrefs
+    mp = build.mapping
+    lines = []
+    for tid in term_ids:
+        tid = str(tid)
+        lab = label_of.get(tid, "?")
+        if tid not in set(sx["mondo_id"].astype(str)) and tid not in node:
+            lines.append(f"[focus] {name} {tid} {lab}: not a disease node with a code in "
+                         "the vocabulary under this strategy")
+            continue
+        nd = node.get(tid, {})
+        steps = Counter(int(c.get("step") or 0) for c in nd.get("source_codes") or [])
+        lines.append(f"[focus] {name} {tid} {lab}: state={nd.get('state', 'absent')} "
+                     f"count={nd.get('count')} source_codes={nd.get('n_source_codes', 0)} "
+                     f"by_step={dict(sorted(steps.items()))}")
+        mine = sx[sx["mondo_id"].astype(str) == tid]
+        rows = mp[mp["mondo_id"].astype(str) == tid]
+        for v, code, cid in zip(mine["vocabulary_id"], mine["concept_code"],
+                                mine["concept_id"]):
+            hit = rows[rows["concept_id"].astype(int) == int(cid)]
+            if hit.empty:
+                lines.append(f"[focus]   link {v} {code} (concept {int(cid)}) -> no standard "
+                             "Condition concept kept")
+            for sc, sn in zip(hit["standard_concept_id"], hit["standard_concept_name"]):
+                others = sorted(set(build.ladder.standard_exact.get(int(sc), ())) - {tid})
+                lines.append(
+                    f"[focus]   link {v} {code} (concept {int(cid)}) -> standard {int(sc)} "
+                    f"'{sn}'; shared with: "
+                    + (", ".join(f"{o} {label_of.get(o, '?')}" for o in others) or "none"))
+    return lines
+
+
+def returned_lines(name: str, build, nodes: list, base_name: str, base_build,
+                   label_of: dict, top: int = 40) -> list[str]:
+    """`[returned]` lines: the Mondo labels with a code in the vocabulary under `build`
+    but not under `base_build` (guards-v6 against v5: the labels the disease filter
+    brought back), by payload state, and the reported ones with their published
+    counts, largest first."""
+    ids = (set(build.source_xrefs["mondo_id"].astype(str))
+           - set(base_build.source_xrefs["mondo_id"].astype(str)))
+    node = {nd["id"]: nd for nd in nodes}
+    states = Counter(node.get(i, {}).get("state", "absent") for i in ids)
+    lines = [f"[returned] {name} vs {base_name}: {len(ids)} Mondo labels with a code in "
+             f"the vocabulary; by state {dict(sorted(states.items()))}"]
+    rep = sorted((i for i in ids if node.get(i, {}).get("state") == "reported"),
+                 key=lambda i: (-(node[i].get("count") or 0), i))
+    for i in rep[:top]:
+        lines.append(f"[returned]   {i} {label_of.get(i, '?')}: count={node[i].get('count')}")
+    return lines

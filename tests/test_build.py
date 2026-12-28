@@ -131,12 +131,18 @@ def test_all_guards_on_and_the_climb_ties():
     assert b.ladder.climb_via[W.C_SKIN_TIE] == (1, [W.C_SKIN, W.C_PYO])
     assert set(b.guard_log["guard"]) == {"excluded_xrefs", "multimap"}
     assert b.identity.guards == ("excluded_xrefs", "hierarchy-flag@3", "excluded_maps_to",
-                                 "multimap", "subtype_capture", "most_specific")
+                                 "multimap", "subtype_capture", "most_specific",
+                                 "susceptibility_diseases")
     assert Guards().names() == ("excluded_xrefs", "hierarchy-flag", "excluded_maps_to",
-                                "multimap", "subtype_capture", "most_specific")
+                                "multimap", "subtype_capture", "most_specific",
+                                "susceptibility_diseases")
     assert Guards(hierarchy_mode="drop", excluded_maps_to=False,
-                  subtype_capture=False, most_specific=False).names() == (
+                  subtype_capture=False, most_specific=False,
+                  susceptibility_diseases=False).names() == (
         "excluded_xrefs", "hierarchy-drop", "multimap")
+    # guards off still keeps the guards-v6 disease filter: it sets which Mondo labels the
+    # mapping may reach, it is not a drop
+    assert GUARDS_OFF.names() == ("susceptibility_diseases",)
 
 
 def test_source_exact_claims_a_decomposed_icd_record():
@@ -171,7 +177,7 @@ def test_identity_records_versions_and_switches():
     i = b.identity
     assert (i.mondo_version, i.omop_vocabulary_version) == ("synthetic", "v-synthetic")
     assert i.rungs == ("standard_exact", "climb")
-    assert "guards=guards-v5" in i.key() and "hpo=none" in i.key()
+    assert "guards=guards-v6" in i.key() and "hpo=none" in i.key()
     src, std = b.ladder.tables()
     assert len(src) == 0 and set(std["step"]) == {2, 4}
 
@@ -216,3 +222,25 @@ def test_mapping_stats_counts_codes_that_reach_several_terms():
     # the tie reduction keeps only the most specific term: no climbed code keeps a
     # term together with its ancestor, so every multi-term climb is unrelated
     assert m4["to_2plus_terms"] == m4["to_2plus_unrelated_terms"]
+
+
+def test_susceptibility_switch_reaches_both_exact_steps(monkeypatch):
+    """guards-v6: `Guards.susceptibility_diseases` sets the disease filter of the
+    source-exact xrefs and of the mondo2omop rows alike."""
+    import aou_mondo.build as B
+    seen = []
+    real_sx, real_m = B.source_xrefs, B.build_mondo_to_omop
+
+    def sx(**kw):
+        seen.append(("source_xrefs", kw["susceptibility_diseases"]))
+        return real_sx(**kw)
+
+    def bm(**kw):
+        seen.append(("mondo2omop", kw["susceptibility_diseases"]))
+        return real_m(**kw)
+    monkeypatch.setattr(B, "source_xrefs", sx)
+    monkeypatch.setattr(B, "build_mondo_to_omop", bm)
+    _build()
+    _build(Guards(susceptibility_diseases=False))
+    assert seen == [("source_xrefs", True), ("mondo2omop", True),
+                    ("source_xrefs", False), ("mondo2omop", False)]

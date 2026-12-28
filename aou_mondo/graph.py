@@ -22,6 +22,23 @@ def descendants(child_adj: dict, root) -> set:
     return seen
 
 
+def descendants_avoiding(child_adj: dict, root, avoid) -> set:
+    """Proper descendants of `root` reachable by a path that never enters a node in
+    `avoid` (those nodes, and whatever lies only below them, are left out). Added in
+    this package, not copied: the guards-v6 disease filter
+    (`omop_mapping.disease_nodes`)."""
+    avoid = set(avoid)
+    seen: set = set()
+    stack = [c for c in child_adj.get(root, ()) if c not in avoid]
+    while stack:
+        node = stack.pop()
+        if node in seen:
+            continue
+        seen.add(node)
+        stack.extend(c for c in child_adj.get(node, ()) if c not in avoid)
+    return seen
+
+
 def parent_adjacency(child_adj: dict) -> dict:
     """`{child: [parents]}` from `{parent: [children]}`. Parents are deduped and sorted
     so every downstream walk is deterministic."""

@@ -30,3 +30,6 @@ the old reasoning readable as the historical record. Cross-reference by filename
 - [2026-12-14-hierarchy-test-flags-not-drops](2026-12-14-hierarchy-test-flags-not-drops.md):
   the hierarchy test flags links for review; curated `EXCLUDED_MAPS_TO` /
   `REVIEWED_KEEP_MAPS_TO` lists do the dropping (guards-v3).
+- [2026-12-28-susceptibility-diseases-are-diseases](2026-12-28-susceptibility-diseases-are-diseases.md):
+  a Mondo label that is a human disease as well as a disease susceptibility is kept
+  (hereditary tumour syndromes); susceptibility-only labels stay out (guards-v6).
