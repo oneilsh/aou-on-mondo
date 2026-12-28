@@ -42,7 +42,7 @@ def main(argv=None) -> int:
                                               c.concept_name) if v in ("ICD10CM", "ICD9CM")}
     files, report = export_sssom(
         b, identities, icd_names,
-        vocab.condition_isa_edges().itertuples(index=False, name=None),
+        vocab.snomed_isa_edges().itertuples(index=False, name=None),
         mondo.label_of, dict(zip(hpo.subject_id, hpo.subject_label)),
         mondo_version=mondo.version, release_tag="synthetic-sample",
         mapping_date="2026-12-28")

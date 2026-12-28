@@ -61,13 +61,16 @@ class VocabSource(Protocol):
         """(concept_id, concept_name) for the given ids. Licensed text (SNOMED CT):
         only for the workbench-only review.html, never for a published file."""
 
-    def standard_condition_concepts(self) -> pd.DataFrame:
-        """(concept_id, vocabulary_id, concept_code) of every standard Condition concept:
-        the SSSOM export's subject identities (no parameters, so no request-size limit)."""
+    def export_concepts(self) -> pd.DataFrame:
+        """(concept_id, vocabulary_id, concept_code) of every standard Condition concept and
+        every standard SNOMED concept: the SSSOM export's identities for subjects and climb
+        chains (no parameters, so no request-size limit)."""
 
-    def condition_isa_edges(self) -> pd.DataFrame:
-        """Every `Is a` edge (concept_id_1 = child, concept_id_2 = parent) between two
-        standard Condition concepts: the SSSOM export's climb chains."""
+    def snomed_isa_edges(self) -> pd.DataFrame:
+        """Every valid (`invalid_reason` null) `Is a` edge (concept_id_1 = child,
+        concept_id_2 = parent) between two standard SNOMED concepts, in any domain: the
+        SSSOM export's climb chains. `concept_ancestor`, which sets the climb, is built
+        from valid edges and does not stop at the Condition domain."""
 
     def climb_structure(self, pairs) -> tuple[pd.DataFrame, pd.DataFrame]:
         """The vocabulary structure for the climb chains of `pairs` (`(std, term, anc,
@@ -157,21 +160,22 @@ class FrameVocab:
         c = self._c
         return c[c["concept_id"].isin(ids)][["concept_id", "concept_name"]]
 
-    def _standard_condition_ids(self):
+    def export_concepts(self):
         c = self._c
-        return set(c.loc[(c["standard_concept"] == "S")
-                         & (c["domain_id"] == "Condition"), "concept_id"].astype(int))
-
-    def standard_condition_concepts(self):
-        c = self._c
-        return c[c["concept_id"].isin(self._standard_condition_ids())][
-            ["concept_id", "vocabulary_id", "concept_code"]].reset_index(drop=True)
-
-    def condition_isa_edges(self):
-        ids, cr = self._standard_condition_ids(), self._cr
-        return cr[(cr["relationship_id"] == "Is a") & cr["concept_id_1"].isin(ids)
-                  & cr["concept_id_2"].isin(ids)][["concept_id_1", "concept_id_2"]] \
+        keep = (c["standard_concept"] == "S") & ((c["domain_id"] == "Condition")
+                                                  | (c["vocabulary_id"] == "SNOMED"))
+        return c[keep][["concept_id", "vocabulary_id", "concept_code"]] \
             .reset_index(drop=True)
+
+    def snomed_isa_edges(self):
+        c, cr = self._c, self._cr
+        ids = set(c.loc[(c["standard_concept"] == "S") & (c["vocabulary_id"] == "SNOMED"),
+                        "concept_id"].astype(int))
+        keep = (cr["relationship_id"] == "Is a") & cr["concept_id_1"].isin(ids) \
+            & cr["concept_id_2"].isin(ids)
+        if "invalid_reason" in cr.columns:
+            keep &= cr["invalid_reason"].isna()
+        return cr[keep][["concept_id_1", "concept_id_2"]].reset_index(drop=True)
 
     def climb_structure(self, pairs):
         pairs = list(pairs)
@@ -294,20 +298,21 @@ class BigQueryVocab:
                          f"{(dry.total_bytes_processed or 0) / 1e9:.2f} GB\n")
         return self.client.query(sql).to_dataframe()
 
-    def standard_condition_concepts(self):
-        return self._dry_run_then_query("standard_condition_concepts", f"""
+    def export_concepts(self):
+        return self._dry_run_then_query("export_concepts", f"""
             SELECT concept_id, vocabulary_id, concept_code FROM `{self.cdr}.concept`
-            WHERE standard_concept = 'S' AND domain_id = 'Condition'""")
+            WHERE standard_concept = 'S'
+              AND (domain_id = 'Condition' OR vocabulary_id = 'SNOMED')""")
 
-    def condition_isa_edges(self):
-        return self._dry_run_then_query("condition_isa_edges", f"""
+    def snomed_isa_edges(self):
+        return self._dry_run_then_query("snomed_isa_edges", f"""
             WITH c AS (SELECT concept_id FROM `{self.cdr}.concept`
-                       WHERE standard_concept = 'S' AND domain_id = 'Condition')
+                       WHERE standard_concept = 'S' AND vocabulary_id = 'SNOMED')
             SELECT DISTINCT cr.concept_id_1, cr.concept_id_2
             FROM `{self.cdr}.concept_relationship` cr
             JOIN c c1 ON cr.concept_id_1 = c1.concept_id
             JOIN c c2 ON cr.concept_id_2 = c2.concept_id
-            WHERE cr.relationship_id = 'Is a'""")
+            WHERE cr.relationship_id = 'Is a' AND cr.invalid_reason IS NULL""")
 
     def climb_structure(self, pairs):
         pairs = list(pairs)

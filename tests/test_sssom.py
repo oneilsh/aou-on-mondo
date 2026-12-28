@@ -47,15 +47,33 @@ def test_the_anchor_carries_the_rows_mondo_label():
     assert chains[(10, "MONDO:2")].anchor == 30
 
 
-def test_frame_vocab_condition_isa_edges_and_concepts():
+def test_frame_vocab_export_isa_edges_and_concepts():
     v = W.vocab()
-    e = v.condition_isa_edges()
+    e = v.snomed_isa_edges()
     assert (W.C_SKIN_TIE, W.C_PYO) in set(zip(e.concept_id_1, e.concept_id_2))
     assert set(e.columns) == {"concept_id_1", "concept_id_2"}
-    c = v.standard_condition_concepts()
+    c = v.export_concepts()
     assert set(c.concept_id) >= {W.C_PPCM, W.C_HYPOMG}
     assert W.I_O903 not in set(c.concept_id)
     assert list(c.columns) == ["concept_id", "vocabulary_id", "concept_code"]
+
+
+def test_isa_edges_skip_deprecated_rows_and_keep_standard_snomed_outside_conditions():
+    import pandas as pd
+    from aou_mondo.vocab import FrameVocab
+    concept, cr, ca = W.vocab_frames()
+    concept = pd.concat([concept, pd.DataFrame(
+        [(9900, "concept 9900", "SNOMED", "Observation", "s9900", "S")],
+        columns=concept.columns)], ignore_index=True)
+    cr = pd.concat([cr.assign(invalid_reason=None), pd.DataFrame(
+        [(W.C_GEST, W.C_PPCM, "Is a", "D"), (W.C_DVT, 9900, "Is a", None)],
+        columns=["concept_id_1", "concept_id_2", "relationship_id", "invalid_reason"])],
+        ignore_index=True)
+    v = FrameVocab(concept, cr, ca)
+    e = set(zip(v.snomed_isa_edges().concept_id_1, v.snomed_isa_edges().concept_id_2))
+    assert (W.C_GEST, W.C_PPCM) not in e          # deprecated: concept_ancestor ignores it
+    assert (W.C_DVT, 9900) in e                   # a standard SNOMED Observation concept
+    assert 9900 in set(v.export_concepts().concept_id)
 
 
 # --------------------------------------------------------------------------- #
@@ -153,7 +171,7 @@ def test_hpo_row():
 
 def _climb():
     b, ident, _, labels, _ = _world()
-    return S.climb_rows(b, ident, S.climb_chains(b.ladder, W.vocab().condition_isa_edges()
+    return S.climb_rows(b, ident, S.climb_chains(b.ladder, W.vocab().snomed_isa_edges()
                                                  .itertuples(index=False, name=None)),
                         labels)
 
@@ -228,7 +246,7 @@ from aou_mondo.hpo import read_sssom_tsv  # noqa: E402
 def exported(release_tag="t"):
     b, ident, icd, labels, hpo_labels = _world()
     files, report = S.export_sssom(
-        b, ident, icd, W.vocab().condition_isa_edges().itertuples(index=False, name=None),
+        b, ident, icd, W.vocab().snomed_isa_edges().itertuples(index=False, name=None),
         labels, hpo_labels, mondo_version="2026-06-02", release_tag=release_tag,
         mapping_date="2026-12-28")
     return b, files, report

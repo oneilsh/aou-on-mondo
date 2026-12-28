@@ -180,6 +180,11 @@ def main(argv=None) -> int:
         plan = [("aou_mondo" if a.guards == "on" else f"guards_{a.guards}", g, False)]
     vocab = make_vocab(a.cdr, a.billing)
     mondo = load_mondo(a.mondo_version, a.mondo_cache)
+    if a.compare_to == "0120" and a.hpo_source != "obo":
+        # exp 0120 read the hp.obo xrefs; the default source changed with issue #2
+        print("[build] --compare-to 0120: HPO xrefs from hp.obo (as exp 0120), not "
+              f"{a.hpo_source}")
+        a.hpo_source = "obo"
     sssom, hpo = load_hpo(a.hpo_version, a.hpo_source)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)

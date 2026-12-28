@@ -78,8 +78,8 @@ def write_sssom_files(b, vocab, mondo, hpo, a, d: Path):
     from aou_mondo import guards as G
     from aou_mondo.sssom import LABELLED_VOCABULARIES, export_sssom, write_sssom
     lad = b.ladder
-    isa = vocab.condition_isa_edges()
-    cond = vocab.standard_condition_concepts()
+    isa = vocab.snomed_isa_edges()
+    cond = vocab.export_concepts()
     identities = {int(i): (str(v), str(k)) for i, v, k in
                   zip(cond["concept_id"], cond["vocabulary_id"], cond["concept_code"])}
     need = (set(lad.source_exact) | set(lad.standard_exact) | set(lad.hpo_exact)

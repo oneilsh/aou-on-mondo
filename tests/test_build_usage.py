@@ -131,3 +131,15 @@ def test_focus_terms_and_the_v5_strategy(monkeypatch, tmp_path, capsys):
     assert any("MONDO:NOPE" in ln and "not a disease node" in ln for ln in focus)
     # the synthetic world has no susceptibility layout: nothing returns
     assert "[returned] aou_mondo vs aou_mondo_v5: 0 Mondo labels" in out
+
+
+def test_compare_to_0120_uses_the_hp_obo_xrefs(monkeypatch, tmp_path, capsys):
+    mod = _script(monkeypatch)
+    import aou_mondo.hpo
+
+    def refuse(*a, **k):
+        raise AssertionError("exp 0120 used the hp.obo xrefs, not the mapping commons")
+    monkeypatch.setattr(aou_mondo.hpo, "load_hpo_snomed_sssom", refuse)
+    assert mod.main(["--out", str(tmp_path), "--guards", "off", "--hpo-first-only",
+                     "--compare-to", "0120"]) == 0
+    assert "--compare-to 0120: HPO xrefs from hp.obo" in capsys.readouterr().out
