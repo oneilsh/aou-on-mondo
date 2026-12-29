@@ -56,6 +56,7 @@ button{font-family:inherit;cursor:pointer}
 .mono{font-family:var(--mono)}
 mark{background:color-mix(in srgb,var(--accent) 30%,transparent);color:inherit;font-weight:700;border-radius:2px;padding:0 1px}
 .gnode.match .glbl{fill:var(--accent);font-weight:800}
+.gnode.match .gcirc{stroke:var(--accent);stroke-width:2.6;stroke-dasharray:3 2}
 
 /* ---- shell --------------------------------------------------------------- */
 .wrap{max-width:none;margin:0;padding:14px 18px 16px;min-height:100vh;display:flex;flex-direction:column}
@@ -968,7 +969,9 @@ function renderCountInto(sub,id){
 }
 
 // visible node set: root + capped top-prevalence children of open nodes; a truncated
-// fan-out gets a synthetic "more:<parent>" node. Search overrides with matched∪ancestors.
+// fan-out gets a synthetic "more:<parent>" node. Search is a LAYER on that browsing set
+// (maintainer, 2026-12-29): the matches and their lineage are added, always shown (they
+// ignore collapse-folding), and expansions apply to them as to any other node.
 const GRAPH_SEARCH_CAP=60;     // a broad substring (e.g. "mu") can match thousands of
                                // terms; rendering matched∪ancestors uncapped blows up the
                                // O(|S|^2) edge engine. Cap to the most-prevalent matches.
@@ -976,20 +979,21 @@ let gSearchTotal=0;            // total graph matches this render (before the ca
 function graphVisible(){
   const vis=new Map(), q=state.q.toLowerCase();
   const canShow=canShowGraph;
-  if(q){
-    const matches=[];
-    for(const n of DATA.nodes){ if(n.kind==="root")continue;
-      if(canShow(n.id)&&(n.label.toLowerCase().includes(q)||n.id.toLowerCase().includes(q))) matches.push(n.id); }
-    gSearchTotal=matches.length;
-    matches.sort((a,b)=>gval(b)-gval(a));
-    const keep=new Set();
-    for(const id of matches.slice(0,GRAPH_SEARCH_CAP)){
-      keep.add(id); for(const a of ancestorSet(id)) keep.add(a);   // full DAG closure (every parent path)
-    }
-    for(const id of keep) if(canShow(id)) vis.set(id,byId.get(id));
-    for(const rid of gRootIds) if(byId.get(rid)) vis.set(rid,byId.get(rid)); return vis;}
   const seeds=(gFocus&&byId.has(gFocus))?[gFocus]:(gRootIds.some(r=>byId.has(r))?gRootIds:roots);
   for(const s of seeds) if(canShow(s)) vis.set(s,byId.get(s));
+  gSearchTotal=0;
+  if(q){   // the search layer: matches (most prevalent first, capped) + every ancestor path
+    const matches=[];
+    for(const n of DATA.nodes){ if(n.kind==="root")continue;
+      if(couldShowGraph(n.id)&&(n.label.toLowerCase().includes(q)||n.id.toLowerCase().includes(q))) matches.push(n.id); }
+    gSearchTotal=matches.length;
+    matches.sort((a,b)=>gval(b)-gval(a));
+    for(const id of matches.slice(0,GRAPH_SEARCH_CAP)){
+      vis.set(id,byId.get(id));
+      for(const a of ancestorSet(id)) if(couldShowGraph(a)) vis.set(a,byId.get(a));
+    }
+    for(const rid of gRootIds) if(byId.get(rid)) vis.set(rid,byId.get(rid));
+  }
   let changed=true;
   while(changed){changed=false;
     for(const id of [...vis.keys()]){
@@ -1223,13 +1227,13 @@ function updateSelChip(){
 function focusNode(id){gFocus=id; gIsolateSet=null; leaveSearch(id); graphOpen.add(id); select(id,true);
   requestAnimationFrame(()=>graphFit());}
 function clearFocus(){gFocus=null; renderGraph(); requestAnimationFrame(()=>graphFit());}
-// "Land" on a search result: pin the node + its full lineage so they persist, then drop
-// the search filter so normal (expansion-driven) browsing resumes around what you found.
+// Working on a node during a search (click, expand, focus) pins it + its full lineage, so
+// it stays when the search is cleared; untouched matches go with the search. The search
+// itself stays: it is a layer on browsing, not a mode to leave.
 function leaveSearch(id){
   if(!state.q) return;
   if(byId.has(id)){ gPinned.add(id); graphFolded.delete(id); graphOpenUp.add(id);
     for(const a of ancestorSet(id)){ gPinned.add(a); graphFolded.delete(a); graphOpenUp.add(a); } }
-  state.q=""; const si=$("#search"); if(si) si.value="";
 }
 // ---- graph expand / collapse actions (menu) ----
 // Collapse folds nodes into graphFolded (removed from view regardless of other open
@@ -1376,11 +1380,9 @@ function buildNode(id,n){
   g.addEventListener("click",e=>{e.stopPropagation();
     if(gJustDragged){ gJustDragged=false; return; }   // this "click" ended a reorder drag
     if(e.shiftKey){ toggleSel(id); return; }
-    const landed=!!state.q;
-    if(landed) leaveSearch(id);   // clicking a search result lands here: pin lineage, drop filter
+    leaveSearch(id);              // during a search: pin it (and its lineage); the search stays
     if(!graphOpen.has(id) && (dagKids.get(id)||[]).some(couldShowGraph)) expandChildren(id);  // expand one level (un-folds)
     select(id);
-    if(landed) requestAnimationFrame(()=>centerNodeInView(id));   // deliberate nav: bring it into view
   });
   g.addEventListener("contextmenu",e=>{e.preventDefault();e.stopPropagation(); openNodeMenu(id,e.clientX,e.clientY);});
   g.addEventListener("pointerdown",e=>{ if(e.button!==0)return;   // begin possible reorder drag

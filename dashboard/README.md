@@ -42,6 +42,12 @@ midpoints, every aggregate a sum of published cells) and the mapping provenance.
   published): `python scripts/check_dashboard_payloads.py dashboard --expect 3`, the
   same check the Pages workflow runs, plus a count so a wrong folder cannot pass. It
   fails on a missing folder and on trial payloads (`--sample-pct`).
+- **Search in the graph** is a layer on browsing (maintainer, 2026-12-29): matches (the 60
+  most prevalent) and their lineage are always shown, marked with a dashed accent ring;
+  expand, collapse, focus and click work as usual and keep the search. Clearing the box
+  drops the matches you did not touch; the ones you clicked or expanded stay pinned. In
+  the tree and table views search is still a filter. Regression test:
+  `tests/test_dashboard_search.py` (headless Chrome; skipped without it).
 - View locally: `python3 -m http.server` in this folder, then http://localhost:8000/.
 
 Published from the default branch by `.github/workflows/pages.yml`. Design and the work still to come
