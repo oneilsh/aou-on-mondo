@@ -38,8 +38,10 @@ midpoints, every aggregate a sum of published cells) and the mapping provenance.
   xref source (hover for the HPO statement), the CDR as "All of Us CDR v9 (<release
   date>)" (from OMOP `cdm_source`; never the BigQuery dataset id), source table, count
   space, floor and build time.
-- **Before committing payloads here:** `python scripts/check_dashboard_payloads.py
-  dashboard` (the same check the Pages workflow runs).
+- **Before committing payloads here** (the repository is public: a pushed payload is
+  published): `python scripts/check_dashboard_payloads.py dashboard --expect 3`, the
+  same check the Pages workflow runs, plus a count so a wrong folder cannot pass. It
+  fails on a missing folder and on trial payloads (`--sample-pct`).
 - View locally: `python3 -m http.server` in this folder, then http://localhost:8000/.
 
 Published from the default branch by `.github/workflows/pages.yml`. Design and the work still to come

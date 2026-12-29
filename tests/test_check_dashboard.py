@@ -79,3 +79,24 @@ def test_html_other_than_index_fails(payloads):
 def test_an_empty_folder_passes_and_says_so(tmp_path, capsys):
     assert _check().main([str(tmp_path)]) == 0
     assert "checked 0 payloads" in capsys.readouterr().out
+
+
+def test_a_missing_folder_fails(tmp_path, capsys):
+    assert _check().main([str(tmp_path / "typo")]) == 1
+    assert "not a directory" in capsys.readouterr().out
+
+
+def test_expect_fails_when_fewer_payloads_were_checked(payloads, tmp_path, capsys):
+    assert _check().main([str(payloads), "--expect", "3"]) == 0
+    assert _check().main([str(tmp_path / "x"), "--expect", "3"]) == 1
+    (tmp_path / "empty").mkdir()
+    assert _check().main([str(tmp_path / "empty"), "--expect", "3"]) == 1
+    assert "expected 3" in capsys.readouterr().out
+
+
+def test_trial_payloads_are_refused(payloads):
+    p = payloads / "aou_mondo" / "mondo_usage.json"
+    data = json.loads(p.read_text())
+    data["meta"]["sample_pct"] = 5
+    p.write_text(json.dumps(data))
+    assert _check().main([str(payloads)]) == 1

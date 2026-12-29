@@ -31,8 +31,18 @@ The `[usage] CDR:` line shows the published CDR label (with the CDR release date
 `workspace/dataproc-staging-bayesian-phenotyping-for-rare-disease-v9/aou-on-mondo-runs/2026-12-29-1521-usage-release/`
 with the Jupyter file browser: `mondo_usage.json`, `hpo_usage.json`, `review.json`
 (counts at bin midpoints; no names). **Not** `review.html`: it carries concept names and
-stays on the workbench. Locally, `python scripts/check_dashboard_payloads.py` on a folder
-holding the three files must pass before they are committed to `dashboard/`.
+stays on the workbench.
+
+Before anything is committed (the repository is public, so a pushed payload is
+published), on the laptop, with the three files in one new folder:
+
+```bash
+mkdir -p ~/Downloads/usage-release && mv ~/Downloads/mondo_usage.json ~/Downloads/hpo_usage.json ~/Downloads/review.json ~/Downloads/usage-release/ && cd ~/Documents/projects/tislab/monarch/aou-on-mondo && .venv/bin/python scripts/check_dashboard_payloads.py ~/Downloads/usage-release --expect 3
+```
+
+Expected: three `safe:` lines, `checked 3 payloads`, no `FAIL:` line, exit 0. Then copy
+the three files into `dashboard/`, run the check again on `dashboard/` with `--expect 3`,
+and only then commit.
 
 ## Run log
 <dated entries: launches, failures and their fixes, with commits>
