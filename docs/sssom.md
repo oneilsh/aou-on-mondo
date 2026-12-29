@@ -1,5 +1,8 @@
 # The mapping as SSSOM files
 
+Released files: [GitHub releases](https://github.com/oneilsh/aou-on-mondo/releases), one
+per identity key; the first is `mapping-guards-v6-2026-12-29`.
+
 `scripts/build_mapping.py --sssom` writes the guarded release mapping as four
 [SSSOM](https://mapping-commons.github.io/sssom/) files. This page explains what each file
 holds and what every extra column means. Design: issue #2 and
