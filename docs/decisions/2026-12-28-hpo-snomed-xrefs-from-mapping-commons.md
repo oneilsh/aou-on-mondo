@@ -1,6 +1,6 @@
 # 2026-12-28 — The HPO step reads its SNOMED xrefs from the Monarch mapping commons file
 
-**Status:** Proposed
+**Status:** Accepted (maintainer, 2026-12-29)
 **Date:** 2026-12-28
 **Issue:** #2
 
