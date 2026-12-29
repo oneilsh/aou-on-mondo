@@ -1,7 +1,8 @@
 # The mapping as SSSOM files
 
 Released files: [GitHub releases](https://github.com/oneilsh/aou-on-mondo/releases), one
-per identity key; the first is `mapping-guards-v6-2026-12-29`.
+per identity key; the current one is `mapping-guards-v6-2026-12-29-r2` (it supersedes
+`mapping-guards-v6-2026-12-29`, whose HPO file lacked the `mondo` rows).
 
 `scripts/build_mapping.py --sssom` writes the guarded release mapping as four
 [SSSOM](https://mapping-commons.github.io/sssom/) files. This page explains what each file
@@ -32,7 +33,7 @@ carry their labels.
 | file | rows | rungs |
 |---|---|---|
 | `aou_mondo.sssom.tsv` | source code or OHDSI standard concept → Mondo label | `source_exact`, `standard_exact` |
-| `aou_mondo_hpo.sssom.tsv` | OHDSI standard concept → HPO phenotype | `hpo_exact` |
+| `aou_mondo_hpo.sssom.tsv` | every OHDSI standard concept with an HPO cross-reference → HPO phenotype, flagged by `ladder_resolution` | `hpo_exact` |
 | `aou_mondo_climb.sssom.tsv` | OHDSI standard concept → Mondo label (broader) | `climb` |
 | `aou_mondo_excluded.sssom.tsv` | links we reviewed and rejected (`predicate_modifier: Not`) | none |
 
@@ -70,7 +71,8 @@ of these that matches, and stop:
 
 1. its source code against the `source_exact` rows;
 2. its standard concept against the `standard_exact` rows;
-3. its standard concept against the HPO file (an HPO phenotype, no Mondo label);
+3. its standard concept against the HPO file's `ladder_resolution = hpo` rows (an HPO
+   phenotype, no Mondo label);
 4. its standard concept against the climb file.
 
 This is the ladder's own rule (`aou_mondo.ladder.CodeLadder.resolve`). A code never climbs
@@ -95,6 +97,22 @@ Declared in each file's `extension_definitions`.
 Which step of the ladder produced the row: `source_exact`, `standard_exact`, `hpo_exact`,
 `climb`. Rows name the rung, never a step number, so the ladder can change order without
 renaming anything. Empty on exclusions.
+
+### ladder_resolution
+
+HPO file only. The file lists every OHDSI standard concept that an HPO phenotype lists as a
+SNOMED CT cross-reference, not only those the ladder sends to HPO (issue #14). This column
+says which way the ladder resolves the concept:
+
+- `hpo`: the ladder's HPO step uses this row. The concept has no exact Mondo label.
+- `mondo`: an exact Mondo label claims the concept first, so the ladder resolves it to the
+  main file's `standard_exact` row; prefer that. The HPO match is listed for a phenotype
+  view.
+
+To apply the ladder, use only the `hpo` rows. For a fuller OMOP → HPO view, use all rows,
+remembering they are HPO's deprecated, never-curated cross-references. The flag is per
+standard concept: a record whose source code has a `source_exact` row resolves to Mondo
+first either way.
 
 ### omop_concept_id
 

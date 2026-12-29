@@ -1,0 +1,10 @@
+# Run configuration for experiment sssom-release-r2: the SSSOM files for release
+# mapping-guards-v6-2026-12-29-r2 (issue #14: the HPO file lists every standard concept
+# with an HPO xref, flagged by ladder_resolution). Vocabulary only: no patient data read.
+# Merged on top of experiments/_defaults.yaml (hpo_source: mapping_commons).
+entrypoint: python3 scripts/build_mapping.py
+space: source_climb_hpo
+universe: all
+guards: "on"
+sssom: true
+release_tag: mapping-guards-v6-2026-12-29-r2

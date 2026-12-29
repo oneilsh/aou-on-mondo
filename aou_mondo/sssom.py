@@ -114,7 +114,7 @@ CURIE_MAP = {
 LABELLED_VOCABULARIES = ("ICD10CM", "ICD9CM")      # public domain; SNOMED text is not
 ROW_COLUMNS = ["subject_id", "subject_label", "predicate_id", "predicate_modifier",
                "object_id", "object_label", "mapping_justification", "mapping_provider",
-               "comment", "aou_rung", "omop_concept_id", "omop_concept_code", "mapping_chain",
+               "comment", "aou_rung", "ladder_resolution", "omop_concept_id", "omop_concept_code", "mapping_chain",
                "climb_distance",
                "chain_ambiguous", "hierarchy_flag", "link_review"]
 MONDO_RELEASE_IRI = "http://purl.obolibrary.org/obo/mondo/releases/{v}/mondo.owl"
@@ -212,19 +212,26 @@ def mapping_rows(build, identities: dict, icd_names: dict, mondo_label_of: dict,
 # The HPO, climb and exclusions files                                          #
 # --------------------------------------------------------------------------- #
 def hpo_rows(build, identities: dict, hpo_label_of: dict):
-    """The `aou_mondo_hpo` file's rows: one per (OHDSI standard concept, HPO phenotype)
-    of the ladder's hpo_exact table. The xrefs were never curated as mappings, so the
-    predicate stays `oboInOwl:hasDbXref`."""
+    """The `aou_mondo_hpo` file's rows: one per (OHDSI standard concept, HPO phenotype) for
+    every standard concept with an HPO xref (`build.hpo_xrefs`), not only those the ladder
+    sends to HPO (issue #14). `ladder_resolution` says which way the ladder resolves the
+    concept: `hpo` (its HPO step, `ladder.hpo_exact`) or `mondo` (its exact Mondo rung
+    claims the concept first; prefer the main file's row). The xrefs were never curated as
+    mappings, so the predicate stays `oboInOwl:hasDbXref`."""
     lad = build.ladder
     rows = []
     if lad.rungs.hpo_exact:
-        for std, hps in lad.hpo_exact.items():
+        xrefs = getattr(build, "hpo_xrefs", None) or lad.hpo_exact
+        for std, hps in xrefs.items():
+            way = ("hpo" if std in lad.hpo_exact else
+                   "mondo" if std in lad.standard_exact else "")
             for hp in sorted(hps):
                 rows.append(dict(
                     subject_id=curie(std, identities), predicate_id="oboInOwl:hasDbXref",
                     object_id=hp, object_label=hpo_label_of.get(hp, ""),
                     mapping_justification="semapv:UnspecifiedMatching",
-                    aou_rung="hpo_exact", omop_concept_id=str(int(std)),
+                    aou_rung="hpo_exact", ladder_resolution=way,
+                    omop_concept_id=str(int(std)),
                     omop_concept_code=omop_code(std, identities)))
     return _sorted(_frame(rows))
 
@@ -307,7 +314,7 @@ class SssomFile(NamedTuple):
 REPO = "https://github.com/oneilsh/aou-on-mondo"
 DOCS = f"{REPO}/blob/HEAD/docs/sssom.md"
 RELEASE_URL = REPO + "/releases/download/{tag}/{name}.sssom.tsv"
-EXTENSION_SLOTS = {"aou_rung": "xsd:string", "omop_concept_id": "xsd:integer",
+EXTENSION_SLOTS = {"aou_rung": "xsd:string", "ladder_resolution": "xsd:string", "omop_concept_id": "xsd:integer",
                    "omop_concept_code": "xsd:string", "mapping_chain": "xsd:string",
                    "climb_distance": "xsd:integer",
                    "chain_ambiguous": "xsd:boolean", "hierarchy_flag": "xsd:string",
@@ -328,8 +335,12 @@ _ABOUT = {
     "aou_mondo": "Rungs source_exact (a source code in a Mondo label's same_as) and "
                  "standard_exact (the OHDSI standard concept of such a code, directly or "
                  "through OMOP 'Maps to').",
-    "aou_mondo_hpo": "Rung hpo_exact: an OHDSI standard concept with no exact Mondo label "
-                     "that an HPO phenotype lists as a SNOMED CT cross-reference.",
+    "aou_mondo_hpo": "Every OHDSI standard concept that an HPO phenotype lists as a SNOMED "
+                     "CT cross-reference. Column ladder_resolution says which way the ladder "
+                     "resolves it: hpo (its HPO step, rung hpo_exact: no exact Mondo label) "
+                     "or mondo (an exact Mondo label claims it first; prefer the main "
+                     "file). Apply the ladder with the hpo rows only; use all rows for a "
+                     "fuller OMOP to HPO view.",
     "aou_mondo_climb": "Rung climb: an OHDSI standard concept with no exact match, climbed "
                        "up the SNOMED CT Is a hierarchy to the nearest concept with an "
                        "exact Mondo label; mapping_chain gives the path.",

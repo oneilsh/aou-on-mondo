@@ -344,3 +344,45 @@ def test_a_subject_outside_the_prefixed_vocabularies_carries_its_omop_code():
     assert r.mapping_chain.startswith(f"OMOP:{W.C_GI_OTHER} >is_a> SCTID:s5000")
     other = row(rows, "climb", "SCTID:s8200", W.PYO)
     assert other.omop_concept_code == ""          # a prefixed subject carries its code already
+
+
+# --------------------------------------------------------------------------- #
+# the HPO file lists every standard concept with an HPO xref (issue #14)       #
+# --------------------------------------------------------------------------- #
+def _world_hpo_on_a_mondo_code():
+    """The synthetic world with a second HPO xref, on SCTID s5001: a code the exact
+    Mondo rung claims ('gi disease one'), so the ladder never uses its HPO match."""
+    from aou_mondo.build import Guards, build_mapping
+    from aou_mondo.hpo import parse_commons_sssom
+    from aou_mondo.ladder import COUNT_SPACES
+    text = W.HPO_COMMONS_SSSOM + ("HP:0002014\tDiarrhea\toboInOwl:hasDbXref\tSCTID:s5001\t"
+                                  "semapv:UnspecifiedMatching\t\n")
+    hpo = parse_commons_sssom(text)
+    b = build_mapping(W.mondo(), W.vocab(), guards=Guards(hierarchy_min_unrelated=3),
+                      rungs=COUNT_SPACES["source_climb_hpo"], hpo_sssom=hpo)
+    _, ident, _, _, _ = _world()
+    return b, ident, dict(zip(hpo.subject_id, hpo.subject_label))
+
+
+def test_the_build_keeps_every_standard_concept_with_an_hpo_xref():
+    b, _, _ = _world_hpo_on_a_mondo_code()
+    assert b.hpo_xrefs == {W.C_HYPOMG: {"HP:0002917"}, W.C_G1: {"HP:0002014"}}
+    assert set(b.ladder.hpo_exact) == {W.C_HYPOMG}          # the ladder's HPO step
+
+
+def test_hpo_rows_flag_which_way_the_ladder_resolves_each_concept():
+    b, ident, labels = _world_hpo_on_a_mondo_code()
+    rows = S.hpo_rows(b, ident, labels)
+    assert row(rows, "hpo_exact", "SCTID:190855004", "HP:0002917").ladder_resolution == "hpo"
+    r = row(rows, "hpo_exact", "SCTID:s5001", "HP:0002014")
+    assert (r.ladder_resolution, r.predicate_id) == ("mondo", "oboInOwl:hasDbXref")
+
+
+def test_hpo_file_declares_ladder_resolution(tmp_path):
+    b, ident, labels = _world_hpo_on_a_mondo_code()
+    c = W.vocab_frames()[0]
+    files, _ = S.export_sssom(b, ident, {}, [], W.mondo().label_of, labels,
+                              mondo_version="2026-06-02", mapping_date="2026-12-29")
+    h = yaml_header(S.write_sssom(files[1], tmp_path))
+    assert "ladder_resolution" in {d["slot_name"] for d in h["extension_definitions"]}
+    assert "ladder_resolution" in h["mapping_set_description"]

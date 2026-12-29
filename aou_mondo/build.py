@@ -151,6 +151,10 @@ class MappingBuild:
     identity: MappingIdentity
     flags: pd.DataFrame = field(default_factory=lambda: pd.DataFrame(columns=FLAG_COLUMNS))
     report: dict = field(default_factory=dict)
+    # every standard SNOMED concept with an HPO xref -> its HPO phenotypes, before the
+    # exact Mondo rung takes its share (`ladder.hpo_exact` is the rest): the SSSOM export's
+    # HPO file lists them all, flagged by which way the ladder resolves them (issue #14)
+    hpo_xrefs: dict = field(default_factory=dict)
 
 
 def build_mapping(mondo, vocab, *, rungs: Rungs = Rungs(), guards: Guards = Guards(),
@@ -254,6 +258,7 @@ def build_mapping(mondo, vocab, *, rungs: Rungs = Rungs(), guards: Guards = Guar
 
     # --- 3. HPO-exact --------------------------------------------------------------
     hpo_exact: dict = {}
+    hpo_xrefs: dict = {}
     hpo_version = None
     if rungs.hpo_exact:
         from aou_mondo.hpo import hpo_by_code, sssom_version
@@ -262,8 +267,10 @@ def build_mapping(mondo, vocab, *, rungs: Rungs = Rungs(), guards: Guards = Guar
         sn = concept[(concept["vocabulary_id"] == "SNOMED")
                      & (concept["standard_concept"] == "S")]
         for cid, code in zip(sn["concept_id"], sn["concept_code"]):
-            if code in by_code and int(cid) not in standard_exact:
-                hpo_exact[int(cid)] = set(by_code[code])
+            if code in by_code:
+                hpo_xrefs[int(cid)] = set(by_code[code])
+                if int(cid) not in standard_exact:
+                    hpo_exact[int(cid)] = set(by_code[code])
         report["n_hpo_sssom_snomed_codes"] = len(by_code)
         report["n_hpo_exact_codes"] = len(hpo_exact)
 
@@ -325,7 +332,7 @@ def build_mapping(mondo, vocab, *, rungs: Rungs = Rungs(), guards: Guards = Guar
         ladder=ladder, mapping=mapping,
         source_xrefs=src[["mondo_id", "vocabulary_id", "concept_code", "concept_id"]],
         guard_log=pd.DataFrame(log, columns=GUARD_LOG_COLUMNS), identity=identity,
-        report=report, flags=flags_df)
+        report=report, flags=flags_df, hpo_xrefs=hpo_xrefs)
 
 
 def _count_by(xs) -> dict:
