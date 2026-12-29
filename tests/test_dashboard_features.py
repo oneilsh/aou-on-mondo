@@ -23,11 +23,28 @@ def test_no_review_panel_without_review_json(r):
 
 def test_flags_are_explained_in_plain_language(r):
     w = r["flag_words"]
-    assert "may be too broad" in w["flag_declared"] and "45" in w["flag_declared"]
-    assert "Mondo's own SNOMED cross-reference" in w["flag_declared"]
-    assert "reviewed and kept" in w["flag_kept"]
-    assert "possibly broad" in w["near_pending"] and "not reviewed yet" in w["near_pending"].lower()
-    assert "may be too broad" in r["drawer_flag_text"]
+    d = w["flag_declared"]
+    assert d.startswith("May be too broad") and "45" in d and "filed elsewhere in Mondo" in d
+    assert "Mondo itself lists" in d and " own " not in d and "unrelated" not in d
+    assert all(len(x) < 140 for x in w.values()), w
+    assert "Reviewed and kept" in w["flag_kept"]
+    assert w["near_pending"].startswith("Possibly broad") and "Not reviewed yet" in w["near_pending"]
+    assert "May be too broad" in r["drawer_flag_text"] or "Possibly broad" in r["drawer_flag_text"]
+
+
+def test_hovering_a_flag_opens_the_explainer_with_figures_and_its_count(r):
+    h = r["help_hover"]
+    assert h and h["visible"] and h["svgs"] == 2
+    assert f"Here, {h['n']} " in h["text"]
+    assert "dilated cardiomyopathy" in h["text"] and "tularemia" in h["text"]
+    assert r["help_after_leave"] is True
+
+
+def test_clicking_a_flag_pins_the_explainer_inside_a_narrow_window(r):
+    c = r["help_click"]
+    assert c["visible"] and c["left"] >= 0 and c["right"] <= c["w"]
+    assert c["top"] >= 0 and c["bottom"] <= c["h"]
+    assert r["help_after_esc"] is True
 
 
 def test_footer_names_the_sources_plainly_and_links_methods_and_files(r):

@@ -39,9 +39,14 @@ midpoints, every aggregate a sum of published cells) and the mapping provenance.
   technical provenance (guard version, HPO xref source, OMOP vocabulary, count space) is
   hover text. The CDR shows as "All of Us CDR v9 (<release date>)", or "(queried <date>)"
   when the CDR does not record one (from OMOP `cdm_source`; never the BigQuery dataset id).
-- **Flags** are explained in plain words on hover and in the drawer: a link may be too broad
-  (SNOMED places N unrelated Mondo labels under the concept it maps to), and who declared
-  or reviewed it.
+- **Flags** carry a short line (e.g. "May be too broad: its SNOMED concept also covers 53
+  Mondo diseases filed elsewhere in Mondo. Not reviewed yet.") in the drawer pill, the
+  graph tooltip and the code's mapping-path note. Hovering or focusing any ⚑ (or its
+  pill, or the note's "What this means" link) opens an explainer, and a click pins it:
+  two small figures (dilated cardiomyopathy, a link that fits; tularemia, one that is too
+  wide), what the count is for this link, the thresholds (`HIERARCHY_MIN_UNRELATED` 10,
+  `HIERARCHY_NEAR_FLOOR` 3; `FLAG_MIN` and `FLAG_NEAR` in the page), and why a flag is
+  reviewed rather than dropped. The diseases in the figures are illustrative.
 - **Review queue: workbench only** (issue #10). `review.json` is not published, so the
   public page has no ⚑ Review button; the workbench copy `review.html` (with concept
   names) keeps the queue for curation.

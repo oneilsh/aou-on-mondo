@@ -28,7 +28,17 @@ async function run(){
   if(flagged){ ev(A,`select(${JSON.stringify(flagged)})`); await sleep(150);
     const h=ev(A,`document.getElementById("drawer-inner").innerHTML`);
     out.drawer_has_queue_link=/data-queue|review queue/i.test(h);
-    out.drawer_flag_text=ev(A,`(document.querySelector("#drawer-inner .pill[title]")||{}).title||""`);
+    out.drawer_flag_text=ev(A,`(document.querySelector("#drawer-inner .pill[data-flag]")||{}).textContent||""`);
+    // hovering the flag pill opens the explainer, with the two small figures and the count
+    ev(A,`document.querySelector("#drawer-inner .pill[data-flag]").dispatchEvent(new MouseEvent("mouseover",{bubbles:true}))`);
+    await sleep(600);
+    out.help_hover=ev(A,`(()=>{const h=document.getElementById("flag-help"); if(!h) return null;
+        const n=(byId.get(${JSON.stringify(flagged)}).flag||{}).n;
+        return {visible:!h.hidden&&getComputedStyle(h).display!=="none", svgs:h.querySelectorAll("svg").length,
+                text:h.textContent, n};})()`);
+    ev(A,`document.querySelector("#drawer-inner .pill[data-flag]").dispatchEvent(new MouseEvent("mouseout",{bubbles:true}))`);
+    await sleep(700);
+    out.help_after_leave=ev(A,`document.getElementById("flag-help").hidden`);
     ev(A,`closeDrawer()`); }
   // --- 2. plain-language flags ---------------------------------------------------------
   out.flag_words={
@@ -39,10 +49,24 @@ async function run(){
   out.footer_text=ev(A,`document.getElementById("drawer-foot").textContent`);
   out.footer_links=ev(A,`[...document.querySelectorAll("#drawer-foot a")].map(a=>a.href)`);
   out.footer_methods=ev(A,`!!document.querySelector("#drawer-foot [data-methods]")`);
-  ev(N,`(()=>{const m=document.querySelector(".mtip"); m.click();})()`); await sleep(400);
+  // the tip fades in over 0.14 s, a transition headless Chrome does not always advance:
+  // switch it off, so the check reads the open state itself
+  ev(N,`(()=>{const m=document.querySelector(".mtip"); m.querySelector(".tip").style.transition="none"; m.click();})()`); await sleep(400);
   out.methods_open=ev(N,`document.querySelector(".mtip").classList.contains("open")`);
   out.methods_visible=ev(N,`(()=>{const t=getComputedStyle(document.querySelector(".mtip .tip")); return t.visibility==="visible" && +t.opacity>0.5;})()`);
   out.methods_rect=ev(N,`(()=>{const r=document.querySelector(".mtip .tip").getBoundingClientRect(); return [Math.round(r.left),Math.round(r.right),innerWidth];})()`);
+  // --- 3b. the flag explainer in a narrow window: a click pins it open, inside the window;
+  //     Escape closes it
+  if(flagged){
+    ev(N,`select(${JSON.stringify(flagged)})`); await sleep(200);
+    ev(N,`(()=>{const p=document.querySelector("#drawer-inner .pill[data-flag]"); scrollTo(0,Math.max(0,p.getBoundingClientRect().top+scrollY-innerHeight/2)); p.click();})()`); await sleep(400);
+    out.help_click=ev(N,`(()=>{const h=document.getElementById("flag-help"), r=h.getBoundingClientRect();
+        return {visible:!h.hidden, left:Math.round(r.left), right:Math.round(r.right), top:Math.round(r.top),
+                bottom:Math.round(r.bottom), w:innerWidth, h:innerHeight};})()`);
+    ev(N,`document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))`); await sleep(100);
+    out.help_after_esc=ev(N,`document.getElementById("flag-help").hidden`);
+    ev(N,`closeDrawer(); scrollTo(0,0);`);
+  }
   // --- 4. deep links -------------------------------------------------------------------
   const pick=ev(A,`(()=>{const ok=n=>n.kind!=="root"&&couldShowGraph(n.id)&&(n.depth||0)>=4
         &&(dagKids.get(n.id)||[]).some(couldShowGraph)

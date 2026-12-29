@@ -263,6 +263,23 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--flag-pending:#f0645a;--flag-declared:#e0a640;--flag-kept:#8a96a1;--flag-excluded:#6d7883}}
 .gflag{font-weight:700;paint-order:stroke;stroke:var(--surface);stroke-width:2.6px;pointer-events:none}
 .flagmk{font-size:11px;margin-left:3px;cursor:help}
+[data-flag]{cursor:help}
+/* the flag explainer: opens on hover or focus of a ⚑, pinned by a click */
+#flag-help{position:fixed;z-index:80;width:min(600px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;
+  background:var(--surface);color:var(--ink);border:1px solid var(--border-strong);border-radius:10px;
+  box-shadow:var(--shadow);padding:12px 14px;font-size:13px;line-height:1.45;text-align:left;font-weight:400}
+#flag-help p{margin:6px 0}
+#flag-help .fh-top{font-weight:600;margin-top:0}
+#flag-help .fh-note{font-size:11.5px;color:var(--muted)}
+#flag-help .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:8px 0}
+#flag-help figure{margin:0}
+#flag-help figcaption{font-size:12px;font-weight:600;margin-bottom:3px}
+#flag-help svg{width:100%;max-width:330px;height:auto;display:block;font:11px var(--sans);color:var(--ink)}
+.ff text{fill:currentColor}.ff .bx{fill:var(--surface-2);stroke:var(--border-strong)}
+.ff .x{stroke:var(--accent);stroke-width:1.8}.ff .ok{stroke:var(--step3);stroke-width:1.8}.ff .bad{stroke:var(--flag-pending);stroke-width:1.8}
+.ff .tr{stroke:var(--muted);fill:none}.ff .mp{stroke:var(--accent);stroke-width:1.8}.ff .sm{stroke:var(--muted);stroke-dasharray:3 3}
+.ff .hd{fill:var(--muted);font-weight:600;font-size:10px}.ff .ac{fill:var(--accent);font-weight:600;font-size:10px}
+.ff .okt{fill:var(--step3);font-size:10.5px}.ff .bdt{fill:var(--flag-pending);font-size:10.5px}.ff .ah{fill:var(--accent)}
 .queuedlg details.qhow{padding:0 18px 6px;font-size:12.5px;color:var(--ink-2)}
 .queuedlg details.qhow summary{cursor:pointer;color:var(--desc);font-weight:600}
 .queuedlg .qhow-b{max-height:32vh;overflow:auto;line-height:1.5}
@@ -805,6 +822,92 @@ function openMethods(){
   document.addEventListener("click",e=>{if(!e.target.closest(".mtip")) mt.classList.remove("open");});
   addEventListener("keydown",e=>{if(e.key==="Escape") mt.classList.remove("open");});
   addEventListener("resize",()=>{ if(mt.classList.contains("open")) placeMethods(); });
+})();
+// The flag explainer. Two small figures (a link that fits, one that is too wide) and what the
+// count means. One element, opened by hovering or focusing any [data-flag], pinned by a click.
+const FLAG_FIGS=`<div class="figs">
+<figure><figcaption>Fits: dilated cardiomyopathy (DCM)</figcaption>
+<svg class="ff" viewBox="0 0 275 150" role="img" aria-label="DCM maps to a SNOMED concept whose sub-concepts match Mondo labels that Mondo also files under DCM, so the count is 0.">
+<defs><marker id="fh-a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="ah"/></marker></defs>
+<text x="58" y="11" text-anchor="middle" class="hd">MONDO</text><text x="211" y="11" text-anchor="middle" class="hd">SNOMED</text>
+<path class="tr" d="M14 44V116M14 82H24M14 116H24M164 44V116M164 82H174M164 116H174"/>
+<rect class="bx x" x="6" y="20" width="104" height="24" rx="5"/><text x="58" y="36" text-anchor="middle">DCM</text>
+<rect class="bx ok" x="156" y="20" width="110" height="24" rx="5"/><text x="211" y="36" text-anchor="middle">its concept</text>
+<line class="mp" x1="110" y1="32" x2="154" y2="32" marker-end="url(#fh-a1)"/><text x="131" y="26" text-anchor="middle" class="ac">maps to</text>
+<rect class="bx" x="24" y="71" width="92" height="22" rx="5"/><text x="70" y="86" text-anchor="middle">familial DCM</text>
+<rect class="bx" x="24" y="105" width="92" height="22" rx="5"/><text x="70" y="120" text-anchor="middle">peripartum DCM</text>
+<rect class="bx" x="174" y="71" width="92" height="22" rx="5"/><text x="220" y="86" text-anchor="middle">familial DCM</text>
+<rect class="bx" x="174" y="105" width="92" height="22" rx="5"/><text x="220" y="120" text-anchor="middle">peripartum DCM</text>
+<line class="sm" x1="116" y1="82" x2="174" y2="82"/><line class="sm" x1="116" y1="116" x2="174" y2="116"/>
+<text x="6" y="144" class="okt">✓ also under DCM in Mondo: count 0, no ⚑</text>
+</svg></figure>
+<figure><figcaption>Too wide: tularemia</figcaption>
+<svg class="ff" viewBox="0 0 275 172" role="img" aria-label="A tularemia source code maps to a SNOMED concept for gastrointestinal disorders. Crohn disease and celiac disease sit beneath it in SNOMED, but Mondo files them under digestive disease, so each one counts.">
+<defs><marker id="fh-a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="ah"/></marker></defs>
+<text x="58" y="11" text-anchor="middle" class="hd">MONDO</text><text x="211" y="11" text-anchor="middle" class="hd">SNOMED</text>
+<path class="tr" d="M14 80V138M14 104H24M14 138H24M164 44V138M164 104H174M164 138H174"/>
+<rect class="bx x" x="6" y="20" width="104" height="24" rx="5"/><text x="58" y="36" text-anchor="middle">tularemia</text>
+<rect class="bx bad" x="156" y="20" width="110" height="24" rx="5"/><text x="211" y="36" text-anchor="middle">GI tract disorder</text>
+<line class="mp" x1="110" y1="32" x2="154" y2="32" marker-end="url(#fh-a2)"/><text x="131" y="26" text-anchor="middle" class="ac">maps to</text>
+<rect class="bx" x="6" y="56" width="108" height="24" rx="5"/><text x="60" y="72" text-anchor="middle">digestive disease</text>
+<rect class="bx bad" x="24" y="93" width="92" height="22" rx="5"/><text x="70" y="108" text-anchor="middle">Crohn disease</text>
+<rect class="bx bad" x="24" y="127" width="92" height="22" rx="5"/><text x="70" y="142" text-anchor="middle">celiac disease</text>
+<text x="220" y="62" text-anchor="middle" class="bdt">…and more</text>
+<rect class="bx" x="174" y="93" width="92" height="22" rx="5"/><text x="220" y="108" text-anchor="middle">Crohn disease</text>
+<rect class="bx" x="174" y="127" width="92" height="22" rx="5"/><text x="220" y="142" text-anchor="middle">celiac disease</text>
+<line class="sm" x1="116" y1="104" x2="174" y2="104"/><line class="sm" x1="116" y1="138" x2="174" y2="138"/>
+<text x="6" y="166" class="bdt">✗ filed elsewhere in Mondo: each one counts → ⚑</text>
+</svg></figure></div>`;
+function flagHelpHtml(f){
+  return `<p class="fh-top" style="color:${FLAG_COLOR[f.review]||"var(--ink)"}">⚑ ${esc(flagWords(f))}</p>
+<p>A source code leads to a SNOMED concept. The check looks at the diseases SNOMED files beneath that concept. If Mondo files them under this label too, the concept fits; if Mondo files them elsewhere, the concept is probably wider than the label.</p>
+${FLAG_FIGS}
+<p>Here, ${esc(String(f.n))} is the number of Mondo diseases whose SNOMED match sits beneath the concept but which Mondo files somewhere other than under this label. ${FLAG_MIN} or more gives a ⚑; ${FLAG_NEAR} to ${FLAG_MIN-1} a fainter one.</p>
+<p>Flagged, not removed: a high count can also mean SNOMED splits the disease into more sub-types than Mondo does (osteoarthritis, cleft palate), so each flagged link is reviewed by hand.</p>
+<p class="fh-note">The diseases in the figures are simplified examples, not the full lists.</p>`;
+}
+const FH={el:null,pinned:false,t:null,anchor:null};
+function flagOf(a){ const [n,level,review]=String(a.dataset.flag).split("|"); return {n:+n,level,review}; }
+function flagHelpEl(){
+  if(!FH.el){ const el=FH.el=document.createElement("div");
+    el.id="flag-help"; el.hidden=true; el.setAttribute("role","dialog"); el.setAttribute("aria-label","What the flag means");
+    el.addEventListener("mouseenter",()=>clearTimeout(FH.t));
+    el.addEventListener("mouseleave",()=>{ if(!FH.pinned) hideFlagHelpSoon(); }); }
+  return FH.el;
+}
+function placeFlagHelp(a){
+  const el=FH.el, r=a.getBoundingClientRect(), W=document.documentElement.clientWidth, H=innerHeight, m=8;
+  const w=el.offsetWidth, h=el.offsetHeight;
+  const left=Math.max(m,Math.min(r.left,W-w-m));
+  let top=r.bottom+6; if(top+h>H-m) top=r.top-6-h;
+  top=Math.max(m,Math.min(top,H-h-m));                     // always inside the window
+  el.style.left=left+"px"; el.style.top=top+"px";
+}
+function showFlagHelp(a,pinned){
+  const el=flagHelpEl(); clearTimeout(FH.t);
+  const host=a.closest("dialog[open]")||document.body;      // a modal dialog sits above the page
+  if(el.parentNode!==host) host.appendChild(el);
+  el.innerHTML=flagHelpHtml(flagOf(a)); el.hidden=false;
+  FH.pinned=!!pinned; FH.anchor=a; placeFlagHelp(a);
+}
+function hideFlagHelp(){ clearTimeout(FH.t); if(FH.el) FH.el.hidden=true; FH.pinned=false; FH.anchor=null; }
+function hideFlagHelpSoon(){ clearTimeout(FH.t); FH.t=setTimeout(hideFlagHelp,250); }
+(function(){
+  const at=e=>e.target&&e.target.closest?e.target.closest("[data-flag]"):null;
+  document.addEventListener("mouseover",e=>{ const a=at(e); if(!a||FH.pinned) return;
+    clearTimeout(FH.t); FH.t=setTimeout(()=>showFlagHelp(a,false),200); });
+  document.addEventListener("mouseout",e=>{ const a=at(e); if(!a||FH.pinned) return;
+    if(e.relatedTarget&&a.contains(e.relatedTarget)) return; hideFlagHelpSoon(); });
+  document.addEventListener("focusin",e=>{ const a=at(e); if(a&&!FH.pinned) showFlagHelp(a,false); });
+  document.addEventListener("focusout",e=>{ if(at(e)&&!FH.pinned) hideFlagHelpSoon(); });
+  // capture: a ⚑ sits inside code links and graph rows, whose own clicks must not fire
+  document.addEventListener("click",e=>{ const a=at(e);
+    if(a){ if(REVIEW&&a.dataset.queue) return;                 // workbench: opens the review queue
+      e.preventDefault(); e.stopPropagation();
+      if(FH.pinned&&FH.anchor===a) hideFlagHelp(); else showFlagHelp(a,true); return; }
+    if(FH.el&&!FH.el.hidden&&!(e.target.closest&&e.target.closest("#flag-help"))) hideFlagHelp(); },true);
+  addEventListener("keydown",e=>{ if(e.key==="Escape"&&FH.el&&!FH.el.hidden){ hideFlagHelp(); e.stopPropagation(); } },true);
+  addEventListener("resize",()=>{ if(FH.anchor&&FH.el&&!FH.el.hidden) placeFlagHelp(FH.anchor); });
 })();
 function renderDrawerDefault(){
   const inner=$("#drawer-inner"); if(!inner)return;
@@ -1657,7 +1760,7 @@ function select(id,quiet){
       <button class="close" id="dfocus" title="Focus this node in the graph" aria-label="Focus in graph" style="font-size:15px">⌖</button>
       <button class="close" aria-label="Close">×</button></div></div><div class="body">`;
   html+=`<span class="pill" style="color:${cat.color};background:color-mix(in srgb,${cat.color} 15%,transparent)">${cat.label}</span>`;
-  if(n.flag) html+=` <span class="pill" style="color:${FLAG_COLOR[n.flag.review]};background:color-mix(in srgb,${FLAG_COLOR[n.flag.review]} 14%,transparent)${REVIEW?';cursor:pointer" data-queue="'+esc(n.id)+'"':'"'} title="${esc(flagWords(n.flag)+(REVIEW?" Click to open its links in the review queue.":""))}">⚑ ${esc(flagWords(n.flag))}</span>`;
+  if(n.flag) html+=` <span class="pill" style="color:${FLAG_COLOR[n.flag.review]};background:color-mix(in srgb,${FLAG_COLOR[n.flag.review]} 14%,transparent)${REVIEW?';cursor:pointer" data-queue="'+esc(n.id)+'" title="Click to open its links in the review queue."':'"'} ${flagAttr(n.flag)} tabindex="0" role="button">⚑ ${esc(flagWords(n.flag))}</span>`;
   if(n.rare) html+=` <span class="pill" style="color:var(--rare);background:color-mix(in srgb,var(--rare) 15%,transparent)" title="Mondo rare-disease designation">✦ rare · ${(n.rare_src||["Mondo"]).join(", ")}</span>`;
   html+=`<dl class="kv" style="margin-top:14px">
     <dt>${CELLS?"Diagnoses":"Patients"}${partLbl}</dt><dd style="font-size:15px;color:${n.state==="reported"?cat.color:"var(--ink)"}">${disp}${withheldWhy}${CELLS&&n.imputed?`<div style="font-size:11.5px;color:var(--muted);margin-top:2px">* includes ${fmt(n.imputed)} code${n.imputed===1?"":"s"} with 1–20 diagnoses, each shown as 10</div>`:""}</dd>
@@ -1869,7 +1972,8 @@ function openPathDialog(n,c){
     return h.id!=null?`<a class="hop" href="${athena(h.id)}" target="_blank" rel="noopener" title="Open in Athena">${t}</a>${nm}`:`<span class="hop">${t}</span>${nm}`;
   };
   const notes=[];
-  if(c.flag) notes.push(`<span style="color:${FLAG_COLOR[c.flag[2]]}">⚑</span> This code ${st===4?"climbed through":"resolves through"} a standard-exact link the hierarchy-consistency test flagged: ${esc(flagWords({n:c.flag[0],level:c.flag[1],review:c.flag[2]}))}. ${REVIEW?`<a href="#" data-queue="${esc(n.id)}">Open in the review queue</a>.`:""}`);
+  if(c.flag){ const f={n:c.flag[0],level:c.flag[1],review:c.flag[2]};
+    notes.push(`<span style="color:${FLAG_COLOR[f.review]}">⚑</span> This code ${st===4?"climbs through":"goes through"} a flagged link. ${esc(flagWords(f))} <a href="#" ${flagAttr(f)}>What this means</a>. ${REVIEW?`<a href="#" data-queue="${esc(n.id)}">Open in the review queue</a>.`:""}`); }
   if(c.path_ambiguous) notes.push("This is one of several equally short SNOMED paths; the one with the lowest concept ids is shown.");
   if(c.multi_std) notes.push("This code maps to more than one standard SNOMED concept; the path through the most common one is shown.");
   notes.push(NAMES?"Concept names are shown because this copy is for the workbench only: SNOMED&nbsp;CT&reg; text is licensed, so it must not be shared outside it."
@@ -1914,13 +2018,18 @@ const DECISIONS=[["","—"],["exclude_maps_to","Exclude this Maps to"],["exclude
 const RV_KEY="aou-mondo-review-v1", RV_WHO="aou-mondo-reviewer";
 // A flag is the hierarchy-consistency test's verdict on a link (docs/sssom.md#hierarchy_flag):
 // how many Mondo labels unrelated to this one SNOMED places under the concept it maps to.
-const FLAG_REVIEW_WORDS={declared:"Declared by Mondo: it is Mondo's own SNOMED cross-reference.",
-  kept:"The maintainers reviewed and kept it.", pending:"Not reviewed yet.",
-  excluded:"The maintainers reviewed it and removed it from the mapping."};
-const flagWords=f=>`${f.level==="flag"?"This link may be too broad":"This link is possibly broad"}: SNOMED places ${f.n} Mondo labels unrelated to this one under the concept it maps to. ${FLAG_REVIEW_WORDS[f.review]||""}`.trim();
+const FLAG_REVIEW_WORDS={declared:"Mondo itself lists this SNOMED match.",
+  kept:"Reviewed and kept.", pending:"Not reviewed yet.",
+  excluded:"Reviewed and removed from the mapping."};
+// The short text of a ⚑ (hover, drawer pill, graph tooltip); the explainer below says what it means.
+const flagWords=f=>`${f.level==="flag"?"May be too broad":"Possibly broad"}: its SNOMED concept also covers ${f.n} Mondo diseases filed elsewhere in Mondo. ${FLAG_REVIEW_WORDS[f.review]||""}`.trim();
+const flagAttr=f=>`data-flag="${esc(`${f.n}|${f.level}|${f.review}`)}"`;
+// guards.HIERARCHY_MIN_UNRELATED and HIERARCHY_NEAR_FLOOR
+const FLAG_MIN=10, FLAG_NEAR=3;
 function codeFlagMark(c){ if(!c.flag) return "";
   const [nU,lvl,rv]=c.flag;
-  return `<span class="flagmk" style="color:${FLAG_COLOR[rv]};opacity:${lvl==="flag"?1:.55}" title="${esc(flagWords({n:nU,level:lvl,review:rv}))}" aria-label="${esc(flagWords({n:nU,level:lvl,review:rv}))}">⚑</span>`;}
+  const f={n:nU,level:lvl,review:rv};
+  return `<span class="flagmk" style="color:${FLAG_COLOR[rv]};opacity:${lvl==="flag"?1:.55}" ${flagAttr(f)} tabindex="0" role="button" aria-label="${esc(flagWords(f))} What this means.">⚑</span>`;}
 const rowKey=r=>[r.mondo_id,r.source_vocabulary_id,r.source_concept_code,r.standard_concept_id].join("|");
 function loadDecisions(){ try{return JSON.parse(localStorage.getItem(RV_KEY)||"{}");}catch(e){return {};} }
 function saveDecisions(d){ try{localStorage.setItem(RV_KEY,JSON.stringify(d));}catch(e){} }
