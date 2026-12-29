@@ -51,6 +51,12 @@ read back: `[sssom]`, `[hpo-source]`, `[vocab]` (the two new queries' dry-run si
 - 2026-12-29, run 2 (commit 3c68239): the first attempt died with its Dataproc cluster
   before writing anything; rerun on a plain Jupyter VM, completed. Files written and left
   on the workbench. Only the climb file changed: 214 chains not realised (of 169,239).
+- 2026-12-29, run 3 (commit 60d9f94): completed. Subject identifiers settled with the
+  maintainer: Nebraska Lexicon codes (a SNOMED CT extension) are written `SCTID:<code>`;
+  subjects in vocabularies without a prefix stay `OMOP:<concept_id>` and carry OMOP's code
+  in a new column, `omop_concept_code`. The climb file now has 83,820 `OMOP:` rows, all
+  with a code (mostly ICD-O-3; OMOP Extension, e.g. `OMOP5165853`). Chains unchanged from
+  run 2. The files on the workbench are run 3's.
 
 ## Results
 Run 1 (identity `aou_mondo=0.1.0|mondo=2026-06-02|hpo=monarch-mapping-commons@0707f87 (2026-12-22)|vocab=v5.0 30-AUG-24|guards=guards-v6|...`):
