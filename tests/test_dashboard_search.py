@@ -20,31 +20,38 @@ CHROME = next((p for p in ("/Applications/Google Chrome.app/Contents/MacOS/Googl
                if p and Path(p).exists()), None)
 
 
-@pytest.fixture(scope="module")
-def result(tmp_path_factory):
-    if CHROME is None:
-        pytest.skip("Chrome not installed")
-    d = tmp_path_factory.mktemp("dash")
-    for f in ("index.html", "mondo_usage.sample.json", "review.sample.json"):
+def run_harness(d, harness, files):
+    """Serve `files` from dashboard/ plus tests/dashboard/<harness> (as harness.html) from
+    folder `d`, open the harness in headless Chrome, and return its JSON result."""
+    for f in files:
         shutil.copy(ROOT / "dashboard" / f, d / f)
-    shutil.copy(ROOT / "tests" / "dashboard" / "search_harness.html", d / "harness.html")
+    shutil.copy(ROOT / "tests" / "dashboard" / harness, d / "harness.html")
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(d))
     handler.log_message = lambda *a, **k: None
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         dom = subprocess.run(
-            [CHROME, "--headless=new", "--disable-gpu", "--virtual-time-budget=60000",
+            [CHROME, "--headless=new", "--disable-gpu", "--virtual-time-budget=90000",
              "--window-size=1500,1000", "--dump-dom",
              f"http://127.0.0.1:{srv.server_address[1]}/harness.html"],
-            capture_output=True, text=True, timeout=180).stdout
+            capture_output=True, text=True, timeout=240).stdout
     finally:
         srv.shutdown()
     m = re.search(r'<pre id="result">(.*?)</pre>', dom, re.S)
     assert m, "harness wrote no result"
-    out = json.loads(m.group(1).replace("&quot;", '"').replace("&amp;", "&"))
+    out = json.loads(m.group(1).replace("&quot;", '"').replace("&lt;", "<")
+                     .replace("&gt;", ">").replace("&amp;", "&"))
     assert "error" not in out, out.get("error")
     return out
+
+
+@pytest.fixture(scope="module")
+def result(tmp_path_factory):
+    if CHROME is None:
+        pytest.skip("Chrome not installed")
+    return run_harness(tmp_path_factory.mktemp("dash"), "search_harness.html",
+                       ("index.html", "mondo_usage.sample.json", "review.sample.json"))
 
 
 def test_a_match_shows_with_its_lineage(result):

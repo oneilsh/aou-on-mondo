@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<!-- Drives dashboard/index.html (same origin, in iframes) through issue #10's checks: no
+     public review panel, plain-language flags, the footer and Methods popup, and deep
+     links. Writes JSON into <pre id="result">. Test-only: never copied into dashboard/. -->
+<html><body>
+<iframe id="a" src="index.html" style="width:1400px;height:900px"></iframe>
+<iframe id="n" src="index.html" style="width:520px;height:700px"></iframe>
+<pre id="result">pending</pre>
+<script>
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const ev=(fr,s)=>fr.contentWindow.eval(s);
+async function ready(fr){
+  for(let i=0;i<150;i++){ try{ if(ev(fr,`typeof byId!=="undefined" && byId.size>100 && !!gLayer`)) return true; }catch(e){} await sleep(100); }
+  return false;
+}
+async function frame(src,w=1400,h=900){
+  const f=document.createElement("iframe"); f.style.width=w+"px"; f.style.height=h+"px";
+  document.body.appendChild(f); f.src=src; await sleep(50); await ready(f); await sleep(800); return f;
+}
+async function run(){
+  const A=document.getElementById("a"), N=document.getElementById("n");
+  await ready(A); await ready(N); await sleep(500);
+  const out={};
+  // --- 1. no review panel without review.json --------------------------------------
+  out.review_btn_hidden=ev(A,`getComputedStyle(document.getElementById("review-btn")).display==="none"`);
+  const flagged=ev(A,`(DATA.nodes.find(n=>n.flag&&n.flag.level==="flag"&&couldShowGraph(n.id))||{}).id||null`);
+  out.flagged=flagged;
+  if(flagged){ ev(A,`select(${JSON.stringify(flagged)})`); await sleep(150);
+    const h=ev(A,`document.getElementById("drawer-inner").innerHTML`);
+    out.drawer_has_queue_link=/data-queue|review queue/i.test(h);
+    out.drawer_flag_text=ev(A,`(document.querySelector("#drawer-inner .pill[title]")||{}).title||""`);
+    ev(A,`closeDrawer()`); }
+  // --- 2. plain-language flags ---------------------------------------------------------
+  out.flag_words={
+    flag_declared: ev(A,`flagWords({n:45,level:"flag",review:"declared"})`),
+    flag_kept: ev(A,`flagWords({n:12,level:"flag",review:"kept"})`),
+    near_pending: ev(A,`flagWords({n:5,level:"near",review:"pending"})`)};
+  // --- 3. footer and methods popup -----------------------------------------------------
+  out.footer_text=ev(A,`document.getElementById("drawer-foot").textContent`);
+  out.footer_links=ev(A,`[...document.querySelectorAll("#drawer-foot a")].map(a=>a.href)`);
+  out.footer_methods=ev(A,`!!document.querySelector("#drawer-foot [data-methods]")`);
+  ev(N,`(()=>{const m=document.querySelector(".mtip"); m.click();})()`); await sleep(400);
+  out.methods_open=ev(N,`document.querySelector(".mtip").classList.contains("open")`);
+  out.methods_visible=ev(N,`(()=>{const t=getComputedStyle(document.querySelector(".mtip .tip")); return t.visibility==="visible" && +t.opacity>0.5;})()`);
+  out.methods_rect=ev(N,`(()=>{const r=document.querySelector(".mtip .tip").getBoundingClientRect(); return [Math.round(r.left),Math.round(r.right),innerWidth];})()`);
+  // --- 4. deep links -------------------------------------------------------------------
+  const pick=ev(A,`(()=>{const ok=n=>n.kind!=="root"&&couldShowGraph(n.id)&&(n.depth||0)>=4
+        &&(dagKids.get(n.id)||[]).some(couldShowGraph)
+        &&(n.parents||[]).some(p=>couldShowGraph(p)&&byId.get(p).kind!=="root");
+      const c=DATA.nodes.filter(n=>ok(n)&&!n.id.startsWith("HP:"));
+      return [c[0].id,c[Math.floor(c.length/3)].id,c[Math.floor(2*c.length/3)].id];})()`);
+  const [X,Y,Z]=pick;
+  ev(A,`(()=>{const i=document.getElementById("search"); i.value=${JSON.stringify(Y)}; i.dispatchEvent(new Event("input",{bubbles:true}));})()`);
+  await sleep(400);
+  ev(A,`expandChildren(${JSON.stringify(X)}); renderGraph();`);
+  const P=ev(A,`(byId.get(${JSON.stringify(Z)}).parents||[]).find(p=>couldShowGraph(p)&&byId.get(p).kind!=="root")`);
+  ev(A,`expandAllAncestors(${JSON.stringify(Z)}); collapseDescendants(${JSON.stringify(P)});`);
+  ev(A,`select(${JSON.stringify(X)}); gz={x:111,y:222,k:0.5}; applyGT(gLayer); renderGraph();`);
+  await sleep(900);
+  const snap=fr=>ev(fr,`({q:state.q, sel:selected, focus:gFocus, hide:state.hideUnused,
+      open:[...graphOpen].sort(), up:[...graphOpenUp].sort(), fold:[...graphFolded].sort(),
+      pin:[...gPinned].sort(), z:[Math.round(gz.x),Math.round(gz.y),+gz.k.toFixed(3)],
+      vis:[...graphVisible().keys()].sort(), search:document.getElementById("search").value})`);
+  const sa=snap(A); out.hash=ev(A,`location.hash`).slice(0,12); out.hash_len=ev(A,`location.hash.length`);
+  out.copy_btn=ev(A,`!!document.getElementById("copy-link")`);
+  const B=await frame("index.html"+ev(A,`location.hash`));
+  const sb=snap(B);
+  out.link_same={}; for(const k of Object.keys(sa)) out.link_same[k]=JSON.stringify(sa[k])===JSON.stringify(sb[k]);
+  out.drawer_open_after_link=ev(B,`!!selected && document.getElementById("drawer-inner").textContent.length>0`);
+  // a link made on an earlier data release, naming an id this release does not have
+  const old=await ev(A,`encodeLinkState({...captureLinkState(), g:"2001-01-01T00:00:00Z",
+        sel:"MONDO:9999999", p:["MONDO:9999999"]})`);
+  const C=await frame("index.html#v1="+old);
+  out.old_link_notice=ev(C,`document.getElementById("graph-hint").textContent`);
+  out.old_link_selected=ev(C,`selected`);
+  return out;
+}
+run().then(o=>{document.getElementById("result").textContent=JSON.stringify(o);})
+     .catch(e=>{document.getElementById("result").textContent=JSON.stringify({error:String(e&&e.stack||e)});});
+</script>
+</body></html>

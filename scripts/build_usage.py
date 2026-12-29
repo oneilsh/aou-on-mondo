@@ -23,9 +23,9 @@ And in --out:
                                         (`aou_mondo.review`; tripwire checked)
   review.html                           the page with the release payload and the queue
                                         embedded, for triage on the workbench
-  dashboard_payloads.zip                (one strategy) mondo_usage.json, hpo_usage.json and
-                                        review.json zipped, for one download; never
-                                        review.html
+  dashboard_payloads.zip                (one strategy) mondo_usage.json and hpo_usage.json
+                                        zipped, for one download; not review.json (a
+                                        workbench tool), never review.html
   strategies.json                       (several strategies) figures side by side
 
 `--focus-terms MONDO:...,...` prints, per strategy, each Mondo label's links, the OHDSI
@@ -80,8 +80,9 @@ STRATEGIES = {"aou_mondo": Guards(), "aou_mondo_guards_off": GUARDS_OFF,
               "aou_mondo_v5": GUARD_SETTINGS["guards_v5_equivalent"]}
 
 # The files the dashboard publishes, zipped together by a run that writes them at the top
-# of --out (one strategy). review.html is never among them: it carries concept names.
-PUBLISHED_PAYLOADS = ("mondo_usage.json", "hpo_usage.json", "review.json")
+# of --out (one strategy). Not review.json (the review queue is a workbench tool, issue #10)
+# and never review.html (it carries concept names).
+PUBLISHED_PAYLOADS = ("mondo_usage.json", "hpo_usage.json")
 
 _FLAGS = ("hpo_first_only",)
 _KNOWN = {"out_dir": "out", "cdr": "cdr", "billing": "billing", "guards": "guards",
