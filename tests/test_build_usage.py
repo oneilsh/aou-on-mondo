@@ -15,14 +15,15 @@ from duck import DuckUsage, conditions  # noqa: E402
 from test_counting import ROWS  # noqa: E402
 
 
-def _script(monkeypatch):
+def _script(monkeypatch, cdr_release_date=None):
     path = Path(__file__).resolve().parent.parent / "scripts" / "build_usage.py"
     spec = importlib.util.spec_from_file_location("build_usage_script", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     cond = conditions(ROWS)
     used = {"condition_occurrence": set(cond["condition_concept_id"].dropna().astype(int))}
-    monkeypatch.setattr(mod, "make_vocab", lambda *a: W.vocab(used_concepts=used))
+    monkeypatch.setattr(mod, "make_vocab", lambda *a: W.vocab(used_concepts=used,
+                                                         cdr_release_date=cdr_release_date))
     monkeypatch.setattr(mod, "make_backend", lambda *a, **k: DuckUsage(
         condition_occurrence=cond, person=pd.DataFrame({"person_id": range(1, 13)}),
         concept=W.vocab_frames()[0]))
@@ -40,6 +41,7 @@ def test_build_usage_writes_safe_payloads(monkeypatch, tmp_path, capsys):
                      "--compare-to", "0120"]) == 0
     m = json.loads((tmp_path / "mondo_usage.json").read_text())
     h = json.loads((tmp_path / "hpo_usage.json").read_text())
+    assert m["meta"]["cdr"] == h["meta"]["cdr"] == "All of Us CDR v9"
     for p in (m, h):
         assert_cells_safe(p["nodes"])
         for nd in p["nodes"]:
@@ -69,9 +71,11 @@ def test_build_usage_writes_safe_payloads(monkeypatch, tmp_path, capsys):
 
 def test_build_usage_counts_strategies_and_writes_the_review_queue(monkeypatch, tmp_path,
                                                                    capsys):
-    mod = _script(monkeypatch)
+    mod = _script(monkeypatch, cdr_release_date="2025-02-13")
     assert mod.main(["--out", str(tmp_path), "--hpo-first-only", "--strategies",
                      "aou_mondo,aou_mondo_guards_off,aou_mondo_v2"]) == 0
+    rv = json.loads((tmp_path / "review.json").read_text())
+    assert rv["meta"]["cdr"] == "All of Us CDR v9 (2025-02-13)"
     for s in ("aou_mondo", "aou_mondo_guards_off", "aou_mondo_v2"):
         p = json.loads((tmp_path / s / "mondo_usage.json").read_text())
         assert_cells_safe(p["nodes"])
@@ -95,6 +99,7 @@ def test_build_usage_counts_strategies_and_writes_the_review_queue(monkeypatch, 
     assert set(st) == {"aou_mondo", "aou_mondo_guards_off", "aou_mondo_v2"}
     assert st["aou_mondo_guards_off"]["guards"] == ["susceptibility_diseases"]
     out = capsys.readouterr().out
+    assert "[usage] CDR: All of Us CDR v9 (2025-02-13)" in out
     assert "[review] 1 flagged link rows: near/pending 1" in out
     page = (tmp_path / "review.html").read_text()
     assert '<script id="review-data" type="application/json">{' in page

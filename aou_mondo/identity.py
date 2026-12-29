@@ -76,6 +76,15 @@ HPO_XREF_SOURCE = "monarch-mapping-commons@0707f87 (2026-12-22)"
 CDR_VERSION = "v9"
 
 
+def cdr_label(release_date: str | None = None) -> str:
+    """The CDR as published in payloads: "All of Us CDR v9 (2025-02-13)", the date being
+    OMOP `cdm_source.cdm_release_date` (`vocab.cdr_release_date`), which tells a CDR
+    version's mid-version updates apart; without a date, "All of Us CDR v9". Never the
+    BigQuery dataset id."""
+    base = f"All of Us CDR {CDR_VERSION}"
+    return f"{base} ({release_date})" if release_date else base
+
+
 @dataclass(frozen=True)
 class MappingIdentity:
     """(package version, Mondo version, HPO-source version, OMOP vocabulary version,

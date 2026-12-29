@@ -189,6 +189,9 @@ def main(argv=None) -> int:
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    from aou_mondo.identity import cdr_label
+    cdr = cdr_label(vocab.cdr_release_date())   # published; never the dataset id
+    print(f"[usage] CDR: {cdr}")
 
     done = {}                            # strategy -> (build, run)
     backend = make_backend(a.cdr, a.billing, a.max_gb, a.timeout_min)
@@ -202,7 +205,7 @@ def main(argv=None) -> int:
             print(f"[usage] {name}: ladder built in {time.time() - t1:.0f}s: "
                   f"{b.identity.key()}")
             meta_base = {"mondo_version": a.mondo_version,
-                         "cdr": getattr(vocab, "cdr", None),
+                         "cdr": cdr,
                          "source_table": "condition_occurrence", "hpo_version": hpo.version,
                          "identity": b.identity.as_dict(), "strategy": name}
             if a.sample_pct:
@@ -227,7 +230,7 @@ def main(argv=None) -> int:
         off = done.get("aou_mondo_guards_off")
         review = R.review_payload(
             b_on.flags, meta={"identity": b_on.identity.as_dict(), "generated_utc": stamp,
-                              "cdr": getattr(vocab, "cdr", None),
+                              "cdr": cdr,
                               **({"sample_pct": a.sample_pct} if a.sample_pct else {})},
             release=(r_on.cells, b_on.ladder),
             unguarded=(off[1].cells, off[0].ladder) if off else None,

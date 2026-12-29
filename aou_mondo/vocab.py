@@ -53,6 +53,9 @@ class VocabSource(Protocol):
     def version(self) -> str:
         """The OMOP vocabulary release (`vocabulary` row 'None')."""
 
+    def cdr_release_date(self) -> str | None:
+        """OMOP `cdm_source.cdm_release_date` as YYYY-MM-DD, or None when unknown."""
+
     def identities(self, concept_ids: Iterable[int]) -> pd.DataFrame:
         """(concept_id, vocabulary_id, concept_code) for the given ids, any vocabulary
         (the dashboard payload's concept identities; never names)."""
@@ -99,11 +102,12 @@ class FrameVocab:
     `concept_ancestor` with the OMOP column names)."""
 
     def __init__(self, concept, concept_relationship, concept_ancestor,
-                 vocabulary_version="test", used_concepts=None):
+                 vocabulary_version="test", used_concepts=None, cdr_release_date=None):
         self._c = concept
         self._cr = concept_relationship
         self._ca = concept_ancestor
         self._v = vocabulary_version
+        self._release_date = cdr_release_date
         self._used = {k: {int(x) for x in v} for k, v in (used_concepts or {}).items()}
 
     def concepts(self, vocabularies):
@@ -150,6 +154,9 @@ class FrameVocab:
 
     def version(self):
         return self._v
+
+    def cdr_release_date(self):
+        return self._release_date
 
     def identities(self, concept_ids):
         ids = {int(x) for x in concept_ids}
@@ -278,6 +285,20 @@ class BigQueryVocab:
             SELECT vocabulary_version FROM `{self.cdr}.vocabulary`
             WHERE vocabulary_id = 'None'""")
         return str(df["vocabulary_version"].iloc[0]) if len(df) else "unknown"
+
+    def cdr_release_date(self):
+        """`MAX(cdm_release_date)` of `<cdr>.cdm_source`; None (logged) on any failure."""
+        import sys
+        try:
+            df = self.client.query(f"""
+                SELECT MAX(cdm_release_date) AS d FROM `{self.cdr}.cdm_source`""").to_dataframe()
+            d = df["d"].iloc[0] if len(df) else None
+            if d is None or str(d) in ("NaT", "None", "nan"):
+                raise ValueError("no cdm_release_date")
+            return str(d)[:10]
+        except Exception as e:  # noqa: BLE001 (any failure: publish the label without a date)
+            sys.stderr.write(f"[vocab] cdm_source: no release date ({e})\n")
+            return None
 
     def identities(self, concept_ids):
         return self._query(f"""
