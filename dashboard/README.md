@@ -18,7 +18,7 @@ midpoints, every aggregate a sum of published cells) and the mapping provenance.
   `docs/superpowers/plans/2026-12-14-usage-dashboard-phase-2.md`): link flags (a ⚑ on
   flagged terms in the graph, coloured by review state; a pill in the drawer; a mark on
   each code that resolves through a flagged link, and a note in its mapping-path dialog),
-  and the **review queue** (the ⚑ Review button): the flagged links from `review.json`
+  and the **review queue** (the ⚑ Review button; since issue #10 on the workbench copy only): the flagged links from `review.json`
   with their impact, filters, a decision and reason per link kept in the browser, and a
   TSV export, the review record that becomes `aou_mondo/guards.py` entries. Each score
   opens to list the Mondo terms behind it (from `review.json`). The run's `review.html`
@@ -34,20 +34,32 @@ midpoints, every aggregate a sum of published cells) and the mapping provenance.
   from HPO on 2026-09-01 and come from the Monarch mapping commons file (pinned at
   `0707f87`), so the step cannot be rerun on a current HPO release; with HPO's required
   acknowledgement and versions (ADR `2026-12-28-hpo-snomed-xrefs-from-mapping-commons`).
-- **Footer:** the payload's provenance: Mondo version, guard version, HPO version, the HPO
-  xref source (hover for the HPO statement), the CDR as "All of Us CDR v9 (<release
-  date>)" (from OMOP `cdm_source`; never the BigQuery dataset id), source table, count
-  space, floor and build time.
+- **Footer:** plain-language sources (All of Us CDR, Mondo, HPO), the counting rule with a
+  link to the methods, and links to the released mapping files and the source code; the
+  technical provenance (guard version, HPO xref source, OMOP vocabulary, count space) is
+  hover text. The CDR shows as "All of Us CDR v9 (<release date>)", or "(queried <date>)"
+  when the CDR does not record one (from OMOP `cdm_source`; never the BigQuery dataset id).
+- **Flags** are explained in plain words on hover and in the drawer: a link may be too broad
+  (SNOMED places N unrelated Mondo labels under the concept it maps to), and who declared
+  or reviewed it.
+- **Review queue: workbench only** (issue #10). `review.json` is not published, so the
+  public page has no ⚑ Review button; the workbench copy `review.html` (with concept
+  names) keeps the queue for curation.
+- **Deep links** (issue #10): the address bar follows the view (`#v1=` + the state,
+  compressed): search, selection, focus, expansions, collapses, pins, filters, zoom/pan and
+  drag order. "Copy link" copies it. A link from an earlier data release opens with a
+  notice and skips ids the release no longer has.
 - **Before committing payloads here** (the repository is public: a pushed payload is
-  published): `python scripts/check_dashboard_payloads.py dashboard --expect 3`, the
+  published): `python scripts/check_dashboard_payloads.py dashboard --expect 2`, the
   same check the Pages workflow runs, plus a count so a wrong folder cannot pass. It
   fails on a missing folder and on trial payloads (`--sample-pct`).
 - **Search in the graph** is a layer on browsing (maintainer, 2026-12-29): matches (the 60
   most prevalent) and their lineage are always shown, marked with a dashed accent ring;
   expand, collapse, focus and click work as usual and keep the search. Clearing the box
   drops the matches you did not touch; the ones you clicked or expanded stay pinned. In
-  the tree and table views search is still a filter. Regression test:
-  `tests/test_dashboard_search.py` (headless Chrome; skipped without it).
+  the tree and table views search is still a filter. Regression tests:
+  `tests/test_dashboard_search.py` and `tests/test_dashboard_features.py` (headless
+  Chrome; skipped without it).
 - View locally: `python3 -m http.server` in this folder, then http://localhost:8000/.
 
 Published from the default branch by `.github/workflows/pages.yml`. Design and the work still to come

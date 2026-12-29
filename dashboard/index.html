@@ -55,6 +55,7 @@ button{font-family:inherit;cursor:pointer}
 .tnum{font-variant-numeric:tabular-nums}
 .mono{font-family:var(--mono)}
 mark{background:color-mix(in srgb,var(--accent) 30%,transparent);color:inherit;font-weight:700;border-radius:2px;padding:0 1px}
+[hidden]{display:none!important}   /* the hidden attribute wins over .btn etc. */
 .gnode.match .glbl{fill:var(--accent);font-weight:800}
 .gnode.match .gcirc{stroke:var(--accent);stroke-width:2.6;stroke-dasharray:3 2}
 
@@ -78,7 +79,7 @@ header.top{position:relative;padding:2px 0 12px;border-bottom:1px solid var(--bo
 .mtip .tip::before{content:"";position:absolute;right:14px;top:-6px;width:11px;height:11px;
   background:var(--surface);border-left:1px solid var(--border);border-top:1px solid var(--border);
   transform:rotate(45deg)}
-.mtip:hover .tip,.mtip:focus-visible .tip{opacity:1;visibility:visible;transform:translateY(0)}
+.mtip:hover .tip,.mtip:focus-visible .tip,.mtip.open .tip{opacity:1;visibility:visible;transform:translateY(0)}
 .mtip .tip em{color:var(--ink);font-style:italic}
 .toolbar{display:flex;gap:8px;align-items:center;position:absolute;top:2px;right:0}
 .btn{background:var(--surface);border:1px solid var(--border);color:var(--ink-2);
@@ -358,7 +359,11 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
 }
 .drawer-scroll{flex:1 1 auto;overflow:auto;min-height:0}
 .drawer-foot{border-top:1px solid var(--border);padding:10px 16px;display:flex;flex-wrap:wrap;
-  gap:4px 14px;align-items:center;font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+  gap:3px 14px;align-items:center;font-family:var(--sans);font-size:11.5px;line-height:1.45;color:var(--muted)}
+.drawer-foot .fl{flex-basis:100%}
+.drawer-foot .fl b{color:var(--ink-2);font-weight:600}
+.drawer-foot a,.drawer-foot .lnk{color:var(--accent);text-decoration:underline;text-decoration-style:dotted;
+  text-underline-offset:2px;cursor:pointer;background:none;border:0;padding:0;font:inherit}
 .drawer .dh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;
   padding:18px 18px 14px;border-bottom:1px solid var(--border)}
 .drawer .dh h3{font-family:var(--serif);font-size:19px;font-weight:600;line-height:1.2}
@@ -425,6 +430,7 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
             <input id="search" type="search" placeholder="Search term or ID…" autocomplete="off">
           </label>
+          <button class="btn" id="copy-link" title="Copy a link to exactly this view (search, expansions, selection, zoom)">Copy link</button>
           <div class="dim-ctl" id="dim-ctl" title="Transparency of non-highlighted nodes when a selection or hover is active">
             <span>dim</span>
             <input type="range" id="dim-slider" min="0" max="4" step="1" value="1" aria-label="Dim level">
@@ -566,6 +572,8 @@ async function boot(){
   try{const raw=$("#concept-names").textContent.trim(); if(raw&&raw!=="null") NAMES=JSON.parse(raw);}catch(e){}
   if(!REVIEW) REVIEW=await tryFetch(isSample?"review.sample.json":"review.json");
   initReview();
+  await applyLinkFromHash();
+  gLinkReady=true;
   console.log(DUAL?"[axes] mondo + hpo (one canvas)":"[axes] mondo only");
 }
 async function tryFetch(u){try{const r=await fetch(u);if(!r.ok)return null;return await r.json();}catch(e){return null;}}
@@ -614,14 +622,18 @@ function load(d){
 // visible tree spans depths 0..INIT_MAX_DEPTH (root=0). INIT_MAX_DEPTH=2 → 3 levels on each side.
 // (Manual expansion beyond this still works; this only sets the default.)
 const INIT_MAX_DEPTH=2;
-function initialGraphView(){
-  graphOpen=new Set(gRootIds); graphOpenUp=new Set(); graphCap=new Map(); graphFolded=new Set();
-  gFocus=null; gManualRank=new Map();
+function baseOpenSet(){            // the nodes the starting view opens (also the deep-link baseline)
+  const open=new Set(gRootIds);
   for(const id of byId.keys()){
     const n=byId.get(id);
-    if(n.kind==="root"){ graphOpen.add(id); continue; }   // roots always open (their children = depth 1)
-    if((n.depth||0)<INIT_MAX_DEPTH && couldShowGraph(id)) graphOpen.add(id);
+    if(n.kind==="root"){ open.add(id); continue; }   // roots always open (their children = depth 1)
+    if((n.depth||0)<INIT_MAX_DEPTH && couldShowGraph(id)) open.add(id);
   }
+  return open;
+}
+function initialGraphView(){
+  graphOpen=baseOpenSet(); graphOpenUp=new Set(); graphCap=new Map(); graphFolded=new Set();
+  gFocus=null; gManualRank=new Map();
 }
 function sortNodes(a,b){a=byId.get(a);b=byId.get(b);
   const ra=rank(a),rb=rank(b); if(ra!==rb)return ra-rb;
@@ -749,16 +761,51 @@ function renderSource(){
   if(sample){const b=el("span","badge-sample","SAMPLE DATA");s.appendChild(b);}
   const interim=!!m.sanitized; const note=$("#interim-note"); if(note) note.hidden=!interim;
   if(interim){const b=el("span","badge-sample","INTERIM");b.title=m.sanitized;s.appendChild(b);}
-  const add=(k,v,title)=>{const w=el("span");w.appendChild(document.createTextNode(k+" "));
-    w.appendChild(el("b",null,v));if(title)w.title=title;s.appendChild(w);return w;};
-  const id=m.identity||{};
-  add("Mondo",m.mondo_version||"—"); add("guards",id.guard_version||"—");
-  add("HPO",String(m.hpo_version||"—").replace(/^hp\/releases\//,""));
-  add("HPO xrefs",id.hpo_source_version||"—","HPO removed these SNOMED CT cross-references on 2026-09-01; they come from a pinned Monarch mapping commons file, so this step cannot be rerun on a current HPO release.");
-  add("CDR",m.cdr||"—");
-  add("source",m.source_table||"—"); add("count space",m.count_space||"standard");
-  add("floor",CELLS?`${m.min_cell||20}-wide ranges, shown at the midpoint`:"\u2264"+(m.min_cell||20)); add("generated",m.generated_utc||"—");
+  const id=m.identity||{}, hpoV=String(m.hpo_version||"").replace(/^hp\/releases\//,"");
+  const line=(label,parts,title)=>{const d=el("div","fl"); d.appendChild(el("b",null,label+" "));
+    for(const p of parts) d.appendChild(typeof p==="string"?document.createTextNode(p):p);
+    if(title) d.title=title; s.appendChild(d); return d;};
+  const a=(href,txt)=>{const x=el("a",null,txt); x.href=href; x.target="_blank"; x.rel="noopener"; return x;};
+  const cdr=/^All of Us/.test(m.cdr||"")?m.cdr:`All of Us${m.cdr?` (${m.cdr})`:""}`;
+  line("Diagnoses:",[cdr+", condition records"+(m.source_table?` (${m.source_table})`:"")]);
+  line("Diseases:",["Mondo Disease Ontology"+(m.mondo_version?`, release ${m.mondo_version}`:"")]);
+  if(m.hpo_version||id.hpo_source_version)
+    line("Phenotypes:",["Human Phenotype Ontology"+(hpoV?`, release ${hpoV}`:"")],
+      (id.hpo_source_version?`SNOMED CT cross-references from ${id.hpo_source_version}. `:"")+
+      "HPO removed these cross-references on 2026-09-01, so this step cannot be rerun on a current HPO release.");
+  const how=el("button","lnk","how counts are made"); how.type="button"; how.setAttribute("data-methods","");
+  how.onclick=e=>{e.stopPropagation(); openMethods();};
+  line("Counts:",[CELLS?`shown in ranges of ${m.min_cell||20}, at the midpoint (1–${m.min_cell||20} as ${(m.min_cell||20)/2}). `
+                       :`counts of ${m.min_cell||20} or fewer are not shown. `, how]);
+  const built=String(m.generated_utc||"").slice(0,10);
+  line("Mapping:",[`version ${id.guard_version||"—"}`+(built?`, built ${built}`:"")+" · ",
+    a("https://github.com/oneilsh/aou-on-mondo/releases/latest","download the mapping"),
+    " · ", a("https://github.com/oneilsh/aou-on-mondo","source code")],
+    [id.guard_version&&`guards ${id.guard_version}`, id.hpo_source_version&&`HPO xrefs ${id.hpo_source_version}`,
+     id.omop_vocabulary_version&&`OMOP vocabulary ${id.omop_vocabulary_version}`,
+     m.count_space&&`count space ${m.count_space}`, m.generated_utc&&`generated ${m.generated_utc}`]
+     .filter(Boolean).join(" · "));
 }
+// The Methods popup (header): opens on hover, focus or click, and is kept inside the window.
+function placeMethods(){
+  const mt=document.querySelector(".mtip"); if(!mt)return; const tip=mt.querySelector(".tip"); if(!tip)return;
+  tip.style.right="0px";
+  const r=tip.getBoundingClientRect(), W=document.documentElement.clientWidth, pad=8;
+  const want=Math.min(Math.max(pad,r.left),Math.max(pad,W-pad-r.width));
+  tip.style.right=`${-(want-r.left)}px`;
+}
+function openMethods(){
+  const mt=document.querySelector(".mtip"); if(!mt)return;
+  window.scrollTo({top:0,behavior:"smooth"}); mt.classList.add("open"); placeMethods();
+}
+(function(){
+  const mt=document.querySelector(".mtip"); if(!mt)return;
+  mt.addEventListener("mouseenter",placeMethods); mt.addEventListener("focus",placeMethods);
+  mt.addEventListener("click",e=>{e.stopPropagation(); mt.classList.toggle("open"); placeMethods();});
+  document.addEventListener("click",e=>{if(!e.target.closest(".mtip")) mt.classList.remove("open");});
+  addEventListener("keydown",e=>{if(e.key==="Escape") mt.classList.remove("open");});
+  addEventListener("resize",()=>{ if(mt.classList.contains("open")) placeMethods(); });
+})();
 function renderDrawerDefault(){
   const inner=$("#drawer-inner"); if(!inner)return;
   inner.innerHTML=`<div class="drawer-empty">Select a node to see its counts, source codes, and subtree roll-up.<br><br>Click to expand · drag to reorder · shift-click to multi-select · right-click for the node menu.</div>`;
@@ -1199,8 +1246,10 @@ function renderGraph(){
   if(state.q) bits.push(gSearchTotal>GRAPH_SEARCH_CAP
     ? `${gSearchTotal} match “${state.q}” — showing ${GRAPH_SEARCH_CAP} most-prevalent; keep typing to narrow`
     : `${gSearchTotal} match “${state.q}”`);
+  if(gLinkNotice) bits.push(gLinkNotice);
   $("#graph-hint").textContent=bits.join(" · ");
   renderLegend(); updateFocusChip(); updateSelChip();
+  scheduleLinkUpdate();
 }
 function renderLegend(){
   const box=$("#g-legend"); if(!box)return; box.innerHTML="";
@@ -1436,6 +1485,7 @@ function graphFit(){
   gLayer.style.transition="transform .4s cubic-bezier(.4,0,.2,1)";
   applyGT(gLayer);
   setTimeout(()=>{if(gLayer)gLayer.style.transition="";},450);
+  scheduleLinkUpdate();
 }
 
 function renderTreemap(){
@@ -1607,7 +1657,7 @@ function select(id,quiet){
       <button class="close" id="dfocus" title="Focus this node in the graph" aria-label="Focus in graph" style="font-size:15px">⌖</button>
       <button class="close" aria-label="Close">×</button></div></div><div class="body">`;
   html+=`<span class="pill" style="color:${cat.color};background:color-mix(in srgb,${cat.color} 15%,transparent)">${cat.label}</span>`;
-  if(n.flag) html+=` <span class="pill" style="color:${FLAG_COLOR[n.flag.review]};background:color-mix(in srgb,${FLAG_COLOR[n.flag.review]} 14%,transparent);cursor:pointer" data-queue="${esc(n.id)}" title="Open this term's links in the review queue">⚑ ${esc(flagWords(n.flag))}</span>`;
+  if(n.flag) html+=` <span class="pill" style="color:${FLAG_COLOR[n.flag.review]};background:color-mix(in srgb,${FLAG_COLOR[n.flag.review]} 14%,transparent)${REVIEW?';cursor:pointer" data-queue="'+esc(n.id)+'"':'"'} title="${esc(flagWords(n.flag)+(REVIEW?" Click to open its links in the review queue.":""))}">⚑ ${esc(flagWords(n.flag))}</span>`;
   if(n.rare) html+=` <span class="pill" style="color:var(--rare);background:color-mix(in srgb,var(--rare) 15%,transparent)" title="Mondo rare-disease designation">✦ rare · ${(n.rare_src||["Mondo"]).join(", ")}</span>`;
   html+=`<dl class="kv" style="margin-top:14px">
     <dt>${CELLS?"Diagnoses":"Patients"}${partLbl}</dt><dd style="font-size:15px;color:${n.state==="reported"?cat.color:"var(--ink)"}">${disp}${withheldWhy}${CELLS&&n.imputed?`<div style="font-size:11.5px;color:var(--muted);margin-top:2px">* includes ${fmt(n.imputed)} code${n.imputed===1?"":"s"} with 1–20 diagnoses, each shown as 10</div>`:""}</dd>
@@ -1819,7 +1869,7 @@ function openPathDialog(n,c){
     return h.id!=null?`<a class="hop" href="${athena(h.id)}" target="_blank" rel="noopener" title="Open in Athena">${t}</a>${nm}`:`<span class="hop">${t}</span>${nm}`;
   };
   const notes=[];
-  if(c.flag) notes.push(`<span style="color:${FLAG_COLOR[c.flag[2]]}">⚑</span> This code ${st===4?"climbed through":"resolves through"} a standard-exact link the hierarchy-consistency test flagged: ${esc(flagWords({n:c.flag[0],level:c.flag[1],review:c.flag[2]}))}. <a href="#" data-queue="${esc(n.id)}">Open in the review queue</a>.`);
+  if(c.flag) notes.push(`<span style="color:${FLAG_COLOR[c.flag[2]]}">⚑</span> This code ${st===4?"climbed through":"resolves through"} a standard-exact link the hierarchy-consistency test flagged: ${esc(flagWords({n:c.flag[0],level:c.flag[1],review:c.flag[2]}))}. ${REVIEW?`<a href="#" data-queue="${esc(n.id)}">Open in the review queue</a>.`:""}`);
   if(c.path_ambiguous) notes.push("This is one of several equally short SNOMED paths; the one with the lowest concept ids is shown.");
   if(c.multi_std) notes.push("This code maps to more than one standard SNOMED concept; the path through the most common one is shown.");
   notes.push(NAMES?"Concept names are shown because this copy is for the workbench only: SNOMED&nbsp;CT&reg; text is licensed, so it must not be shared outside it."
@@ -1862,7 +1912,12 @@ const FLAG_COLOR={pending:"var(--flag-pending)",declared:"var(--flag-declared)",
 const FLAG_STATES=["pending","declared","kept","excluded"];
 const DECISIONS=[["","—"],["exclude_maps_to","Exclude this Maps to"],["exclude_xref","Exclude this xref"],["keep","Keep"],["undecided","Undecided"]];
 const RV_KEY="aou-mondo-review-v1", RV_WHO="aou-mondo-reviewer";
-const flagWords=f=>`${f.level==="flag"?"flagged":"near flag"} link · ${f.review} · score ${f.n}`;
+// A flag is the hierarchy-consistency test's verdict on a link (docs/sssom.md#hierarchy_flag):
+// how many Mondo labels unrelated to this one SNOMED places under the concept it maps to.
+const FLAG_REVIEW_WORDS={declared:"Declared by Mondo: it is Mondo's own SNOMED cross-reference.",
+  kept:"The maintainers reviewed and kept it.", pending:"Not reviewed yet.",
+  excluded:"The maintainers reviewed it and removed it from the mapping."};
+const flagWords=f=>`${f.level==="flag"?"This link may be too broad":"This link is possibly broad"}: SNOMED places ${f.n} Mondo labels unrelated to this one under the concept it maps to. ${FLAG_REVIEW_WORDS[f.review]||""}`.trim();
 function codeFlagMark(c){ if(!c.flag) return "";
   const [nU,lvl,rv]=c.flag;
   return `<span class="flagmk" style="color:${FLAG_COLOR[rv]};opacity:${lvl==="flag"?1:.55}" title="${esc(flagWords({n:nU,level:lvl,review:rv}))}" aria-label="${esc(flagWords({n:nU,level:lvl,review:rv}))}">⚑</span>`;}
@@ -2058,6 +2113,82 @@ function showTip(e,txt){tip.textContent=txt;tip.style.opacity=1;
   tip.style.left=Math.min(e.clientX+12,innerWidth-tip.offsetWidth-8)+"px";tip.style.top=(e.clientY+14)+"px";}
 function hideTip(){tip.style.opacity=0;}
 
+/* -------------------------------- deep links -------------------------------- */
+// The URL after "#v1=" is the view state as deflated JSON, base64url (issue #10): search,
+// selection, focus, expansions (as changes from the starting view), collapses, "more"
+// pages, pins, Show flagged, hide-unused, roll-up, count split, zoom/pan and drag order.
+// The address bar follows the view (replaceState: no history flood); "Copy link" copies it.
+let gLinkNotice="", gLinkTimer=null, gLinkApplying=false, gLinkLast="", gLinkReady=false;
+function captureLinkState(){
+  const base=baseOpenSet();
+  return {g:(DATA.meta||{}).generated_utc||"", q:state.q, sel:selected, ms:[...gSel], f:gFocus,
+    oa:[...graphOpen].filter(x=>!base.has(x)), or:[...base].filter(x=>!graphOpen.has(x)),
+    u:[...graphOpenUp], d:[...graphFolded], c:[...graphCap],
+    p:[...gPinned].filter(x=>!(gFlagPins&&gFlagPins.has(x))), fl:!!gFlagPins,
+    h:state.hideUnused, r:state.rollup, pt:state.part,
+    z:[Math.round(gz.x),Math.round(gz.y),+gz.k.toFixed(4)], mr:[...gManualRank]};
+}
+const b64u=bytes=>{let s="";for(const b of bytes)s+=String.fromCharCode(b);return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");};
+const unb64u=t=>{const s=atob(t.replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(s,c=>c.charCodeAt(0));};
+async function encodeLinkState(o){
+  const cs=new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+  return b64u(new Uint8Array(await new Response(cs).arrayBuffer()));
+}
+async function decodeLinkState(t){
+  const ds=new Blob([unb64u(t)]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return JSON.parse(await new Response(ds).text());
+}
+function scheduleLinkUpdate(){
+  if(!gLinkReady||gLinkApplying||!DATA) return;   // not before boot has read an incoming link
+  clearTimeout(gLinkTimer);
+  gLinkTimer=setTimeout(async()=>{ try{
+    const h="#v1="+await encodeLinkState(captureLinkState());
+    if(h!==location.hash){ gLinkLast=h; history.replaceState(null,"",h); }
+  }catch(e){ console.warn("[link] could not encode the view",e); } },350);
+}
+async function applyLinkFromHash(){
+  const h=location.hash; if(!h.startsWith("#v1=")||h===gLinkLast) return;
+  let o; try{ o=await decodeLinkState(h.slice(4)); }
+  catch(e){ gLinkNotice="This link could not be read; showing the starting view."; renderGraph(); return; }
+  gLinkApplying=true; let missing=0;
+  const keep=id=>{ if(byId.has(id)) return true; missing++; return false; };
+  try{
+    if(HAS_SPLIT && o.pt && o.pt!==state.part){ const b=document.querySelector(`#part button[data-part="${o.pt}"]`); if(b) b.onclick(); }
+    if(!!o.r!==state.rollup){ const b=document.querySelector(`#mode button[data-mode="${o.r?"rollup":"term"}"]`); if(b) b.onclick(); }
+    state.hideUnused=o.h!==false; const hu=$("#hide-unused"); if(hu) hu.checked=state.hideUnused;
+    const base=baseOpenSet();
+    for(const x of (o.or||[])) base.delete(x);
+    for(const x of (o.oa||[])) if(keep(x)) base.add(x);
+    graphOpen=base;
+    graphOpenUp=new Set((o.u||[]).filter(keep)); graphFolded=new Set((o.d||[]).filter(keep));
+    graphCap=new Map((o.c||[]).filter(([k])=>keep(k)));
+    gPinned=new Set((o.p||[]).filter(keep)); gFocus=o.f&&keep(o.f)?o.f:null;
+    gManualRank=new Map((o.mr||[]).filter(([k])=>keep(k)));
+    state.q=o.q||""; const si=$("#search"); if(si) si.value=state.q;
+    if(o.fl && !gFlagPins) toggleFlagged();
+    const old=o.g && o.g!==((DATA.meta||{}).generated_utc||"");
+    gLinkNotice=old?`This link was made on an earlier data release${missing?`; ${missing} item${missing>1?"s":""} it named are not in this one`:""}.`
+               :missing?`${missing} item${missing>1?"s":""} in this link were not found.`:"";
+    gSel=new Set((o.ms||[]).filter(keep));
+    renderGraph();
+    if(o.sel && keep(o.sel)){ if(!gSel.size) gSel=new Set([o.sel]); select(o.sel,true); }
+    else { selected=null; renderDrawerDefault(); renderGraph(); }
+  } finally { gLinkApplying=false; }
+  if(Array.isArray(o.z)&&o.z.length===3){   // after the starting Fit has run
+    await new Promise(r=>setTimeout(r,500));
+    gz={x:+o.z[0],y:+o.z[1],k:+o.z[2]}; applyGT(gLayer);
+  }
+  gLinkLast=location.hash;
+}
+addEventListener("hashchange",()=>{ if(location.hash!==gLinkLast) applyLinkFromHash(); });
+(function(){const b=$("#copy-link"); if(!b)return;
+  b.onclick=async()=>{ clearTimeout(gLinkTimer);
+    try{ const h="#v1="+await encodeLinkState(captureLinkState()); gLinkLast=h; history.replaceState(null,"",h);
+      await navigator.clipboard.writeText(location.href); b.textContent="Copied"; }
+    catch(e){ b.textContent="Copy the address bar"; }
+    setTimeout(()=>{b.textContent="Copy link";},1600); };
+})();
+
 /* --------------------------------- wiring --------------------------------- */
 // graph controls + pan/zoom (listeners on the persistent svg, once)
 $("#g-reset").onclick=()=>{initialGraphView();gPinned=new Set();if(gFlagPins){gFlagPins=null;const fb=$("#g-flagged");fb.setAttribute("aria-pressed","false");fb.textContent="⚑ Show flagged";}gSel=new Set();selected=null;closeDrawer();gz={x:24,y:24,k:0.85};renderGraph();requestAnimationFrame(graphFit);};
@@ -2082,7 +2213,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeCtxMenu();}});
     const mx=e.clientX-r.left,my=e.clientY-r.top,f=Math.exp(-e.deltaY*0.0016);
     const nk=Math.min(3,Math.max(0.12,gz.k*f));
     gz.x=mx-(mx-gz.x)*(nk/gz.k);gz.y=my-(my-gz.y)*(nk/gz.k);gz.k=nk;
-    const g=svg.firstChild;if(g)applyGT(g);},{passive:false});
+    const g=svg.firstChild;if(g)applyGT(g); scheduleLinkUpdate();},{passive:false});
   svg.addEventListener("pointerdown",e=>{if(e.target.closest(".gnode,.gmore"))return;
     drag={x:e.clientX,y:e.clientY,ox:gz.x,oy:gz.y,moved:false};svg.classList.add("grabbing");
     try{svg.setPointerCapture(e.pointerId);}catch(_){}});
@@ -2092,6 +2223,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeCtxMenu();}});
     const g=svg.firstChild;if(g)applyGT(g);});
   const end=()=>{
     if(drag&&!drag.moved&&selected){closeDrawer();}   // background click clears selection + dimming
+    if(drag&&drag.moved) scheduleLinkUpdate();
     drag=null;svg.classList.remove("grabbing");};
   svg.addEventListener("pointerup",end);svg.addEventListener("pointercancel",end);
 })();
