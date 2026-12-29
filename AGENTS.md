@@ -168,7 +168,8 @@ repository is checked out at `~/repos/aou-on-mondo`.
   cd ~/repos/aou-on-mondo && git fetch origin <branch> && git checkout <branch> && git pull --ff-only && make aou-run SLUG=<slug>
   ```
 
-  The active branch is currently **`claude/cool-goodall-6tpuld`**. Update this line when it
+  The active branch is currently **`main`** (the default branch since 2026-12-29; it
+  replaced `claude/cool-goodall-6tpuld`). Update this line when it
   changes.
 - Run outputs go in `$RUNS_ROOT/<experiment folder>/` (the runner does this). `RUNS_ROOT`
   defaults in the Makefile to
