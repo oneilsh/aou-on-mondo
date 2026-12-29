@@ -78,7 +78,7 @@ def write_sssom_files(b, vocab, mondo, hpo, a, d: Path):
     from aou_mondo import guards as G
     from aou_mondo.sssom import LABELLED_VOCABULARIES, export_sssom, write_sssom
     lad = b.ladder
-    isa = vocab.snomed_isa_edges()
+    isa = vocab.export_isa_edges()
     cond = vocab.export_concepts()
     identities = {int(i): (str(v), str(k)) for i, v, k in
                   zip(cond["concept_id"], cond["vocabulary_id"], cond["concept_code"])}

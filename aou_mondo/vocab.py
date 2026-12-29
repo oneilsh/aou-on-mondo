@@ -66,11 +66,12 @@ class VocabSource(Protocol):
         every standard SNOMED concept: the SSSOM export's identities for subjects and climb
         chains (no parameters, so no request-size limit)."""
 
-    def snomed_isa_edges(self) -> pd.DataFrame:
+    def export_isa_edges(self) -> pd.DataFrame:
         """Every valid (`invalid_reason` null) `Is a` edge (concept_id_1 = child,
-        concept_id_2 = parent) between two standard SNOMED concepts, in any domain: the
-        SSSOM export's climb chains. `concept_ancestor`, which sets the climb, is built
-        from valid edges and does not stop at the Condition domain."""
+        concept_id_2 = parent) between two concepts of `export_concepts`: the SSSOM export's
+        climb chains. `concept_ancestor`, which sets the climb, is built from valid edges,
+        does not stop at the Condition domain, and crosses vocabularies (an ICD-O-3
+        condition sits under SNOMED parents)."""
 
     def climb_structure(self, pairs) -> tuple[pd.DataFrame, pd.DataFrame]:
         """The vocabulary structure for the climb chains of `pairs` (`(std, term, anc,
@@ -167,10 +168,9 @@ class FrameVocab:
         return c[keep][["concept_id", "vocabulary_id", "concept_code"]] \
             .reset_index(drop=True)
 
-    def snomed_isa_edges(self):
-        c, cr = self._c, self._cr
-        ids = set(c.loc[(c["standard_concept"] == "S") & (c["vocabulary_id"] == "SNOMED"),
-                        "concept_id"].astype(int))
+    def export_isa_edges(self):
+        cr = self._cr
+        ids = set(self.export_concepts()["concept_id"].astype(int))
         keep = (cr["relationship_id"] == "Is a") & cr["concept_id_1"].isin(ids) \
             & cr["concept_id_2"].isin(ids)
         if "invalid_reason" in cr.columns:
@@ -304,10 +304,11 @@ class BigQueryVocab:
             WHERE standard_concept = 'S'
               AND (domain_id = 'Condition' OR vocabulary_id = 'SNOMED')""")
 
-    def snomed_isa_edges(self):
-        return self._dry_run_then_query("snomed_isa_edges", f"""
+    def export_isa_edges(self):
+        return self._dry_run_then_query("export_isa_edges", f"""
             WITH c AS (SELECT concept_id FROM `{self.cdr}.concept`
-                       WHERE standard_concept = 'S' AND vocabulary_id = 'SNOMED')
+                       WHERE standard_concept = 'S'
+                         AND (domain_id = 'Condition' OR vocabulary_id = 'SNOMED'))
             SELECT DISTINCT cr.concept_id_1, cr.concept_id_2
             FROM `{self.cdr}.concept_relationship` cr
             JOIN c c1 ON cr.concept_id_1 = c1.concept_id

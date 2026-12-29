@@ -152,7 +152,7 @@ def test_packed_links_unpack_in_sql():
 
 def test_condition_structure_queries_take_no_parameters_and_dry_run_first(bq, capsys):
     bq.export_concepts()
-    bq.snomed_isa_edges()
+    bq.export_isa_edges()
     (s0, p0, d0), (s1, _, d1), (s2, p2, d2), (s3, _, d3) = bq.client.calls
     assert (d0, d1, d2, d3) == (True, False, True, False) and s0 == s1 and s2 == s3
     assert p0 == {} and p2 == {}
@@ -160,6 +160,6 @@ def test_condition_structure_queries_take_no_parameters_and_dry_run_first(bq, ca
     assert "vocabulary_id = 'SNOMED'" in s0
     assert "'Is a'" in s2 and "`proj.cdr.concept_relationship`" in s2
     assert "cr.invalid_reason IS NULL" in s2
-    assert "domain_id" not in s2 and "vocabulary_id = 'SNOMED'" in s2
+    assert "(domain_id = 'Condition' OR vocabulary_id = 'SNOMED')" in s2
     err = capsys.readouterr().err
-    assert "[vocab] snomed_isa_edges dry run: 2.50 GB" in err
+    assert "[vocab] export_isa_edges dry run: 2.50 GB" in err

@@ -40,10 +40,34 @@ read back: `[sssom]`, `[hpo-source]`, `[vocab]` (the two new queries' dry-run si
 `head -40 $RUNS_ROOT/2026-12-28-2057-sssom-export/guards_on/sssom/aou_mondo.sssom.tsv`.
 
 ## Run log
-<dated entries: launches, failures and their fixes, with commits>
+- 2026-12-28, run 1 (commit d0f3f8c): completed. Files written and left on the workbench.
+  84,915 of the 169,239 climb chains came out empty. The count by subject showed every
+  climb row whose subject is a standard condition outside SNOMED (84,763 rows, written
+  `OMOP:<id>`, mostly ICD-O-3) had no chain, against 152 of about 84,500 SNOMED subjects.
+  Cause: the chain query kept only `Is a` edges between two standard SNOMED concepts,
+  while `concept_ancestor` also follows the `Is a` edges from those conditions up to their
+  SNOMED parents. Fixed by taking edges between all standard Condition or SNOMED
+  concepts (`vocab.export_isa_edges`). Run 2 checks it.
 
 ## Results
-<aggregate figures only: counts of rows, codes and terms; file sizes>
+Run 1 (identity `aou_mondo=0.1.0|mondo=2026-06-02|hpo=monarch-mapping-commons@0707f87 (2026-12-22)|vocab=v5.0 30-AUG-24|guards=guards-v6|...`):
+
+| file | rows | raw | gzipped |
+|---|--:|--:|--:|
+| `aou_mondo` | 20,099 | 4.7 MB | 0.66 MB |
+| `aou_mondo_hpo` | 2,732 | 0.30 MB | 0.06 MB |
+| `aou_mondo_climb` | 169,239 | 28.7 MB | 3.1 MB |
+| `aou_mondo_excluded` | 23 | 0.01 MB | 0.003 MB |
+| all four | | 33.7 MB | 3.9 MB |
+
+- Main file: 10,883 `source_exact` rows; 8,556 `standard_exact` rows as `exactMatch`
+  (Mondo lists the standard concept itself) and 660 as `closeMatch` (linked only through
+  'Maps to').
+- Exclusions: 19 'Maps to' and 4 xref rows; no excluded link survives through another
+  source code.
+- HPO source switch: the mapping commons xrefs claim 2,632 codes against 2,635 from
+  `hp.obo` 2026-06-23; of 141,399 standard codes, 4 retargeted, 1 lost, 0 gained.
+- Chains (run 1, before the fix): 18,127 ambiguous; 84,915 not realised.
 
 ## Interpretation
 <what you concluded>

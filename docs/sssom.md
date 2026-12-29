@@ -91,9 +91,11 @@ How the row was reached, as text:
 - `MONDO:x same_as ICD10CM:y >Maps to> SCTID:z`: through OMOP 'Maps to'. When several
   source codes reach the same standard concept for the same Mondo label, the routes are
   joined with ` | `.
-- `SCTID:a >is_a> SCTID:b >is_a> SCTID:c >standard_exact> MONDO:x` (climb): the SNOMED
+- `SCTID:a >is_a> SCTID:b >is_a> SCTID:c >standard_exact> MONDO:x` (climb): the `Is a`
   path from the code up to the concept whose exact link it borrows. That last concept's own
-  row is in the main file.
+  row is in the main file. A standard condition outside SNOMED (mostly ICD-O-3 cancer
+  concepts, written `OMOP:<concept_id>`) starts its path there and joins SNOMED at its
+  first parent.
 
 Empty on HPO rows, and on a climb row whose path the vocabulary's `Is a` edges do not
 realise (rare; the run log counts them).
