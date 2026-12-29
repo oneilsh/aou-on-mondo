@@ -1,0 +1,12 @@
+# Run configuration for experiment 2026-12-29-1434-sssom-release: the SSSOM files for the
+# first GitHub release (issue #2). Vocabulary only: no patient data read. Merged on top
+# of experiments/_defaults.yaml (hpo_source: mapping_commons).
+entrypoint: python3 scripts/build_mapping.py
+# the release rule: source-exact, standard-exact, HPO-exact, climb
+space: source_climb_hpo
+# every OHDSI standard Condition concept, not only those in use
+universe: all
+guards: "on"
+sssom: true
+# the GitHub release the files are attached to: sets each file's mapping_set_id
+release_tag: mapping-guards-v6-2026-12-29
