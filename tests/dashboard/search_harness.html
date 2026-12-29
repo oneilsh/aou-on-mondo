@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<!-- Drives dashboard/index.html (in an iframe, same origin) through the graph-search
+     scenarios of tests/test_dashboard_search.py and writes the results as JSON into
+     <pre id="result">. Test-only: never copied into dashboard/. -->
+<html><body>
+<iframe id="f" src="index.html" style="width:1400px;height:900px"></iframe>
+<pre id="result">pending</pre>
+<script>
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const W=()=>document.getElementById("f").contentWindow;
+const E=s=>W().eval(s);
+async function setQuery(q){
+  E(`(()=>{const i=document.getElementById("search"); i.value=${JSON.stringify(q)};
+        i.dispatchEvent(new Event("input",{bubbles:true}));})()`);
+  await sleep(400);
+}
+const vis=()=>E(`[...graphVisible().keys()]`);
+async function run(){
+  for(let i=0;i<100;i++){ try{ if(E(`typeof byId!=="undefined" && byId.size>100 && !!gLayer`)) break; }catch(e){} await sleep(100); }
+  const out={};
+  // two deep, eligible Mondo terms that the default view does not show, each with a
+  // showable child and a showable non-root parent
+  const pick=E(`(()=>{const ok=n=>n.kind!=="root" && couldShowGraph(n.id) && (n.depth||0)>=4
+        && (dagKids.get(n.id)||[]).some(couldShowGraph)
+        && (n.parents||[]).some(p=>couldShowGraph(p) && byId.get(p).kind!=="root");
+      const start=new Set(graphVisible().keys());
+      const c=DATA.nodes.filter(n=>ok(n) && !start.has(n.id) && !n.id.startsWith("HP:"));
+      return [c[0].id, c[Math.floor(c.length/2)].id];})()`);
+  const [X,Y]=pick; out.X=X; out.Y=Y;
+  const parentOf=id=>E(`(byId.get(${JSON.stringify(id)}).parents||[]).find(p=>couldShowGraph(p) && byId.get(p).kind!=="root")`);
+  const kidsOf=id=>E(`(dagKids.get(${JSON.stringify(id)})||[]).filter(couldShowGraph)`);
+
+  // A: search X; X and its lineage show; expanding X keeps the search and shows its children
+  await setQuery(X);
+  let v=vis(); out.a_match_shown=v.includes(X);
+  out.a_lineage_shown=E(`[...ancestorSet(${JSON.stringify(X)})].filter(a=>couldShowGraph(a)).every(a=>graphVisible().has(a))`);
+  E(`expandChildren(${JSON.stringify(X)}); renderGraph();`); await sleep(100);
+  out.a_query_kept_after_expand=E(`state.q`)===X;
+  v=vis(); out.a_children_shown_after_expand=kidsOf(X).some(k=>v.includes(k));
+  out.a_search_box_kept=E(`document.getElementById("search").value`)===X;
+  // clearing the box keeps X: it was worked on (pinned)
+  await setQuery("");
+  v=vis(); out.a_kept_after_clear=v.includes(X);
+
+  // B: search Y, clear without touching it: Y goes away
+  await setQuery(Y); out.b_match_shown=vis().includes(Y);
+  await setQuery(""); out.b_gone_after_clear=!vis().includes(Y);
+
+  // C: search Y; collapsing Y's parent keeps Y on screen (matches always show)
+  await setQuery(Y); const P=parentOf(Y); out.P=P;
+  E(`collapseDescendants(${JSON.stringify(P)});`); await sleep(100);
+  out.c_query_kept_after_collapse=E(`state.q`)===Y;
+  out.c_match_shown_after_collapse=vis().includes(Y);
+
+  // D: clicking the match node in the graph keeps the search (and every other match)
+  // (re-set the search first, so D does not depend on C's outcome)
+  await setQuery(""); await setQuery(Y);
+  const clicked=E(`(()=>{const g=gNodeEls.get(${JSON.stringify(Y)}); if(!g) return false;
+      g.dispatchEvent(new MouseEvent("click",{bubbles:true})); return true;})()`);
+  await sleep(150);
+  out.d_clicked=clicked;
+  out.d_query_kept_after_click=clicked && E(`state.q`)===Y;
+  out.d_match_shown_after_click=clicked && vis().includes(Y);
+  out.d_match_class=clicked && !!E(`(gNodeEls.get(${JSON.stringify(Y)})||{classList:{contains:()=>false}}).classList.contains("match")`);
+  return out;
+}
+run().then(o=>{document.getElementById("result").textContent=JSON.stringify(o);})
+     .catch(e=>{document.getElementById("result").textContent=JSON.stringify({error:String(e&&e.stack||e)});});
+</script>
+</body></html>
