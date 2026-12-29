@@ -46,7 +46,13 @@ the three files into `dashboard/`, run the check again on `dashboard/` with `--e
 and only then commit.
 
 ## Run log
-<dated entries: launches, failures and their fixes, with commits>
+- 2026-12-29, run 1 (commit 1f9bf6a): completed. `dashboard_payloads.zip` (2.5 MB; 17.6 +
+  1.6 + 0.9 MB unzipped) downloaded; `check_dashboard_payloads.py --expect 3` passed;
+  identity guards-v6, HPO xrefs from the mapping commons; no dataset id, no names. But
+  the CDR label had no date: AoU CDR v9's `cdm_source` table leaves `cdm_release_date`
+  empty. Not committed. Fixed: the label takes `cdm_source.source_release_date` next,
+  then the run's own date ("All of Us CDR v9 (queried 2026-12-29)"). Run 2 rebuilds the
+  payloads with it.
 
 ## Results
 <aggregate figures only (counts of terms and codes; patient figures under the egress floor)>

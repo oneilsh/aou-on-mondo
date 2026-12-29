@@ -287,16 +287,22 @@ class BigQueryVocab:
         return str(df["vocabulary_version"].iloc[0]) if len(df) else "unknown"
 
     def cdr_release_date(self):
-        """`MAX(cdm_release_date)` of `<cdr>.cdm_source`; None (logged) on any failure."""
+        """The CDR's release date from `<cdr>.cdm_source`: `cdm_release_date`, else
+        `source_release_date`, as YYYY-MM-DD; None (logged) when neither is a valid date
+        or the query fails. (All of Us CDR v9 leaves `cdm_release_date` empty.)"""
+        import re
         import sys
         try:
             df = self.client.query(f"""
-                SELECT MAX(cdm_release_date) AS d FROM `{self.cdr}.cdm_source`""").to_dataframe()
-            d = df["d"].iloc[0] if len(df) else None
-            if d is None or str(d) in ("NaT", "None", "nan"):
-                raise ValueError("no cdm_release_date")
-            return str(d)[:10]
-        except Exception as e:  # noqa: BLE001 (any failure: publish the label without a date)
+                SELECT MAX(cdm_release_date) AS c, MAX(source_release_date) AS s
+                FROM `{self.cdr}.cdm_source`""").to_dataframe()
+            for col in ("c", "s"):
+                v = df[col].iloc[0] if len(df) and col in df else None
+                d = "" if v is None or pd.isna(v) else str(v)[:10]
+                if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d):
+                    return d
+            raise ValueError("neither cdm_release_date nor source_release_date is a date")
+        except Exception as e:  # noqa: BLE001 (any failure: publish the label without it)
             sys.stderr.write(f"[vocab] cdm_source: no release date ({e})\n")
             return None
 

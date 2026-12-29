@@ -2,6 +2,7 @@
 (tests/duck.py), the Mondo and HPO downloads for synthetic stand-ins."""
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -41,7 +42,8 @@ def test_build_usage_writes_safe_payloads(monkeypatch, tmp_path, capsys):
                      "--compare-to", "0120"]) == 0
     m = json.loads((tmp_path / "mondo_usage.json").read_text())
     h = json.loads((tmp_path / "hpo_usage.json").read_text())
-    assert m["meta"]["cdr"] == h["meta"]["cdr"] == "All of Us CDR v9"
+    assert m["meta"]["cdr"] == h["meta"]["cdr"]
+    assert re.fullmatch(r"All of Us CDR v9 \(queried \d{4}-\d{2}-\d{2}\)", m["meta"]["cdr"])
     for p in (m, h):
         assert_cells_safe(p["nodes"])
         for nd in p["nodes"]:

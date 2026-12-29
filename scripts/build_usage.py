@@ -197,7 +197,8 @@ def main(argv=None) -> int:
     out.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     from aou_mondo.identity import cdr_label
-    cdr = cdr_label(vocab.cdr_release_date())   # published; never the dataset id
+    # published; never the dataset id. The run's date when the CDR gives no release date.
+    cdr = cdr_label(vocab.cdr_release_date(), queried=stamp[:10])
     print(f"[usage] CDR: {cdr}")
 
     done = {}                            # strategy -> (build, run)
