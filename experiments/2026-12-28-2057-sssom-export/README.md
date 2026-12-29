@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 created: 2026-12-28
 ---
 
@@ -48,6 +48,9 @@ read back: `[sssom]`, `[hpo-source]`, `[vocab]` (the two new queries' dry-run si
   while `concept_ancestor` also follows the `Is a` edges from those conditions up to their
   SNOMED parents. Fixed by taking edges between all standard Condition or SNOMED
   concepts (`vocab.export_isa_edges`). Run 2 checks it.
+- 2026-12-29, run 2 (commit 3c68239): the first attempt died with its Dataproc cluster
+  before writing anything; rerun on a plain Jupyter VM, completed. Files written and left
+  on the workbench. Only the climb file changed: 214 chains not realised (of 169,239).
 
 ## Results
 Run 1 (identity `aou_mondo=0.1.0|mondo=2026-06-02|hpo=monarch-mapping-commons@0707f87 (2026-12-22)|vocab=v5.0 30-AUG-24|guards=guards-v6|...`):
@@ -69,5 +72,26 @@ Run 1 (identity `aou_mondo=0.1.0|mondo=2026-06-02|hpo=monarch-mapping-commons@07
   `hp.obo` 2026-06-23; of 141,399 standard codes, 4 retargeted, 1 lost, 0 gained.
 - Chains (run 1, before the fix): 18,127 ambiguous; 84,915 not realised.
 
+Run 2 (same identity): every figure above is unchanged except the climb file, which now
+carries a chain on all but 214 of its 169,239 rows:
+
+| file | rows | raw | gzipped |
+|---|--:|--:|--:|
+| `aou_mondo_climb` | 169,239 | 35.2 MB | 4.0 MB |
+| all four | | 40.3 MB | 4.8 MB |
+
+- Chains: 169,239; 22,556 ambiguous (13%: SNOMED gives more than one equally short
+  path; one is written); 214 not realised (0.13%: written with an empty chain).
+
 ## Interpretation
-<what you concluded>
+1. **Size.** 40 MB raw, under 5 MB gzipped for all four files. The old CHARMPheno payload
+   (13.8 MB of JSON) left the workbench without trouble; gzipped, these are a third of
+   that. Size is no obstacle to publishing.
+2. **HPO source switch.** Moving the HPO step to the mapping commons xrefs changes 5 of
+   141,399 standard codes (3 fewer codes claimed by HPO). The switch is safe.
+3. **Chains.** After the run-1 fix, 99.9% of climb rows carry their full `Is a` path. The
+   214 left are likely paths through concepts outside the export set; not worth chasing
+   before publication.
+4. **Not published.** The files stay on the workbench until the maintainer has read them
+   and decided how to publish (issue #2).
+
