@@ -34,6 +34,14 @@ midpoints, every aggregate a sum of published cells) and the mapping provenance.
   from HPO on 2026-09-01 and come from the Monarch mapping commons file (pinned at
   `0707f87`), so the step cannot be rerun on a current HPO release; with HPO's required
   acknowledgement and versions (ADR `2026-12-28-hpo-snomed-xrefs-from-mapping-commons`).
+- **Footer:** the payload's provenance: Mondo version, guard version, HPO version, the HPO
+  xref source (hover for the HPO statement), the CDR as "All of Us CDR v9 (<release
+  date>)" (from OMOP `cdm_source`; never the BigQuery dataset id), source table, count
+  space, floor and build time.
+- **Before committing payloads here** (the repository is public: a pushed payload is
+  published): `python scripts/check_dashboard_payloads.py dashboard --expect 3`, the
+  same check the Pages workflow runs, plus a count so a wrong folder cannot pass. It
+  fails on a missing folder and on trial payloads (`--sample-pct`).
 - View locally: `python3 -m http.server` in this folder, then http://localhost:8000/.
 
 Published from the default branch by `.github/workflows/pages.yml`. Design and the work still to come

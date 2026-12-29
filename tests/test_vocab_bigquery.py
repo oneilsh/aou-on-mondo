@@ -163,3 +163,46 @@ def test_condition_structure_queries_take_no_parameters_and_dry_run_first(bq, ca
     assert "(domain_id = 'Condition' OR vocabulary_id = 'SNOMED')" in s2
     err = capsys.readouterr().err
     assert "[vocab] export_isa_edges dry run: 2.50 GB" in err
+
+
+def _answer(bq, row):
+    bq.client.query = lambda sql, job_config=None: (bq.client.calls.append((sql, {}, False))
+                                                    or types.SimpleNamespace(
+        to_dataframe=lambda: pd.DataFrame([row])))
+
+
+def test_cdr_release_date_reads_cdm_source(bq):
+    import datetime
+    _answer(bq, {"c": datetime.date(2025, 2, 13), "s": datetime.date(2025, 1, 1)})
+    assert bq.cdr_release_date() == "2025-02-13"
+    assert "`proj.cdr.cdm_source`" in bq.client.calls[-1][0]
+
+
+def test_cdr_release_date_falls_back_to_the_source_release_date(bq):
+    import datetime
+    _answer(bq, {"c": None, "s": datetime.date(2025, 1, 31)})
+    assert bq.cdr_release_date() == "2025-01-31"
+
+
+def test_cdr_release_date_is_none_without_a_valid_date(bq, capsys):
+    _answer(bq, {"c": None, "s": None})
+    assert bq.cdr_release_date() is None
+    _answer(bq, {"c": "13 Feb 2025", "s": pd.NA})
+    assert bq.cdr_release_date() is None
+    assert "[vocab] cdm_source: no release date" in capsys.readouterr().err
+
+
+def test_cdr_release_date_is_none_when_cdm_source_fails(bq, capsys):
+    def boom(sql, job_config=None):
+        raise RuntimeError("Not found: Table proj.cdr.cdm_source")
+    bq.client.query = boom
+    assert bq.cdr_release_date() is None
+    assert "[vocab] cdm_source: no release date" in capsys.readouterr().err
+
+
+def test_frame_vocab_takes_a_release_date():
+    import synthetic as W
+    from aou_mondo.vocab import FrameVocab
+    assert FrameVocab(*W.vocab_frames(), cdr_release_date="2025-02-13").cdr_release_date() \
+        == "2025-02-13"
+    assert W.vocab().cdr_release_date() is None

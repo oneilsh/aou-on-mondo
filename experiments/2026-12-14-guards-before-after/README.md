@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 created: 2026-12-14
 ---
 
@@ -94,3 +94,5 @@ kept 6: the 25 pending flag rows are not in the release.
   takes its strongest row's state. Excluding such a row's Maps to would not remove the
   link; they are settled by the declared triage. `review.json` now carries each row's
   `link_review`, and the page counts pending by it (0 pending links in this run).
+- **Closed (2026-12-29).** Phase 2 is done. The published payloads come from experiment
+  `2026-12-29-1521-usage-release` (guards-v6, issue #3), not from this run.

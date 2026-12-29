@@ -748,10 +748,15 @@ function renderSource(){
   if(sample){const b=el("span","badge-sample","SAMPLE DATA");s.appendChild(b);}
   const interim=!!m.sanitized; const note=$("#interim-note"); if(note) note.hidden=!interim;
   if(interim){const b=el("span","badge-sample","INTERIM");b.title=m.sanitized;s.appendChild(b);}
-  const add=(k,v)=>{const w=el("span");w.innerHTML=`${k} <b>${v}</b>`;s.appendChild(w);};
-  add("Mondo",m.mondo_version||"—"); add("CDR",m.cdr||"—");
+  const add=(k,v,title)=>{const w=el("span");w.appendChild(document.createTextNode(k+" "));
+    w.appendChild(el("b",null,v));if(title)w.title=title;s.appendChild(w);return w;};
+  const id=m.identity||{};
+  add("Mondo",m.mondo_version||"—"); add("guards",id.guard_version||"—");
+  add("HPO",String(m.hpo_version||"—").replace(/^hp\/releases\//,""));
+  add("HPO xrefs",id.hpo_source_version||"—","HPO removed these SNOMED CT cross-references on 2026-09-01; they come from a pinned Monarch mapping commons file, so this step cannot be rerun on a current HPO release.");
+  add("CDR",m.cdr||"—");
   add("source",m.source_table||"—"); add("count space",m.count_space||"standard");
-  add("floor",CELLS?`${m.min_cell||20}-wide ranges, shown at the midpoint`:"&le;"+(m.min_cell||20)); add("generated",m.generated_utc||"—");
+  add("floor",CELLS?`${m.min_cell||20}-wide ranges, shown at the midpoint`:"\u2264"+(m.min_cell||20)); add("generated",m.generated_utc||"—");
 }
 function renderDrawerDefault(){
   const inner=$("#drawer-inner"); if(!inner)return;
