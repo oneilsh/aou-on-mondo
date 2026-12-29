@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 created: 2026-12-29
 ---
 
@@ -28,10 +28,27 @@ unzipped and checked against the sha256 sums, and the `.sssom.tsv` files attache
 release.
 
 ## Run log
-<dated entries: launches, failures and their fixes, with commits>
+- 2026-12-29, run 1 (commit 8e49084): completed on a plain Jupyter VM. The four gzipped
+  files (5.2 MB in all) were downloaded through the Jupyter file browser, unzipped and
+  checked against the sha256 sums printed on the workbench (all four match), validated
+  with sssom-py (all four pass), and attached to the GitHub release
+  [`mapping-guards-v6-2026-12-29`](https://github.com/oneilsh/aou-on-mondo/releases/tag/mapping-guards-v6-2026-12-29)
+  (tag at 8e49084). Each file downloads from its `mapping_set_id` with the same sum.
 
 ## Results
-<row counts, sizes, sha256 of each released file>
+Identity `aou_mondo=0.1.0|mondo=2026-06-02|hpo=monarch-mapping-commons@0707f87 (2026-12-22)|vocab=v5.0 30-AUG-24|guards=guards-v6|rungs=source_exact,standard_exact,hpo_exact,climb`.
+
+| file | rows | raw | gzipped | sha256 |
+|---|--:|--:|--:|---|
+| `aou_mondo.sssom.tsv` | 20,099 | 4.7 MB | 0.67 MB | `b33546369f896e1f2fa13e32b59ab93f76221250031ecafc5ca2e7d189e8f9da` |
+| `aou_mondo_hpo.sssom.tsv` | 2,732 | 0.31 MB | 0.06 MB | `a130ecea52a2e11bb8edfc355f18383be90a71871afc63912f3415ad2650ea9a` |
+| `aou_mondo_climb.sssom.tsv` | 169,239 | 36.4 MB | 4.5 MB | `49b8a6e1f2d96ae1c67a78aa37574bf9fcb84de466df56d9f0e516b3b9037fbe` |
+| `aou_mondo_excluded.sssom.tsv` | 23 | 0.01 MB | 0.003 MB | `fafd76790df6776c5a5732f43dd360206ef178745f391b91041ec6ae0343c562` |
+
+Subjects: the main file has 18,150 `SCTID:` and 1,949 `ICD10CM:` rows (only the
+ICD-10-CM rows carry a label); the climb file 85,419 `SCTID:` and 83,820 `OMOP:` rows.
+Row counts match experiment 2026-12-28-2057-sssom-export run 3, as expected.
 
 ## Interpretation
-<what you concluded>
+The first release of the mapping as SSSOM. Later releases follow the same route: a run
+with `release_tag` set, a checked copy, a release tagged per identity key.
