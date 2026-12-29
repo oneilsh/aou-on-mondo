@@ -28,17 +28,19 @@
 
 ---
 
-### Task 1: CDR label in payload metadata
+### Task 1: CDR label, with its release date, in payload metadata
 
-**Files:** Modify `aou_mondo/identity.py`, `scripts/build_usage.py`; Test `tests/test_build_usage.py`
+**Files:** Modify `aou_mondo/identity.py`, `aou_mondo/vocab.py`, `scripts/build_usage.py`; Test `tests/test_build_usage.py`, `tests/test_vocab_bigquery.py`, `tests/test_identity.py` (or the nearest identity test file)
 
-**Interfaces:** Produces `identity.CDR_LABEL = "All of Us CDR v9"` (built from `CDR_VERSION`).
+**Interfaces:**
+- `identity.cdr_label(release_date: str | None = None) -> str`: `"All of Us CDR v9 (2025-02-13)"`, or `"All of Us CDR v9"` without a date (maintainer, 2026-12-29: CDR versions get mid-version updates).
+- `VocabSource.cdr_release_date() -> str | None`: OMOP `cdm_source.cdm_release_date` as `YYYY-MM-DD`. `FrameVocab` takes it as a constructor argument (default None). `BigQueryVocab` reads `MAX(cdm_release_date)` from `<cdr>.cdm_source`; on any error or no row it returns None and writes `[vocab] cdm_source: no release date (...)` to stderr.
 
-- [ ] **Step 1: Failing test** in `test_build_usage_writes_safe_payloads` and `test_build_usage_counts_strategies_and_writes_the_review_queue`: `assert m["meta"]["cdr"] == "All of Us CDR v9"` (and `h`, and `review.json`'s `meta["cdr"]`).
-- [ ] **Step 2: Run** `.venv/bin/python -m pytest tests/test_build_usage.py -q`. Expected: FAIL (cdr is None with the synthetic vocab).
-- [ ] **Step 3: Implement**: `CDR_LABEL` in `identity.py`; `build_usage.py` uses it in `meta_base["cdr"]` and the review meta (both `getattr(vocab, "cdr", None)` sites).
+- [ ] **Step 1: Failing tests:** `cdr_label("2025-02-13") == "All of Us CDR v9 (2025-02-13)"`, `cdr_label() == "All of Us CDR v9"`; `FrameVocab(..., cdr_release_date="2025-02-13").cdr_release_date()`; the BigQuery fake: the query names `cdm_source`, and a failing query returns None with the stderr line; `build_usage` payloads and `review.json` carry `meta["cdr"] == "All of Us CDR v9 (2025-02-13)"` when the synthetic vocab has that date, and `"All of Us CDR v9"` when it has none.
+- [ ] **Step 2: Run** the three test files. Expected: FAIL.
+- [ ] **Step 3: Implement**; `build_usage.py` sets `meta_base["cdr"]` and the review meta from `cdr_label(vocab.cdr_release_date())` (computed once) and prints `[usage] CDR: <label>`.
 - [ ] **Step 4: Run** the full suite. Expected: PASS.
-- [ ] **Step 5: Commit** `build_usage: publish 'All of Us CDR v9', not the dataset id`.
+- [ ] **Step 5: Commit** `build_usage: publish the CDR version and release date, not the dataset id`.
 
 ### Task 2: Shared disclosure check script
 

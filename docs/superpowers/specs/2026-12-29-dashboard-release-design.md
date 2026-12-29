@@ -18,7 +18,8 @@ release mapping (guards-v6, mapping commons HPO xrefs) on CDR v9, under the egre
    by the Pages workflow, with one shared check script.
 3. The page footer shows the mapping identity: guard version, HPO version and HPO xref
    source, with the HPO statement (from #2) on hover.
-4. The published CDR label is "All of Us CDR v9", not the BigQuery dataset id.
+4. The published CDR label is "All of Us CDR v9 (<cdm_release_date>)", not the BigQuery
+   dataset id: the date tells mid-version updates apart (maintainer, 2026-12-29).
 5. The phase 2 experiment's README closed out.
 6. A drafted notice for the old page, which the maintainer places in CHARMPheno.
 
@@ -37,9 +38,10 @@ release mapping (guards-v6, mapping commons HPO xrefs) on CDR v9, under the egre
 
 ## Design
 
-- **CDR label:** `identity.CDR_LABEL = f"All of Us CDR {CDR_VERSION}"`; `build_usage.py`
-  writes it to every payload's `meta.cdr` and to `review.json`'s meta, in place of the
-  dataset id.
+- **CDR label:** `identity.cdr_label(date)` gives "All of Us CDR v9 (2025-02-13)", the date
+  read from OMOP `cdm_source.cdm_release_date` (`vocab.cdr_release_date()`), or "All of Us
+  CDR v9" when the CDR does not fill it in (logged). `build_usage.py` writes it to every
+  payload's `meta.cdr` and to `review.json`'s meta, in place of the dataset id.
 - **Footer** (`renderSource` in `dashboard/index.html`): adds `guards <guard_version>`,
   `HPO <hpo_version>` and `HPO xrefs <identity.hpo_source_version>` (a title on the last
   carries the HPO statement). Missing fields show "—" (the sample payload has none).
