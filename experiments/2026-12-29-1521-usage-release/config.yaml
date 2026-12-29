@@ -1,0 +1,14 @@
+# Run configuration for experiment usage-release: the dashboard's release payloads for
+# Pages (issue #3). Merged on top of experiments/_defaults.yaml (hpo_source:
+# mapping_commons). Counts diagnoses over condition_occurrence; the payloads are
+# published under the egress floor (cells at bin midpoints, nothing under 20).
+entrypoint: python3 scripts/build_usage.py
+# the release: guards on (guards-v6); writes mondo_usage.json, hpo_usage.json and
+# review.json into the run folder
+guards: "on"
+# every HPO xref per SNOMED code (the release; phase 1's first-only matched 0120)
+hpo_first_only: false
+# guard rails (insight 2026-12-14-bigquery-query-efficiency): one counting query, about
+# 1 slot-hour at phase 1's cost
+max_gb: 200
+timeout_min: 15
