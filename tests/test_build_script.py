@@ -15,6 +15,10 @@ def _script(monkeypatch):
     import aou_mondo.vocab
     monkeypatch.setattr(aou_mondo.vocab, "BigQueryVocab", lambda *a, **k: W.vocab())
     monkeypatch.setattr(mod, "load_mondo", lambda *a, **k: W.mondo())
+    import aou_mondo.hpo
+    monkeypatch.setattr(aou_mondo.hpo, "load_hpo_obo", lambda *a, **k: W.HPO_OBO)
+    monkeypatch.setattr(aou_mondo.hpo, "load_hpo_snomed_sssom", lambda *a, **k:
+                        aou_mondo.hpo.parse_commons_sssom(W.HPO_COMMONS_SSSOM))
     return mod
 
 
@@ -54,10 +58,12 @@ def test_runner_config_sets_options_and_the_command_line_wins(monkeypatch, tmp_p
     cfg = tmp_path / "config.yaml"
     cfg.write_text(f"entrypoint: python3 scripts/build_mapping.py\nout_dir: {tmp_path}/o\n"
                    "experiment: 2026-12-14-x\ncompare_guards: true\nhpo_first_only: false\n"
-                   "space: era\nhierarchy_min_unrelated: 3\nseed: 42\n")
+                   "space: era\nhierarchy_min_unrelated: 3\nseed: 42\nhpo_source: obo\n"
+                   "sssom: true\nrelease_tag: t1\n")
     argv = mod.config_argv(cfg)
-    assert argv == ["--out", f"{tmp_path}/o", "--space", "era",
-                    "--hierarchy-min-unrelated", "3", "--compare-guards"]
+    assert argv == ["--out", f"{tmp_path}/o", "--space", "era", "--hpo-source", "obo",
+                    "--hierarchy-min-unrelated", "3", "--compare-guards", "--sssom",
+                    "--release-tag", "t1"]
     assert mod.main(["--config", str(cfg), "--space", "source_climb"]) == 0
     ident = json.loads((tmp_path / "o" / "guards_on" / "identity.json").read_text())
     assert ident["rungs"] == ["source_exact", "standard_exact", "climb"]   # CLI won
@@ -77,3 +83,34 @@ def test_every_committed_experiment_config_resolves(tmp_path):
                                                                "abandoned", "running")
         cfg = effective_config(d, root / "experiments" / "_defaults.yaml")
         assert (root / cfg["entrypoint"].split()[1]).exists()
+
+
+def test_hpo_source_reaches_the_identity(monkeypatch, tmp_path):
+    mod = _script(monkeypatch)
+    for src, want in (("mapping_commons", "monarch-mapping-commons@0707f87 (2026-12-22)"),
+                      ("obo", "hp/releases/2026-06-23")):
+        assert mod.main(["--out", str(tmp_path / src), "--space", "source_climb_hpo",
+                         "--hpo-source", src]) == 0
+        ident = json.loads((tmp_path / src / "guards_on" / "identity.json").read_text())
+        assert ident["hpo_source_version"] == want
+
+
+def test_sssom_option_writes_four_files_and_reports_sizes(monkeypatch, tmp_path, capsys):
+    mod = _script(monkeypatch)
+    assert mod.main(["--out", str(tmp_path), "--space", "source_climb_hpo", "--sssom",
+                     "--compare-hpo-source", "--hierarchy-min-unrelated", "3"]) == 0
+    d = tmp_path / "guards_on" / "sssom"
+    assert sorted(p.name for p in d.iterdir()) == [
+        "aou_mondo.sssom.tsv", "aou_mondo_climb.sssom.tsv",
+        "aou_mondo_excluded.sssom.tsv", "aou_mondo_hpo.sssom.tsv"]
+    climb = (d / "aou_mondo_climb.sssom.tsv").read_text()
+    assert "SCTID:s8400 >is_a> SCTID:s5000 >standard_exact> MONDO:0000020" in climb
+    assert "releases/download/unreleased/" in climb
+    main = (d / "aou_mondo.sssom.tsv").read_text()
+    assert "icd A21.3" in main and "concept 5000" not in main
+    out = capsys.readouterr().out
+    assert "[sssom] aou_mondo_climb: 2 rows" in out and "bytes gzipped" in out
+    assert "[sssom] aou_mondo by rung and predicate:" in out
+    assert "[sssom] chains: 2 · ambiguous 0 · not realised 0" in out
+    assert "[hpo-source] hpo_exact codes: obo 1 · mapping_commons 1" in out
+    assert "[hpo-source] standard codes obo -> mapping_commons:" in out

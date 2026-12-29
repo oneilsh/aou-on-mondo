@@ -8,4 +8,7 @@
 # scripts/build_mapping.py reads these keys.
 mondo_version: "2026-06-02"
 hpo_version: "2026-06-23"
+# SNOMED -> HPO xrefs: the pinned mapping commons file (`mapping_commons`) or the hp.obo
+# 2026-06-23 xrefs (`obo`); ADR 2026-12-28-hpo-snomed-xrefs-from-mapping-commons
+hpo_source: mapping_commons
 mondo_cache: data/mondo

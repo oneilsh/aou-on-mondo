@@ -154,6 +154,8 @@ def test_script_end_to_end_writes_a_safe_summary(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(mod, "load_mondo", lambda *a, **k: W.mondo())
     import aou_mondo.hpo
     monkeypatch.setattr(aou_mondo.hpo, "load_hpo_obo", lambda *a, **k: W.HPO_OBO)
+    monkeypatch.setattr(aou_mondo.hpo, "load_hpo_snomed_sssom", lambda *a, **k:
+                        aou_mondo.hpo.parse_commons_sssom(W.HPO_COMMONS_SSSOM))
     assert mod.main(["--out", str(tmp_path), "--thresholds", "1,2"]) == 0
     s = json.loads((tmp_path / "label_sizing_summary.json").read_text())
     assert s["configs"] == list(L.DEFAULT_CONFIGS) and s["persons_coded"] == "≤20"
@@ -202,6 +204,8 @@ def test_hpo_claims_script_end_to_end(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(mod, "load_mondo", lambda *a, **k: W.mondo())
     import aou_mondo.hpo
     monkeypatch.setattr(aou_mondo.hpo, "load_hpo_obo", lambda *a, **k: W.HPO_OBO)
+    monkeypatch.setattr(aou_mondo.hpo, "load_hpo_snomed_sssom", lambda *a, **k:
+                        aou_mondo.hpo.parse_commons_sssom(W.HPO_COMMONS_SSSOM))
     assert mod.main(["--out", str(tmp_path), "--nodes", W.SKIN]) == 0
     s = json.loads((tmp_path / "hpo_claims_summary.json").read_text())
     assert s["codes"] == 1

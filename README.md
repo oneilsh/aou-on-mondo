@@ -11,6 +11,23 @@ for the plan and [`AGENTS.md`](AGENTS.md) for conventions.
 No patient-level data lives in this repository. All published counts respect the AoU
 disclosure floor (cells under 20 are not shown).
 
+## The mapping as SSSOM
+
+`scripts/build_mapping.py --sssom` writes the release mapping as four
+[SSSOM](https://mapping-commons.github.io/sssom/) files: exact links to Mondo labels,
+HPO-step links, climbed links (with the SNOMED path of each climb) and the curated
+exclusions. [`docs/sssom.md`](docs/sssom.md) explains the rows and every column.
+`python scripts/sssom_sample.py` writes the same files for the synthetic test world, to
+read the format locally. The files are not published yet.
+
+**HPO:** the HPO step's SNOMED cross-references were removed from HPO on 2026-09-01
+(obophenotype/human-phenotype-ontology#11730). We read them from the Monarch mapping
+commons file `hp-snomed-xref.sssom.tsv`, pinned at commit `0707f87`; **the HPO step cannot
+be rerun on a current HPO release**. The HPO hierarchy is HPO 2026-06-23.
+
+**Attribution:** Mondo (CC BY 4.0); HPO (cite Köhler et al., Nucleic Acids Res 2014,
+and give the version; https://hpo.jax.org/app/license); the OMOP vocabularies (OHDSI).
+
 ## Quick start
 
 ```bash

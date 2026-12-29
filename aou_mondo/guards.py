@@ -163,6 +163,85 @@ EXCLUDED_MAPS_TO = frozenset({
     ("MONDO:0023154", "SNOMED", "715432009", 377252),
 })
 
+# One published reason per curated exclusion, for `aou_mondo_excluded.sssom.tsv` (issue
+# #2): what is wrong, in words. Never a SNOMED concept name (licensed text; the comments
+# above may quote them, these must not). ICD-10-CM names are public and may appear.
+# Keyed exactly like the two lists above; adding a list entry needs a reason here
+# (tests/test_guards.py). Reasons change no mapping, so they do not bump GUARD_VERSION.
+EXCLUSION_REASONS = {
+    # wrong xrefs (EXCLUDED_MONDO_XREFS)
+    ("MONDO:0008559", "SNOMED", "111293003"):
+        "The SNOMED code is the general venous condition, not this rare thrombophilia; "
+        "every deep vein thrombosis code climbed to it and was labelled thrombophilia.",
+    ("MONDO:0005754", "SNOMED", "352818000"):
+        "Its OHDSI standard concept is epilepsy in general, under which SNOMED places 64 "
+        "unrelated Mondo labels; the xref cannot stand for this epilepsy subtype.",
+    ("MONDO:0007399", "SNOMED", "57219006"):
+        "Its OHDSI standard concept is a general craniosynostosis syndrome class, under "
+        "which SNOMED places 43 unrelated Mondo labels; too broad for the TWIST1 form.",
+    ("MONDO:0007681", "SNOMED", "267369002"):
+        "The SNOMED code is common goiter, not this rare DICER1-related familial form; "
+        "it took every goiter diagnosis. Its Mondo parent has its own code.",
+    # 'Maps to' links too broad for a correct xref (EXCLUDED_MAPS_TO)
+    ("MONDO:0000704", "ICD10CM", "K52.832", 4272488):
+        "ICD-10-CM K52.832 (Lymphocytic colitis) maps to colitis in general: a subtype "
+        "mapped to its class.",
+    ("MONDO:0000733", "ICD10CM", "Q13.4", 4134614):
+        "ICD-10-CM Q13.4 (Other congenital corneal malformations) maps to a broad class "
+        "of congenital corneal anomalies.",
+    ("MONDO:0001258", "ICD10CM", "I65.0", 255919):
+        "ICD-10-CM I65.0 (Occlusion and stenosis of vertebral artery) maps to a finding of "
+        "a body region, not to the disease.",
+    ("MONDO:0001258", "ICD10CM", "I65.0", 43022059):
+        "ICD-10-CM I65.0 (Occlusion and stenosis of vertebral artery) maps to a broad "
+        "class of arterial disease.",
+    ("MONDO:0001916", "ICD10CM", "A21.3", 4000610):
+        "ICD-10-CM A21.3 (Gastrointestinal tularemia) maps to gastrointestinal disease in "
+        "general, which captured unrelated digestive diagnoses.",
+    ("MONDO:0001924", "ICD10CM", "H35.54", 380395):
+        "ICD-10-CM H35.54 maps to retinal dystrophy in general: a subset mapped to its "
+        "parent.",
+    ("MONDO:0002940", "ICD10CM", "C44.510", 4112752):
+        "ICD-10-CM C44.510 (Basal cell carcinoma of anal skin) maps to the cancer at all "
+        "skin sites: one site mapped to every site.",
+    ("MONDO:0002967", "ICD10CM", "B35.0", 4042836):
+        "ICD-10-CM B35.0 (Tinea barbae and tinea capitis) maps to a disorder of a body "
+        "region, not to the infection.",
+    ("MONDO:0005076", "ICD10CM", "K05.4", 134398):
+        "ICD-10-CM K05.4 (Periodontosis) maps to periodontal disease in general. The xref "
+        "itself is loose (periodontosis is not periodontitis).",
+    ("MONDO:0005079", "ICD10CM", "N84", 4115107):
+        "ICD-10-CM N84 (Polyp of female genital tract) maps to a broad mass finding. The "
+        "xref itself is loose (a generic polyp label).",
+    ("MONDO:0015454", "ICD10CM", "D81.81", 442575):
+        "ICD-10-CM D81.81 (Biotin-dependent carboxylase deficiency) maps to enzyme "
+        "disorders in general: a broad class.",
+    ("MONDO:0017572", "ICD10CM", "A84", 372547):
+        "ICD-10-CM A84 (Tick-borne viral encephalitis) maps to viral encephalitis in "
+        "general: a subtype mapped to its class.",
+    ("MONDO:0018381", "ICD10CM", "M42", 44782549):
+        "ICD-10-CM M42 (Spinal osteochondrosis) maps to disorders of the vertebral column "
+        "in general: a broad class.",
+    ("MONDO:0018871", "ICD10CM", "C92.5", 140352):
+        "ICD-10-CM C92.5 (Acute myelomonocytic leukemia) maps to acute myeloid leukemia "
+        "in general: a subtype mapped to its parent.",
+    ("MONDO:0019817", "ICD10CM", "Q23", 4322316):
+        "ICD-10-CM Q23 (Congenital malformations of aortic and mitral valves) maps to "
+        "congenital anomalies of any heart valve.",
+    ("MONDO:0024467", "ICD10CM", "L75", 441655):
+        "ICD-10-CM L75 (Disorders of apocrine sweat glands) maps to sweat gland disorders "
+        "of both kinds, apocrine and eccrine.",
+    ("MONDO:0024665", "ICD10CM", "Q56", 76797):
+        "ICD-10-CM Q56 (Indeterminate sex and pseudohermaphroditism) maps to congenital "
+        "genital malformations in general: a broad class.",
+    ("MONDO:7770003", "ICD10CM", "E13", 201820):
+        "ICD-10-CM E13 (Other specified diabetes mellitus) maps to diabetes in general. "
+        "The xref itself is loose (E13 is a catch-all).",
+    ("MONDO:0023154", "SNOMED", "715432009", 377252):
+        "OMOP folds this non-standard SNOMED code into neurofibromatosis type 1, so every "
+        "NF1 diagnosis was labelled with it. The xref is right; only this link goes.",
+}
+
 # Links the hierarchy test flags that were reviewed and KEPT: the target is the disease's
 # own concept, which SNOMED subdivides more finely than Mondo (same review as above).
 # Recorded so a review is not repeated; the dashboard shows them as reviewed.

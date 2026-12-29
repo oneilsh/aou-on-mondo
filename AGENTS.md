@@ -78,7 +78,8 @@ not on our module source hashes.
 |---|---|
 | AoU CDR | v9 |
 | Mondo | 2026-06-02 |
-| HPO | 2026-06-23 (the last release with inline `SNOMEDCT_US` xrefs; fail loudly on zero xrefs) |
+| HPO | 2026-06-23 (the HPO hierarchy) |
+| HPO SNOMED xrefs | monarch-mapping-commons `hp-snomed-xref.sssom.tsv` at `0707f87`, sha256-checked; fail loudly on zero SNOMED rows (ADR `2026-12-28-hpo-snomed-xrefs-from-mapping-commons`). HPO removed these xrefs on 2026-09-01, so the HPO step cannot be rerun on a current HPO release |
 
 Changing a pin is an ADR.
 
@@ -121,8 +122,11 @@ review in `docs/reports/`.
   (cells, the tripwire), `counting` (the counting SQL and its pandas reference), `usage`
   (payload assembly, ported from CHARMPheno's driver) and `usage_run` (one run). `labels`
   sizes what a rung setting does to a DAG-gated model's labels (`scripts/label_sizing.py`).
+  `sssom` writes a build as SSSOM files (issue #2; columns in `docs/sssom.md`).
 - `scripts/`: runnable entry points (thin). `scripts/build_mapping.py` builds the ladder on
-  the workbench; `scripts/build_usage.py` counts and writes the dashboard payloads.
+  the workbench (with `--sssom`, also the SSSOM files, which stay in the run folder);
+  `scripts/build_usage.py` counts and writes the dashboard payloads;
+  `scripts/sssom_sample.py` writes the SSSOM files of the synthetic world locally.
 - `dashboard/`: the static page, the synthetic sample, and payloads committed after a
   disclosure check; published to Pages from the default branch by `.github/workflows/pages.yml`.
 - `experiments/`: one folder per run (below).

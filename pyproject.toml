@@ -16,6 +16,9 @@ dependencies = ["pandas>=1.5"]
 bigquery = ["google-cloud-bigquery>=3", "db-dtypes"]
 dev = ["pytest>=7", "pyyaml>=6.0", "duckdb>=1.0"]
 test = ["pytest>=7", "pyyaml>=6.0", "duckdb>=1.0"]
+# sssom-py, only to validate the SSSOM export in tests (heavy: linkml, rdflib); not in `dev`,
+# so the workbench install stays light. The validation test skips without it.
+validate = ["sssom>=0.4.23"]
 
 [project.scripts]
 run-experiment = "utilities.cli.run:main"

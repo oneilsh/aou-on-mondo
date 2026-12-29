@@ -20,17 +20,20 @@ class _Client:
         self.calls = []
 
     def query(self, sql, job_config=None):
-        self.calls.append((sql, {p.name: p for p in job_config.query_parameters}))
-        return types.SimpleNamespace(to_dataframe=lambda: pd.DataFrame(
-            {"vocabulary_version": ["v5.0 TEST"]}))
+        params = getattr(job_config, "query_parameters", None) or []
+        self.calls.append((sql, {p.name: p for p in params},
+                           getattr(job_config, "dry_run", False)))
+        return types.SimpleNamespace(total_bytes_processed=2_500_000_000,
+                                     to_dataframe=lambda: pd.DataFrame(
+                                         {"vocabulary_version": ["v5.0 TEST"]}))
 
 
 @pytest.fixture
 def bq(monkeypatch):
     fake = types.ModuleType("google.cloud.bigquery")
     fake.ArrayQueryParameter = _Param
-    fake.QueryJobConfig = lambda query_parameters: types.SimpleNamespace(
-        query_parameters=query_parameters)
+    fake.QueryJobConfig = lambda query_parameters=(), **kw: types.SimpleNamespace(
+        query_parameters=query_parameters, **kw)
     fake.Client = _Client
     cloud = types.ModuleType("google.cloud")
     cloud.bigquery = fake
@@ -44,9 +47,9 @@ def bq(monkeypatch):
 def test_queries_use_typed_array_parameters(bq):
     bq.concepts(["SNOMED", "ICD10CM"])
     bq.maps_to([3, 1, 3])
-    sql, p = bq.client.calls[0]
+    sql, p, _ = bq.client.calls[0]
     assert "`proj.cdr.concept`" in sql and p["vocabs"].typ == "STRING"
-    sql, p = bq.client.calls[1]
+    sql, p, _ = bq.client.calls[1]
     assert "'Maps to'" in sql and p["src"].typ == "INT64" and p["src"].values == [1, 3]
 
 
@@ -54,7 +57,7 @@ def test_nearest_ancestors_windows_in_bigquery_and_takes_a_universe(bq):
     bq.nearest_mapped_ancestors([10, 20], [5], universe=None)
     bq.nearest_mapped_ancestors([10], [], universe="condition_occurrence")
     bq.nearest_mapped_ancestors([10], [], universe=[7, 8])
-    (s0, p0), (s1, _), (s2, p2) = bq.client.calls
+    (s0, p0, _), (s1, _, _), (s2, p2, _) = bq.client.calls
     assert "QUALIFY" in s0 and "domain_id = 'Condition'" in s0
     assert p0["mapped"].values == [10, 20] and p0["excl"].values == [5]
     assert "`proj.cdr.condition_occurrence`" in s1
@@ -144,3 +147,19 @@ def test_packed_links_unpack_in_sql():
     assert got.values.tolist() == enc.values.tolist()
     with pytest.raises(ValueError):
         pack_links(enc.assign(target=2 ** 24))
+
+
+
+def test_condition_structure_queries_take_no_parameters_and_dry_run_first(bq, capsys):
+    bq.export_concepts()
+    bq.export_isa_edges()
+    (s0, p0, d0), (s1, _, d1), (s2, p2, d2), (s3, _, d3) = bq.client.calls
+    assert (d0, d1, d2, d3) == (True, False, True, False) and s0 == s1 and s2 == s3
+    assert p0 == {} and p2 == {}
+    assert "standard_concept = 'S'" in s0 and "domain_id = 'Condition'" in s0
+    assert "vocabulary_id = 'SNOMED'" in s0
+    assert "'Is a'" in s2 and "`proj.cdr.concept_relationship`" in s2
+    assert "cr.invalid_reason IS NULL" in s2
+    assert "(domain_id = 'Condition' OR vocabulary_id = 'SNOMED')" in s2
+    err = capsys.readouterr().err
+    assert "[vocab] export_isa_edges dry run: 2.50 GB" in err

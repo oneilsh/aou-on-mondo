@@ -79,7 +79,8 @@ STRATEGIES = {"aou_mondo": Guards(), "aou_mondo_guards_off": GUARDS_OFF,
 _FLAGS = ("hpo_first_only",)
 _KNOWN = {"out_dir": "out", "cdr": "cdr", "billing": "billing", "guards": "guards",
           "mondo_version": "mondo_version", "mondo_cache": "mondo_cache",
-          "hpo_version": "hpo_version", "hpo_first_only": "hpo_first_only",
+          "hpo_version": "hpo_version", "hpo_source": "hpo_source",
+          "hpo_first_only": "hpo_first_only",
           "compare_to": "compare_to", "sample_pct": "sample_pct", "max_gb": "max_gb",
           "timeout_min": "timeout_min", "strategies": "strategies",
           "focus_terms": "focus_terms"}
@@ -111,18 +112,23 @@ def make_vocab(cdr, billing):
     return BigQueryVocab(cdr, billing)
 
 
-def load_hpo(version):
-    from aou_mondo.hpo import (hpo_data_version, load_hpo_obo, parse_hpo_dag,
-                               parse_hpo_xrefs, xrefs_to_sssom)
+def load_hpo(version, source="mapping_commons"):
+    """The SNOMED -> HPO mapping set (`source`, `hpo.HPO_SOURCES`) and the HPO axis: the
+    hierarchy from `hp.obo` `version`, the SNOMED codes from the mapping set (first HPO
+    phenotype per code)."""
+    from aou_mondo.hpo import (VOCAB_OF_SSSOM_PREFIX, hpo_data_version, hpo_snomed_sssom,
+                               load_hpo_obo, parse_hpo_dag)
     text = load_hpo_obo(version, "data/hpo")
     labels, parents = parse_hpo_dag(text)
+    sssom = hpo_snomed_sssom(source, hpo_version=version)
     by_snomed: dict = {}
-    for hp_id, hp_label, vocab, code in parse_hpo_xrefs(text):
-        if vocab == "SNOMED":
-            by_snomed.setdefault(code, (hp_id, hp_label))
-    return xrefs_to_sssom(text), HpoAxis(labels=labels, parents=parents,
-                                         by_snomed=by_snomed,
-                                         version=hpo_data_version(text))
+    for hp_id, hp_label, obj in zip(sssom["subject_id"], sssom["subject_label"],
+                                    sssom["object_id"]):
+        prefix, _, code = str(obj).partition(":")
+        if VOCAB_OF_SSSOM_PREFIX.get(prefix.upper()) == "SNOMED":
+            by_snomed.setdefault(code, (str(hp_id), str(hp_label)))
+    return sssom, HpoAxis(labels=labels, parents=parents, by_snomed=by_snomed,
+                          version=hpo_data_version(text))
 
 
 def main(argv=None) -> int:
@@ -145,6 +151,8 @@ def main(argv=None) -> int:
     ap.add_argument("--mondo-version", default=MONDO_VERSION)
     ap.add_argument("--mondo-cache", default="data/mondo")
     ap.add_argument("--hpo-version", default=HPO_VERSION)
+    ap.add_argument("--hpo-source", default="mapping_commons", choices=["mapping_commons", "obo"],
+                    help="SNOMED -> HPO xrefs: the pinned mapping commons file or the hp.obo xrefs")
     ap.add_argument("--hpo-first-only", action="store_true",
                     help="one HPO term per SNOMED code (reproduces charmpheno:main exp 0120)")
     ap.add_argument("--compare-to", choices=["none", "0120"], default="none")
@@ -172,7 +180,12 @@ def main(argv=None) -> int:
         plan = [("aou_mondo" if a.guards == "on" else f"guards_{a.guards}", g, False)]
     vocab = make_vocab(a.cdr, a.billing)
     mondo = load_mondo(a.mondo_version, a.mondo_cache)
-    sssom, hpo = load_hpo(a.hpo_version)
+    if a.compare_to == "0120" and a.hpo_source != "obo":
+        # exp 0120 read the hp.obo xrefs; the default source changed with issue #2
+        print("[build] --compare-to 0120: HPO xrefs from hp.obo (as exp 0120), not "
+              f"{a.hpo_source}")
+        a.hpo_source = "obo"
+    sssom, hpo = load_hpo(a.hpo_version, a.hpo_source)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

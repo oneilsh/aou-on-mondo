@@ -18,6 +18,7 @@ What lives here (pure Python, flat layout, shippable on Spark `--py-files`):
   * `usage`        dashboard payload assembly (ported from CHARMPheno's usage driver);
   * `usage_run`    one usage run: counts in, payloads and summary out.
   * `review`       the link-review queue: term flags, link impact, its tripwire.
+  * `sssom`        the release mapping as SSSOM files: climb chains, rows, metadata.
   * `labels`       label sizing for a DAG-gated model: per-person labels and node
                    support under several rung settings, in one query.
 
