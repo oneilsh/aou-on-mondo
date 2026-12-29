@@ -94,7 +94,11 @@ def climb_chains(ladder, isa_edges) -> dict[tuple[int, str], ClimbChain]:
 # CURIEs and columns                                                           #
 # --------------------------------------------------------------------------- #
 # OMOP vocabulary_id -> CURIE prefix. Any other vocabulary is written `OMOP:<concept_id>`.
-CURIE_PREFIX = {"SNOMED": "SCTID", "ICD10CM": "ICD10CM", "ICD9CM": "ICD9CM", "MeSH": "MESH"}
+# The Nebraska Lexicon is a SNOMED CT extension: its codes are SNOMED CT identifiers.
+# ICD-O-3 is not given a prefix: OMOP's ICD-O-3 condition codes are OMOP-built
+# histology-topography pairs (`8140/3-C50.9`, `NULL-C77.0`), not ICD-O-3 identifiers.
+CURIE_PREFIX = {"SNOMED": "SCTID", "Nebraska Lexicon": "SCTID", "ICD10CM": "ICD10CM",
+                "ICD9CM": "ICD9CM", "MeSH": "MESH"}
 CURIE_MAP = {
     "SCTID": "http://snomed.info/id/",                     # as Mondo's own SSSOM files
     "ICD10CM": "http://purl.bioontology.org/ontology/ICD10CM/",
@@ -110,7 +114,8 @@ CURIE_MAP = {
 LABELLED_VOCABULARIES = ("ICD10CM", "ICD9CM")      # public domain; SNOMED text is not
 ROW_COLUMNS = ["subject_id", "subject_label", "predicate_id", "predicate_modifier",
                "object_id", "object_label", "mapping_justification", "mapping_provider",
-               "comment", "aou_rung", "omop_concept_id", "mapping_chain", "climb_distance",
+               "comment", "aou_rung", "omop_concept_id", "omop_concept_code", "mapping_chain",
+               "climb_distance",
                "chain_ambiguous", "hierarchy_flag", "link_review"]
 MONDO_RELEASE_IRI = "http://purl.obolibrary.org/obo/mondo/releases/{v}/mondo.owl"
 
@@ -123,6 +128,13 @@ def curie(concept_id: int, identities: dict) -> str:
     if ident and ident[0] in CURIE_PREFIX:
         return f"{CURIE_PREFIX[ident[0]]}:{ident[1]}"
     return f"OMOP:{int(concept_id)}"
+
+
+def omop_code(concept_id: int, identities: dict) -> str:
+    """OMOP's `concept_code` for a subject written `OMOP:<concept_id>` (a vocabulary with
+    no CURIE prefix, e.g. ICD-O-3), so the code is readable without Athena; else ""."""
+    ident = identities.get(int(concept_id))
+    return str(ident[1]) if ident and ident[0] not in CURIE_PREFIX else ""
 
 
 def _frame(rows: list[dict]):
@@ -164,7 +176,9 @@ def mapping_rows(build, identities: dict, icd_names: dict, mondo_label_of: dict,
                     object_label=mondo_label_of.get(t, ""),
                     mapping_justification="semapv:UnspecifiedMatching",
                     mapping_provider=provider, aou_rung="source_exact",
-                    omop_concept_id=str(int(cid)), mapping_chain=f"{t} same_as {subj}"))
+                    omop_concept_id=str(int(cid)),
+                    omop_concept_code=omop_code(cid, identities),
+                    mapping_chain=f"{t} same_as {subj}"))
     if lad.rungs.standard_exact:
         routes: dict = {}
         m = build.mapping
@@ -187,6 +201,7 @@ def mapping_rows(build, identities: dict, icd_names: dict, mondo_label_of: dict,
                                            else "semapv:MappingChaining"),
                     mapping_provider=provider if direct else "",
                     aou_rung="standard_exact", omop_concept_id=str(int(std)),
+                    omop_concept_code=omop_code(std, identities),
                     mapping_chain=" | ".join(chain),
                     hierarchy_flag=flag[1] if flag else "",
                     link_review=flag[2] if flag else ""))
@@ -209,7 +224,8 @@ def hpo_rows(build, identities: dict, hpo_label_of: dict):
                     subject_id=curie(std, identities), predicate_id="oboInOwl:hasDbXref",
                     object_id=hp, object_label=hpo_label_of.get(hp, ""),
                     mapping_justification="semapv:UnspecifiedMatching",
-                    aou_rung="hpo_exact", omop_concept_id=str(int(std))))
+                    aou_rung="hpo_exact", omop_concept_id=str(int(std)),
+                    omop_concept_code=omop_code(std, identities)))
     return _sorted(_frame(rows))
 
 
@@ -235,7 +251,8 @@ def climb_rows(build, identities: dict, chains: dict, mondo_label_of: dict):
                     subject_id=curie(std, identities), predicate_id="skos:broadMatch",
                     object_id=t, object_label=mondo_label_of.get(t, ""),
                     mapping_justification="semapv:MappingChaining", aou_rung="climb",
-                    omop_concept_id=str(int(std)), mapping_chain=chain,
+                    omop_concept_id=str(int(std)),
+                    omop_concept_code=omop_code(std, identities), mapping_chain=chain,
                     climb_distance="" if dist is None else str(int(dist)),
                     chain_ambiguous="true" if amb else "false",
                     hierarchy_flag=flag[1] if flag else "",
@@ -273,6 +290,7 @@ def excluded_rows(identities: dict, mondo_label_of: dict, released: set, *,
             object_id=mid, object_label=mondo_label_of.get(mid, ""),
             mapping_justification="semapv:ManualMappingCuration",
             comment=reasons.get(key, ""), omop_concept_id=str(int(std)),
+            omop_concept_code=omop_code(std, identities),
             mapping_chain=f"{mid} same_as {src} >Maps to> {subj}"))
     return _sorted(_frame(rows)), survivors
 
@@ -290,7 +308,8 @@ REPO = "https://github.com/oneilsh/aou-on-mondo"
 DOCS = f"{REPO}/blob/HEAD/docs/sssom.md"
 RELEASE_URL = REPO + "/releases/download/{tag}/{name}.sssom.tsv"
 EXTENSION_SLOTS = {"aou_rung": "xsd:string", "omop_concept_id": "xsd:integer",
-                   "mapping_chain": "xsd:string", "climb_distance": "xsd:integer",
+                   "omop_concept_code": "xsd:string", "mapping_chain": "xsd:string",
+                   "climb_distance": "xsd:integer",
                    "chain_ambiguous": "xsd:boolean", "hierarchy_flag": "xsd:string",
                    "link_review": "xsd:string"}
 HPO_LICENSE = "https://hpo.jax.org/app/license"

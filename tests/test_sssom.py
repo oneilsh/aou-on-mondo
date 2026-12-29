@@ -326,3 +326,21 @@ def test_every_file_states_its_scope(tmp_path):
         d = yaml_header(S.write_sssom(f, tmp_path))["mapping_set_description"]
         assert f"OMOP vocabulary release {b.identity.omop_vocabulary_version}" in d, f.name
         assert "not limited to codes used in All of Us records" in d, f.name
+
+
+def test_nebraska_lexicon_codes_are_sctids():
+    assert S.curie(5, {5: ("Nebraska Lexicon", "29480001000004107")}) == \
+        "SCTID:29480001000004107"
+
+
+def test_a_subject_outside_the_prefixed_vocabularies_carries_its_omop_code():
+    b, ident, _, labels, _ = _world()
+    ident = {**ident, W.C_GI_OTHER: ("ICDO3", "8140/3-C50.9")}
+    rows = S.climb_rows(b, ident, S.climb_chains(b.ladder, W.vocab().export_isa_edges()
+                                                 .itertuples(index=False, name=None)),
+                        labels)
+    r = row(rows, "climb", f"OMOP:{W.C_GI_OTHER}", W.TUL)
+    assert (r.omop_concept_id, r.omop_concept_code) == (str(W.C_GI_OTHER), "8140/3-C50.9")
+    assert r.mapping_chain.startswith(f"OMOP:{W.C_GI_OTHER} >is_a> SCTID:s5000")
+    other = row(rows, "climb", "SCTID:s8200", W.PYO)
+    assert other.omop_concept_code == ""          # a prefixed subject carries its code already

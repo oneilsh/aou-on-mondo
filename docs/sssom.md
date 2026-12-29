@@ -95,8 +95,20 @@ renaming anything. Empty on exclusions.
 
 ### omop_concept_id
 
-The OMOP `concept_id` of the subject, for users of OMOP data. A subject whose vocabulary
-has no CURIE prefix (e.g. OMOP Extension) is written `OMOP:<concept_id>`.
+The OMOP `concept_id` of the subject, on every row: the join key for OMOP databases.
+Subjects are written with their vocabulary's code where it is an identifier outside OMOP:
+`SCTID:` for SNOMED CT and the Nebraska Lexicon (a SNOMED CT extension, so its codes are
+SNOMED CT identifiers, though not in the International Edition), `ICD10CM:`. Any other
+vocabulary (ICD-O-3, OMOP Extension) is written `OMOP:<concept_id>`, with its OMOP code in
+`omop_concept_code`.
+
+### omop_concept_code
+
+OMOP's `concept_code` for a subject written `OMOP:<concept_id>`, so the code is readable
+without looking it up; empty otherwise (a prefixed subject already carries its code).
+These are mostly ICD-O-3 conditions, whose OMOP codes are histology–topography pairs built
+by OMOP (`8140/3-C50.9`, or `NULL-C77.0` with no histology). They are not ICD-O-3
+identifiers, which is why such subjects get no `ICDO3:` prefix.
 
 ### mapping_chain
 
