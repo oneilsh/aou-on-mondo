@@ -9,6 +9,21 @@ The files are vocabulary-only: codes, Mondo labels and HPO phenotypes, no counts
 patient data. They carry no SNOMED CT text (no SNOMED labels); ICD-10-CM and ICD-9-CM codes
 carry their labels.
 
+## Scope
+
+- **OHDSI standard concept → Mondo label** for every standard condition concept in the
+  OMOP vocabulary release the build ran on (`subject_source_version` in each header;
+  v5.0 30-AUG-24, the release All of Us CDR v9 ships). Check the release before using the
+  files with other OMOP data: 'Maps to' and the SNOMED hierarchy change between releases.
+- **Source code → Mondo label** only for the codes Mondo itself lists in a label's
+  `same_as` cross-references (ICD-10-CM and SNOMED; Mondo's MeSH cross-references match
+  nothing in the vocabulary). These rows take precedence over the standard-concept rows.
+  Other source codes have no row of their own: map them to their standard concept with
+  OMOP 'Maps to', then look that up.
+- **Not limited to codes used in All of Us records.** What is All of Us-specific is the
+  vocabulary release and our curation: the excluded and reviewed links were chosen by
+  their impact on All of Us counts.
+
 ## The four files
 
 | file | rows | rungs |

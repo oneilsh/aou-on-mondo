@@ -324,9 +324,12 @@ def _metadata(name: str, rows, identity, *, release_tag: str, mapping_date: str,
     used = set()
     for col in ("subject_id", "object_id", "predicate_id", "mapping_justification"):
         used |= {str(v).split(":", 1)[0] for v in rows[col] if ":" in str(v)}
-    desc = (f"{_ABOUT[name]} Built by aou-on-mondo on the OMOP vocabulary "
-            f"{identity.omop_vocabulary_version} (All of Us). Vocabulary-only: no counts, "
-            f"no patient data. Columns: {DOCS}")
+    desc = (f"{_ABOUT[name]} Scope: built by aou-on-mondo on the OMOP vocabulary release "
+            f"{identity.omop_vocabulary_version}, the one All of Us CDR v9 ships; check the "
+            "release before using it with other OMOP data. It covers every standard "
+            "condition concept in that release and the source codes Mondo itself "
+            "cross-references, and is not limited to codes used in All of Us records. "
+            f"Vocabulary-only: no counts, no patient data. Columns: {DOCS}")
     meta = {
         "curie_map": {p: CURIE_MAP[p] for p in sorted(used) if p in CURIE_MAP},
         "mapping_set_id": RELEASE_URL.format(tag=release_tag, name=name),

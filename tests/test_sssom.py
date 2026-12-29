@@ -318,3 +318,11 @@ def test_files_validate_with_sssom_py(tmp_path):
     for f in files:
         msdf = parse_sssom_table(S.write_sssom(f, tmp_path))
         assert len(msdf.df) == len(f.rows), f.name
+
+
+def test_every_file_states_its_scope(tmp_path):
+    b, files, _ = exported()
+    for f in files:
+        d = yaml_header(S.write_sssom(f, tmp_path))["mapping_set_description"]
+        assert f"OMOP vocabulary release {b.identity.omop_vocabulary_version}" in d, f.name
+        assert "not limited to codes used in All of Us records" in d, f.name
