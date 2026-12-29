@@ -177,8 +177,6 @@ svg .imp .note2{fill:currentColor;font-weight:400}
 <section class="band"><div class="wrap">
 <h2>One code, more than one Mondo term</h2>
 <p>The mapping is not one-to-one. A code can map to two or more Mondo terms at step 2 and at the climb, but never to a term together with one of its Mondo ancestors: when a code reaches both, only the more specific term is kept. The climb has always done this with its ties, and the most-specific guard (guards-v5) does it at steps 1 and 2. Step 1 never maps a code to more than one term.</p>
-<div class="eff multi" id="multi"></div>
-<p class="note">Counts of codes, from Mondo and the OHDSI vocabulary of the v9 CDR; no patient data. Unrelated terms: neither is a Mondo ancestor of the other.</p>
 </div></section>
 
 <section class="band" style="background:var(--panel2)"><div class="wrap">
@@ -197,20 +195,11 @@ svg .imp .note2{fill:currentColor;font-weight:400}
 <div class="guards" id="guards"></div>
 </div></section>
 
-<section class="band" style="background:var(--panel2)"><div class="wrap">
-<h2>The mapping in numbers</h2>
-<p>Built from Mondo and the OHDSI vocabulary of the v9 CDR alone; no patient data. Counts are from the guards-v6 build.</p>
-<div class="tiles" id="tiles"></div>
-<h3 style="margin-top:22px">Codes handled at each step</h3>
-<div class="eff" id="eff"></div>
-<p class="note">Step 1 counts source codes. Steps 2 to 4 count OHDSI standard Condition concepts, each at the one step where it would stop, including concepts not used in the CDR. From aou-on-mondo experiment 2026-12-28-1707-mapping-stats-v6.</p>
-</div></section>
-
 <section class="band dark"><div class="wrap">
 <h2>Known limitations</h2>
 <div class="two">
  <div class="card"><h3>The HPO step removes some real disease labels</h3><p>HPO lists some malformations and diseases as phenotypes too, so about a dozen codes no longer label their disease (meconium ileus, malignant hyperthermia, syndactyly, abducens palsy). We couldn't find a simple rule that keeps these and still stops the symptom codes.</p></div>
- <div class="card"><h3>Subtype capture can lose detail</h3><p>For a few of its 28 links, Mondo's cross-reference is the loose one (acute myocarditis, adult ARDS), and the label moves up to the parent. It never assigns a more specific disease than the code supports.</p></div>
+ <div class="card"><h3>Subtype capture can lose detail</h3><p>For a few of its links, Mondo's cross-reference is the loose one (acute myocarditis, adult ARDS), and the label moves up to the parent. It never assigns a more specific disease than the code supports.</p></div>
  <div class="card"><h3>Reviews were done by name</h3><p>The curated lists were reviewed by concept name, not by expert curators. They're versioned with the guards, so an expert review can revise them, and each output records which version it used.</p></div>
 </div>
 </div></section>
@@ -218,12 +207,13 @@ svg .imp .note2{fill:currentColor;font-weight:400}
 <section class="band"><div class="wrap">
 <h2>Versions</h2>
 <div class="meta" id="meta"></div>
+<p class="note">The mapping itself is released as SSSOM files, from which any figure about it can be counted: <a href="https://github.com/oneilsh/aou-on-mondo/blob/HEAD/docs/sssom.md">docs/sssom.md</a> in the aou-on-mondo repository explains them.</p>
 </div></section>
 
 <script>
 {
 const G=[
- {k:'one rule',h:'Which Mondo terms are disease labels (new in v6)',p:"Every Mondo term under human disease can be a label, except those under injury or disease characteristic. Mondo also classes some diseases as susceptibilities, and the filter we started from dropped those. It removed the whole hereditary neoplastic syndrome branch: neurofibromatosis type 1, tuberous sclerosis, MEN1, Lynch and Li-Fraumeni syndromes. Since v6 a term is kept when Mondo classifies it as a disease, even if it is a susceptibility too: 289 terms return. Terms that are only susceptibilities stay out. Their cross-references are codes for the common disease, such as migraine or osteoarthritis, which do not attest a susceptibility."},
+ {k:'one rule',h:'Which Mondo terms are disease labels (new in v6)',p:"Every Mondo term under human disease can be a label, except those under injury or disease characteristic. Mondo also classes some diseases as susceptibilities, and the filter we started from dropped those. It removed the whole hereditary neoplastic syndrome branch: neurofibromatosis type 1, tuberous sclerosis, MEN1, Lynch and Li-Fraumeni syndromes. Since v6 a term is kept when Mondo classifies it as a disease, even if it is a susceptibility too, and those terms return. Terms that are only susceptibilities stay out. Their cross-references are codes for the common disease, such as migraine or osteoarthritis, which do not attest a susceptibility."},
  {k:'4 cross-references',h:'Wrong cross-references',p:"Mondo cross-references we reviewed and found wrong. They're removed from steps 1 and 2.",
   cols:['Mondo term','Code','OHDSI standard concept'],rows:[
   ['thrombophilia due to thrombin defect','SNOMED 111293003','Venous thrombosis (DVT codes were labelled with it)'],
@@ -251,8 +241,8 @@ const G=[
   ['indeterminate sex and/or pseudohermaphroditism','Q56','Congenital malformation of genital organs'],
   ['cystic fibrosis-related diabetes','E13','Diabetes mellitus'],
   ['fibromatosis multiple non ossifying','SNOMED 715432009','Neurofibromatosis type 1 (NF1 codes were labelled with it)']]},
- {k:'one rule',h:'Multi-map guard',p:"Applies only to codes that OMOP maps to more than one concept. It drops a target that is an ancestor of another target, or one shared by unrelated diseases. It was written for O90.3 (peripartum cardiomyopathy) and O14.9 (preeclampsia), which in the CDR v8 vocabulary also mapped to 'Finding related to pregnancy'. In the v9 vocabulary only 3 source codes map to more than one concept, and none is dropped; the rule stays as a safeguard for later vocabularies."},
- {k:'28 links',h:'Subtype capture (new in v4)',p:"If a general SNOMED concept is in a subtype's cross-references, and an ICD-10-CM code in the parent disease's cross-references maps to that same OHDSI standard concept, the concept is linked to the parent only. In most of these the subtype is a specific or genetic form; in a few, Mondo's ICD cross-reference is the loose one, and the label just becomes less specific.",
+ {k:'one rule',h:'Multi-map guard',p:"Applies only to codes that OMOP maps to more than one concept. It drops a target that is an ancestor of another target, or one shared by unrelated diseases. It was written for O90.3 (peripartum cardiomyopathy) and O14.9 (preeclampsia), which in the CDR v8 vocabulary also mapped to 'Finding related to pregnancy'. In the v9 vocabulary it drops nothing; the rule stays as a safeguard for later vocabularies."},
+ {k:'one rule',h:'Subtype capture (new in v4)',p:"If a general SNOMED concept is in a subtype's cross-references, and an ICD-10-CM code in the parent disease's cross-references maps to that same OHDSI standard concept, the concept is linked to the parent only. In most of these the subtype is a specific or genetic form; in a few, Mondo's ICD cross-reference is the loose one, and the label just becomes less specific.",
   cols:['Subtype (loses the concept)','','Parent (keeps it)'],rows:[
   ['residual stage of open angle glaucoma','','open-angle glaucoma'],['secondary hypertension','','hypertensive disorder'],
   ['chronic pulmonary heart disease','','cor pulmonale'],['monoclonal paraproteinemia disease','','monoclonal gammopathy'],
@@ -268,28 +258,16 @@ const G=[
   ['avascular necrosis','','osteonecrosis'],['inherited epidermolysis bullosa','','epidermolysis bullosa'],
   ['maculopapular cutaneous mastocytosis','','cutaneous mastocytosis'],['monosomy X','','Turner syndrome'],
   ['adult acute respiratory distress syndrome','','acute respiratory distress syndrome']]},
- {k:'45 codes',h:'Most specific term (new in v5)',p:"When a code reaches a Mondo term and also one of that term's Mondo ancestors at step 1 or 2, the ancestor is dropped for that code; a person with the term still has the ancestor through the Mondo hierarchy. The climb has always done this with its ties. On the v9 vocabulary it changes 45 OHDSI standard concepts at step 2 and no source code."},
- {k:'flags only',h:'Hierarchy test',p:"Counts how many unrelated Mondo terms sit under a link's target in SNOMED. A score of 10 or more is flagged for review and 3 to 9 is noted; nothing is dropped automatically. A high score can mean an over-broad mapping or just that SNOMED splits a disease more finely than Mondo, so a person decides. In the release, 301 links carry a flag: 295 come from SNOMED codes in Mondo's cross-references, mostly for grouping terms such as 'disorder of skin' or 'autosomal recessive disease', which stay as declared. Reviewing the first 24 ICD-10-CM flags gave the 18 exclusions above and these 6 links kept as correct.",
+ {k:'one rule',h:'Most specific term (new in v5)',p:"When a code reaches a Mondo term and also one of that term's Mondo ancestors at step 1 or 2, the ancestor is dropped for that code; a person with the term still has the ancestor through the Mondo hierarchy. The climb has always done this with its ties."},
+ {k:'flags only',h:'Hierarchy test',p:"Counts how many unrelated Mondo terms sit under a link's target in SNOMED. A score of 10 or more is flagged for review and 3 to 9 is noted; nothing is dropped automatically. A high score can mean an over-broad mapping or just that SNOMED splits a disease more finely than Mondo, so a person decides. In the release, most flagged links come from SNOMED codes in Mondo's cross-references, mostly for grouping terms such as 'disorder of skin' or 'autosomal recessive disease', which stay as declared. Reviewing the first ICD-10-CM flags gave most of the exclusions above and these links kept as correct.",
   cols:['Mondo term','ICD-10-CM','OHDSI standard concept'],rows:[
   ['anencephaly','Q00.0','Anencephalus'],['degeneration of macula and posterior pole','H35.3','Degeneration of posterior pole of eye'],
   ['proteinuria','R80','Proteinuria'],['autoimmune thrombocytopenic purpura','D69.3','Immune thrombocytopenia'],
   ['cleft palate','Q35','Cleft palate'],['syndactyly','Q70','Syndactyly']]}
 ];
-const T=[
- ['23,207','Mondo human-disease terms'],
- ['9,003','reached by the mapping (39%)'],
- ['5,912','of 16,376 rare terms reached (36%)'],
- ['9,216','links from Mondo terms to OHDSI standard concepts']
-];
-const E=[
- {t:'1. Source code',s:'ICD-10-CM and SNOMED codes in Mondo cross-references',v:10883},
- {t:'2. OHDSI standard concept',s:'OHDSI standard concepts linked to a Mondo term',v:9167},
- {t:'3. HPO phenotype',s:'OHDSI standard concepts with an HPO cross-reference',v:2635},
- {t:'4. Climb',s:'OHDSI standard concepts that climb; 31,632 reach two or more unrelated terms',v:129597}
-];
 const M=[
- ['Mondo','2026-06-02'],['HPO','2026-06-23 (hierarchy). Its SNOMED cross-references were removed from HPO on 2026-09-01; the release reads them from the Monarch mapping commons (hp-snomed-xref.sssom.tsv, 0707f87), so this step cannot be rerun on a current HPO release. The figures here predate that switch'],['AoU CDR','v9, vocabulary v5.0 30-AUG-24'],
- ['Guards','guards-v6'],['Mapping code','aou-on-mondo 0831198']
+ ['Mondo','2026-06-02'],['HPO','2026-06-23 (hierarchy). Its SNOMED cross-references were removed from HPO on 2026-09-01; the release reads them from the Monarch mapping commons (hp-snomed-xref.sssom.tsv, 0707f87), so this step cannot be rerun on a current HPO release'],['AoU CDR','v9, vocabulary v5.0 30-AUG-24'],
+ ['Guards','guards-v6'],['Mapping code','aou-on-mondo 4c54de1']
 ];
 const N={
  HPO:[100,125,140,'Cardiomegaly'],
@@ -359,18 +337,9 @@ function show(i){
 }
 document.getElementById('steps').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(+b.id.slice(2))});
 show(4);
-const MU=[
- {t:'Step 1: source codes',s:'0 of 10,883',v:0,mx:10883},
- {t:'Step 2: OHDSI standard concepts',s:'49 of 9,167, all to unrelated terms (another 45 reached a term and its Mondo ancestor before guards-v5)',v:49,mx:9167},
- {t:'Step 4: climbing concepts',s:'31,632 of 129,597, all to unrelated terms',v:31632,mx:129597}
-];
-document.getElementById('multi').innerHTML=MU.map(e=>{const p=e.v/e.mx*100;const w=e.v?Math.max(p,1.2):0;return `<div class="row"><div class="lab"><b>${esc(e.t)}</b><span>${esc(e.s)}</span></div><div class="track"><div class="fill red" style="width:${w}%"></div><em style="left:calc(${w}% + 8px)">${p.toFixed(1)}%</em></div></div>`}).join('');
 const lst=g=>{if(!g.rows)return '';const two=g.cols[1]==='';const row=(r,h)=>`<li${h?' class="hd"':''}>${(two?[r[0],'\u2192',r[2]]:r).map(c=>`<span>${esc(c)}</span>`).join('')}</li>`;
  return `<details><summary>Show all ${g.rows.length}</summary><ul class="lst">${row(two?[g.cols[0],'',g.cols[2]]:g.cols,1)}${g.rows.map(r=>row(r,0)).join('')}</ul></details>`};
 document.getElementById('guards').innerHTML=G.map(g=>`<div class="guard"><div class="k">${esc(g.k)}</div><div><h3>${esc(g.h)}</h3><p>${esc(g.p)}</p>${lst(g)}</div></div>`).join('');
-const bars=(A,el)=>{const mx=Math.max(...A.map(a=>a.v));document.getElementById(el).innerHTML=A.map(e=>{const w=e.v?Math.max(e.v/mx*100,1.2):0;return `<div class="row"><div class="lab"><b>${esc(e.t)}</b><span>${esc(e.s)}</span></div><div class="track"><div class="fill" style="width:${w}%"></div><em class="${w>40?'on':''}" style="left:${w>40?'10px':`calc(${w}% + 8px)`}">${e.v.toLocaleString('en-US')}</em></div></div>`}).join('')};
-bars(E,'eff');
-document.getElementById('tiles').innerHTML=T.map(t=>`<div><b>${esc(t[0])}</b><span>${esc(t[1])}</span></div>`).join('');
 document.getElementById('meta').innerHTML=M.map(m=>`<div><small>${esc(m[0])}</small><b>${esc(m[1])}</b></div>`).join('');
 }
 </script>
