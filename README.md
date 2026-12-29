@@ -19,7 +19,7 @@ HPO-step links, climbed links (with the SNOMED path of each climb) and the curat
 exclusions. [`docs/sssom.md`](docs/sssom.md) explains the rows and every column.
 `python scripts/sssom_sample.py` writes the same files for the synthetic test world, to
 read the format locally. Released files: GitHub release
-[`mapping-guards-v6-2026-12-29`](https://github.com/oneilsh/aou-on-mondo/releases/tag/mapping-guards-v6-2026-12-29)
+[`mapping-guards-v6-2026-12-29-r2`](https://github.com/oneilsh/aou-on-mondo/releases/tag/mapping-guards-v6-2026-12-29-r2)
 (guards-v6, Mondo 2026-06-02, OMOP vocabulary v5.0 30-AUG-24).
 
 **HPO:** the HPO step's SNOMED cross-references were removed from HPO on 2026-09-01
