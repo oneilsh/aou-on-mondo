@@ -23,6 +23,9 @@ And in --out:
                                         (`aou_mondo.review`; tripwire checked)
   review.html                           the page with the release payload and the queue
                                         embedded, for triage on the workbench
+  dashboard_payloads.zip                (one strategy) mondo_usage.json, hpo_usage.json and
+                                        review.json zipped, for one download; never
+                                        review.html
   strategies.json                       (several strategies) figures side by side
 
 `--focus-terms MONDO:...,...` prints, per strategy, each Mondo label's links, the OHDSI
@@ -75,6 +78,10 @@ STRATEGIES = {"aou_mondo": Guards(), "aou_mondo_guards_off": GUARDS_OFF,
               "aou_mondo_v2": GUARD_SETTINGS["guards_v2_equivalent"],
               # guards-v5: mondo2omop's disease filter, before guards-v6 (issue #1)
               "aou_mondo_v5": GUARD_SETTINGS["guards_v5_equivalent"]}
+
+# The files the dashboard publishes, zipped together by a run that writes them at the top
+# of --out (one strategy). review.html is never among them: it carries concept names.
+PUBLISHED_PAYLOADS = ("mondo_usage.json", "hpo_usage.json", "review.json")
 
 _FLAGS = ("hpo_first_only",)
 _KNOWN = {"out_dir": "out", "cdr": "cdr", "billing": "billing", "guards": "guards",
@@ -255,6 +262,17 @@ def main(argv=None) -> int:
               (", ".join(f"{rv}/{g} {n}" for (rv, g), n in sorted(gone.items())) or "none"))
         print(f"[review] flag-level rows with codes riding on them: "
               f"{sum(1 for r in flagged if r['impact']['codes'])} of {len(flagged)}")
+
+    # --- the publishable payloads, zipped for one download (never review.html) ----------
+    publish = [f for f in PUBLISHED_PAYLOADS if (out / f).exists()]
+    if publish:
+        import zipfile
+        zp = out / "dashboard_payloads.zip"
+        with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
+            for f in publish:
+                z.write(out / f, arcname=f)
+        print(f"[usage] dashboard_payloads.zip: {', '.join(publish)} · "
+              f"{zp.stat().st_size} bytes")
 
     # --- strategies side by side (counts of terms and codes; pooled persons floored) ---
     if len(done) > 1:

@@ -29,15 +29,16 @@ cd ~/repos/aou-on-mondo && git fetch origin feat/dashboard-release && git checko
 The `[usage] CDR:` line shows the published CDR label (with the CDR release date from
 `cdm_source`, or without one). Then download from
 `workspace/dataproc-staging-bayesian-phenotyping-for-rare-disease-v9/aou-on-mondo-runs/2026-12-29-1521-usage-release/`
-with the Jupyter file browser: `mondo_usage.json`, `hpo_usage.json`, `review.json`
-(counts at bin midpoints; no names). **Not** `review.html`: it carries concept names and
-stays on the workbench.
+with the Jupyter file browser: `dashboard_payloads.zip`, which holds exactly
+`mondo_usage.json`, `hpo_usage.json` and `review.json` (counts at bin midpoints; no
+names). **Not** `review.html`: it carries concept names and stays on the workbench (the
+zip never includes it).
 
 Before anything is committed (the repository is public, so a pushed payload is
-published), on the laptop, with the three files in one new folder:
+published), on the laptop:
 
 ```bash
-mkdir -p ~/Downloads/usage-release && mv ~/Downloads/mondo_usage.json ~/Downloads/hpo_usage.json ~/Downloads/review.json ~/Downloads/usage-release/ && cd ~/Documents/projects/tislab/monarch/aou-on-mondo && .venv/bin/python scripts/check_dashboard_payloads.py ~/Downloads/usage-release --expect 3
+rm -rf ~/Downloads/usage-release && mkdir -p ~/Downloads/usage-release && unzip -q ~/Downloads/dashboard_payloads.zip -d ~/Downloads/usage-release && cd ~/Documents/projects/tislab/monarch/aou-on-mondo && .venv/bin/python scripts/check_dashboard_payloads.py ~/Downloads/usage-release --expect 3
 ```
 
 Expected: three `safe:` lines, `checked 3 payloads`, no `FAIL:` line, exit 0. Then copy

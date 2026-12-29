@@ -148,3 +148,14 @@ def test_compare_to_0120_uses_the_hp_obo_xrefs(monkeypatch, tmp_path, capsys):
     assert mod.main(["--out", str(tmp_path), "--guards", "off", "--hpo-first-only",
                      "--compare-to", "0120"]) == 0
     assert "--compare-to 0120: HPO xrefs from hp.obo" in capsys.readouterr().out
+
+
+def test_the_release_run_zips_exactly_the_three_payloads(monkeypatch, tmp_path, capsys):
+    import zipfile
+    mod = _script(monkeypatch)
+    assert mod.main(["--out", str(tmp_path), "--guards", "on"]) == 0
+    assert (tmp_path / "review.html").exists()          # stays on the workbench
+    with zipfile.ZipFile(tmp_path / "dashboard_payloads.zip") as z:
+        assert sorted(z.namelist()) == ["hpo_usage.json", "mondo_usage.json", "review.json"]
+        assert z.read("mondo_usage.json") == (tmp_path / "mondo_usage.json").read_bytes()
+    assert "[usage] dashboard_payloads.zip:" in capsys.readouterr().out
