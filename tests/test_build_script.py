@@ -111,6 +111,7 @@ def test_sssom_option_writes_four_files_and_reports_sizes(monkeypatch, tmp_path,
     out = capsys.readouterr().out
     assert "[sssom] aou_mondo_climb: 2 rows" in out and "bytes gzipped" in out
     assert "[sssom] aou_mondo by rung and predicate:" in out
+    assert '[sssom] aou_mondo_hpo by ladder_resolution: {"hpo": 1}' in out
     assert "[sssom] chains: 2 · ambiguous 0 · not realised 0" in out
     assert "[hpo-source] hpo_exact codes: obo 1 · mapping_commons 1" in out
     assert "[hpo-source] standard codes obo -> mapping_commons:" in out

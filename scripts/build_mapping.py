@@ -107,6 +107,10 @@ def write_sssom_files(b, vocab, mondo, hpo, a, d: Path):
         by = Counter(f"{r or 'excluded'} {pr}" for r, pr in
                      zip(f.rows["aou_rung"], f.rows["predicate_id"]))
         print(f"[sssom] {f.name} by rung and predicate: {json.dumps(dict(sorted(by.items())))}")
+        lr = f.rows["ladder_resolution"]
+        if lr.ne("").any():
+            print(f"[sssom] {f.name} by ladder_resolution: "
+                  f"{json.dumps(dict(sorted(Counter(lr).items())))}")
     print(f"[sssom] chains: {report['chains']} · ambiguous {report['ambiguous']} · "
           f"not realised {report['unrealised']}")
     for k in report["excluded_survivors"]:
