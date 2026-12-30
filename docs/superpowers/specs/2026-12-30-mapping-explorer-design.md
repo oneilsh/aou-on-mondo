@@ -79,10 +79,10 @@ A modal over the dashboard, filling most of the window.
 - **Central label**: the label the dialog is for stands out: a thick Mondo-pink border on a
   pink-tinted fill, a larger bold title.
 - **Header**: label, Mondo id, diagnoses, number of source codes ("(400 in this view)" when
-  the payload caps the list), the count of local concepts hidden when they are, and a
+  the payload caps the list), the count of custom concepts hidden when they are, and a
   ⚑ button ("⚑ 19 filed elsewhere · show / hide") when the label's link is flagged; close ×.
 - **Toolbar** (inside the frame, top left): Expand all · Reset view · Relation names ·
-  Hide local concepts · ⚑ Flag neighbourhood · ✓ Agreeing labels (shown once the
+  Hide custom concepts · ⚑ Flag neighbourhood · ✓ Agreeing labels (shown once the
   neighbourhood is open) · Key. Top right: zoom +, −, Fit.
 - **Frame**: the drawing; scroll or pinch to zoom around the pointer, drag to pan; Fit shows
   everything. A label opens at the width-fitted scale (no less than 70%), centred on the
@@ -90,7 +90,7 @@ A modal over the dashboard, filling most of the window.
 - **Card** (bottom left, inside the frame): appears only when something is selected; × or
   Esc or a click on empty space clears it. No summary card.
 - **Key**: the legend (relation colours, arrows, the S badge, dashed boxes) and short notes
-  (counts and the 20-wide midpoints, SNOMED names, local concepts, the neighbourhood).
+  (counts and the 20-wide midpoints, SNOMED names, custom concepts, the neighbourhood).
 - No em dashes in the dialog's text (they read as arrows).
 
 ## The provenance drawing
@@ -119,7 +119,7 @@ A modal over the dashboard, filling most of the window.
   card spells out the chain with each relation as a small coloured chip
   (`OMOP Maps to →`, `SNOMED Is a →`, `← Mondo same_as`), with links (Athena for concepts,
   Monarch for Mondo labels). Opening a folded box keeps it where it was on screen.
-- **Hide local concepts**: drops source concepts outside the OHDSI vocabularies (the
+- **Hide custom concepts**: drops source concepts outside the OHDSI vocabularies (the
   payload's vocabulary `?`, ids at or above 2,000,000,000 and a few below) and any branch
   only they feed; counts then add up what is shown, and the header says how many codes and
   diagnoses are hidden.
@@ -222,7 +222,7 @@ Headless-Chrome harnesses, as the dashboard's existing tests (`tests/dashboard/*
 - folding: a straight Is a run becomes one "Is a · n steps" edge; the card lists every step;
 - selection: the card's chain for a code, a climbed code, a band code (ends at its own
   label); Esc, × and empty-space clicks clear it;
-- hide local concepts: none drawn, header count right, totals add up;
+- hide custom concepts: none drawn, header count right, totals add up;
 - neighbourhood: folded by default; opening it draws the band, the labels and the Mondo
   side; "+ N more" past 12; agreeing labels only with the switch; identity mismatch shows a
   notice and draws nothing;
@@ -242,7 +242,7 @@ order of the work.
 
 - ICD-10-CM category names (M19 has none from NIH Clinical Tables, which indexes billable
   codes only): a small bundled table from the CMS code files.
-- What the local concepts are (a short workbench query, vocabulary tallies only).
+- What the custom concepts are (a short workbench query, vocabulary tallies only).
 - The payload's 400-code cap per label.
 - The Mondo request list (memory: deferred).
 
