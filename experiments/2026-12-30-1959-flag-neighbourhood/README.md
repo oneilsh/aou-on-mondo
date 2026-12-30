@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 created: 2026-12-30
 ---
 
@@ -32,7 +32,33 @@ Then download `flag_neighbourhood.json.gz` from
 with the Jupyter file browser.
 
 ## Run log
+- 2026-12-30, run 1 (commit f71b798): completed on a plain VM. The run log's
+  `[neighbourhood]` line was not pasted; `flag_neighbourhood.json.gz` was downloaded and
+  measured locally (figures below). Its identity is release r2's
+  (`guards=guards-v6`, `vocab=v5.0 30-AUG-24`, Mondo 2026-06-02).
 
 ## Results
+Vocabulary structure only (ids; no names, no patient figures).
+
+| | |
+|---|---|
+| gzipped / raw | 934,679 / 3,531,990 bytes |
+| flagged concepts (levels `flag` and `near`) | 766 |
+| SNOMED concepts, all flags | 14,263 |
+| `Is a` edges among them | 31,426 |
+| concepts per flag: median / 90th percentile / largest | 24 / 220 / 3,987 |
+| labelled concepts per flag: median / largest | 17 / 2,628 |
+
+The two mock-up examples: osteoarthritis's flagged concept (SNOMED 396275006) has 36
+concepts, 20 labelled; restricted to the paths to the 19 Mondo labels behind the flag, 36
+concepts and 45 edges. Cerebellar ataxia's (SNOMED 85102008) has 82, 80 labelled; for its
+18 labels, 20 concepts and 19 edges.
 
 ## Interpretation
+Small enough to ship: under a megabyte gzipped, beside the dashboard payloads, loaded when
+a flag is opened. The largest flags (a few thousand concepts) need the view to fold, which
+it does already. In the mock-ups the SNOMED side shows real structure: osteoarthritis's
+flagged labels reach SNOMED 396275006 through intermediate concepts, while cerebellar
+ataxia's sit almost all directly beneath SNOMED 85102008. The file also lists, for each
+flagged concept, labelled concepts Mondo does file under the label, which the view can
+show as agreement.
