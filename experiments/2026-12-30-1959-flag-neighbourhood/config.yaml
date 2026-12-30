@@ -1,0 +1,9 @@
+# Run configuration for experiment 2026-12-30-1959-flag-neighbourhood: the release build
+# (as for the SSSOM release and the dashboard) plus the SNOMED neighbourhood of each
+# flagged concept, for the provenance view's side-by-side flag view. Vocabulary only: no
+# patient data read. Merged on top of experiments/_defaults.yaml.
+entrypoint: python3 scripts/build_mapping.py
+space: source_climb_hpo
+universe: all
+guards: "on"
+flag_neighbourhood: true

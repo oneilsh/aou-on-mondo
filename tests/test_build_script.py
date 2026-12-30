@@ -115,3 +115,17 @@ def test_sssom_option_writes_four_files_and_reports_sizes(monkeypatch, tmp_path,
     assert "[sssom] chains: 2 · ambiguous 0 · not realised 0" in out
     assert "[hpo-source] hpo_exact codes: obo 1 · mapping_commons 1" in out
     assert "[hpo-source] standard codes obo -> mapping_commons:" in out
+
+
+def test_flag_neighbourhood_option_writes_the_file_and_logs_its_size(monkeypatch, tmp_path,
+                                                                     capsys):
+    import gzip
+    mod = _script(monkeypatch)
+    assert mod.main(["--out", str(tmp_path), "--hierarchy-min-unrelated", "3",
+                     "--flag-neighbourhood"]) == 0
+    p = tmp_path / "guards_on" / "flag_neighbourhood.json.gz"
+    nb = json.loads(gzip.decompress(p.read_bytes()))
+    assert nb["identity"]["guard_version"] and nb["flags"]
+    assert any(f["concept"] == W.C_GI for f in nb["flags"])
+    out = capsys.readouterr().out
+    assert "[neighbourhood] " in out and "gz bytes" in out
