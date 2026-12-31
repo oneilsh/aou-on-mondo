@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- Drives dashboard/index.html (same origin, in iframes) through issue #10's checks: no
-     public review panel, plain-language flags, the footer and Methods popup, and deep
+     public review panel, the drawer (flag icon, explore control, source codes), the footer and Methods popup, and deep
      links. Writes JSON into <pre id="result">. Test-only: never copied into dashboard/. -->
 <html><body>
 <iframe id="a" src="index.html" style="width:1400px;height:900px"></iframe>
@@ -23,28 +23,57 @@ async function run(){
   const out={};
   // --- 1. no review panel without review.json --------------------------------------
   out.review_btn_hidden=ev(A,`getComputedStyle(document.getElementById("review-btn")).display==="none"`);
-  const flagged=ev(A,`(DATA.nodes.find(n=>n.flag&&n.flag.level==="flag"&&couldShowGraph(n.id))||{}).id||null`);
+  // --- 2. the drawer: flag icon, the explore control, source codes, key, roll-up ----------
+  // the page's handlers call openExplorer by its global name, so replacing it records them
+  ev(A,`window.__calls=[]; window.openExplorer=(...a)=>{window.__calls.push(a);};`);
+  const calls=()=>JSON.parse(ev(A,`JSON.stringify(window.__calls.splice(0))`));
+  const show=async id=>{ ev(A,`select(${JSON.stringify(id)})`); await sleep(150); };
+  const click=async sel=>{ ev(A,`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(e) e.click();})()`); await sleep(120); };
+  const drawerText=()=>ev(A,`document.getElementById("drawer-inner").textContent`);
+  const flagged=ev(A,`(DATA.nodes.find(n=>n.flag&&n.flag.level==="flag"&&couldShowGraph(n.id)
+      &&(n.source_codes||[]).slice(0,8).some(c=>c.flag&&c.id!=null))||{}).id||null`);
   out.flagged=flagged;
-  if(flagged){ ev(A,`select(${JSON.stringify(flagged)})`); await sleep(150);
+  if(flagged){
+    await show(flagged);
     const h=ev(A,`document.getElementById("drawer-inner").innerHTML`);
     out.drawer_has_queue_link=/data-queue|review queue/i.test(h);
-    out.drawer_flag_text=ev(A,`(document.querySelector("#drawer-inner .pill[data-flag]")||{}).textContent||""`);
-    // hovering the flag pill opens the explainer, with the two small figures and the count
-    ev(A,`document.querySelector("#drawer-inner .pill[data-flag]").dispatchEvent(new MouseEvent("mouseover",{bubbles:true}))`);
-    await sleep(600);
-    out.help_hover=ev(A,`(()=>{const h=document.getElementById("flag-help"); if(!h) return null;
-        const n=(byId.get(${JSON.stringify(flagged)}).flag||{}).n;
-        return {visible:!h.hidden&&getComputedStyle(h).display!=="none", svgs:h.querySelectorAll("svg").length,
-                text:h.textContent, n};})()`);
-    ev(A,`document.querySelector("#drawer-inner .pill[data-flag]").dispatchEvent(new MouseEvent("mouseout",{bubbles:true}))`);
-    await sleep(700);
-    out.help_after_leave=ev(A,`document.getElementById("flag-help").hidden`);
-    ev(A,`closeDrawer()`); }
-  // --- 2. plain-language flags ---------------------------------------------------------
+    out.drawer_text=drawerText();
+    out.explore=ev(A,`(()=>{const b=document.querySelector("#drawer-inner button[data-explore]"); if(!b) return null;
+        const code=document.querySelector("#drawer-inner a[data-ci]");
+        return {text:b.textContent.trim(), row:b.closest("dd").previousElementSibling.textContent,
+                above:!!(b.compareDocumentPosition(code)&Node.DOCUMENT_POSITION_FOLLOWING)};})()`);
+    await click("#drawer-inner [data-explore]"); out.explore_calls=calls();
+    const icons=sel=>ev(A,`(()=>{const probe=document.createElement("span"); probe.style.color="var(--flag-declared)";
+        document.body.appendChild(probe); const want=getComputedStyle(probe).color; probe.remove();
+        return [...document.querySelectorAll(${JSON.stringify(sel)})].map(e=>({text:e.textContent.trim(),
+          title:e.title, label:e.getAttribute("aria-label"), colour:getComputedStyle(e).color===want,
+          opacity:+getComputedStyle(e).opacity}));})()`);
+    out.head_icon=icons("#drawer-inner .body > .flagmk[data-explore-flag]");
+    out.code_icons=icons("#drawer-inner dd .flagmk[data-explore-flag]");
+    ev(A,`(()=>{const e=document.querySelector("#drawer-inner .flagmk"); if(e) e.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}));})()`);
+    await sleep(500);
+    await click("#drawer-inner .body > .flagmk[data-explore-flag]"); out.head_icon_calls=calls();
+    await click("#drawer-inner dd .flagmk[data-explore-flag]"); out.code_icon_calls=calls();
+    out.code_id=ev(A,`byId.get(${JSON.stringify(flagged)}).source_codes[+document.querySelector("#drawer-inner a[data-ci]").dataset.ci].id`);
+    await click("#drawer-inner a[data-ci]"); out.code_calls=calls();
+    out.no_dialogs=ev(A,`!document.getElementById("flag-help") && !document.getElementById("pathdlg")`);
+    out.key=ev(A,`(document.querySelector("#drawer-inner .codekey")||{}).textContent||""`);
+  }
+  const near=ev(A,`(DATA.nodes.find(n=>n.flag&&n.flag.level==="near"&&couldShowGraph(n.id))||{}).id||null`);
+  if(near){ await show(near);
+    out.near_opacity=ev(A,`(()=>{const e=document.querySelector("#drawer-inner .body > .flagmk"); return e?+getComputedStyle(e).opacity:null;})()`); }
+  const hp=ev(A,`(DATA.nodes.find(n=>n.id.startsWith("HP:")&&(n.source_codes||[]).length&&couldShowGraph(n.id))||{}).id||null`);
+  if(hp){ await show(hp); out.hpo_key=ev(A,`(document.querySelector("#drawer-inner .codekey")||{}).textContent||""`); }
+  const rolled=ev(A,`(DATA.nodes.find(n=>n.kind!=="root"&&couldShowGraph(n.id)&&(kids.get(n.id)||[]).length
+      &&DATA._roll&&DATA._roll.get(n.id))||{}).id||null`);
+  if(rolled){ await show(rolled); out.rollup_text=drawerText(); }
+  const shares=ev(A,`(DATA.nodes.find(n=>n.collision&&(n.collision_siblings||[]).length&&couldShowGraph(n.id))||{}).id||null`);
+  out.shares=shares;
+  if(shares){ await show(shares); out.shares_text=drawerText(); }
+  ev(A,`closeDrawer()`);
   out.flag_words={
-    flag_declared: ev(A,`flagWords({n:45,level:"flag",review:"declared"})`),
-    flag_kept: ev(A,`flagWords({n:12,level:"flag",review:"kept"})`),
-    near_pending: ev(A,`flagWords({n:5,level:"near",review:"pending"})`)};
+    flag: ev(A,`flagWords({n:45,level:"flag",review:"declared"})`),
+    near: ev(A,`flagWords({n:5,level:"near",review:"pending"})`)};
   // --- 3. footer and methods popup -----------------------------------------------------
   out.footer_text=ev(A,`document.getElementById("drawer-foot").textContent`);
   out.footer_links=ev(A,`[...document.querySelectorAll("#drawer-foot a")].map(a=>a.href)`);
@@ -55,18 +84,6 @@ async function run(){
   out.methods_open=ev(N,`document.querySelector(".mtip").classList.contains("open")`);
   out.methods_visible=ev(N,`(()=>{const t=getComputedStyle(document.querySelector(".mtip .tip")); return t.visibility==="visible" && +t.opacity>0.5;})()`);
   out.methods_rect=ev(N,`(()=>{const r=document.querySelector(".mtip .tip").getBoundingClientRect(); return [Math.round(r.left),Math.round(r.right),innerWidth];})()`);
-  // --- 3b. the flag explainer in a narrow window: a click pins it open, inside the window;
-  //     Escape closes it
-  if(flagged){
-    ev(N,`select(${JSON.stringify(flagged)})`); await sleep(200);
-    ev(N,`(()=>{const p=document.querySelector("#drawer-inner .pill[data-flag]"); scrollTo(0,Math.max(0,p.getBoundingClientRect().top+scrollY-innerHeight/2)); p.click();})()`); await sleep(400);
-    out.help_click=ev(N,`(()=>{const h=document.getElementById("flag-help"), r=h.getBoundingClientRect();
-        return {visible:!h.hidden, left:Math.round(r.left), right:Math.round(r.right), top:Math.round(r.top),
-                bottom:Math.round(r.bottom), w:innerWidth, h:innerHeight};})()`);
-    ev(N,`document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))`); await sleep(100);
-    out.help_after_esc=ev(N,`document.getElementById("flag-help").hidden`);
-    ev(N,`closeDrawer(); scrollTo(0,0);`);
-  }
   // --- 4. deep links -------------------------------------------------------------------
   const pick=ev(A,`(()=>{const ok=n=>n.kind!=="root"&&couldShowGraph(n.id)&&(n.depth||0)>=4
         &&(dagKids.get(n.id)||[]).some(couldShowGraph)

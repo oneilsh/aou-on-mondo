@@ -21,30 +21,53 @@ def test_no_review_panel_without_review_json(r):
     assert r["flagged"] and r["drawer_has_queue_link"] is False
 
 
-def test_flags_are_explained_in_plain_language(r):
-    w = r["flag_words"]
-    d = w["flag_declared"]
-    assert d.startswith("May be too broad") and "45" in d and "filed elsewhere in Mondo" in d
-    assert "Mondo itself lists" in d and " own " not in d and "unrelated" not in d
-    assert all(len(x) < 140 for x in w.values()), w
-    assert "Reviewed and kept" in w["flag_kept"]
-    assert w["near_pending"].startswith("Possibly broad") and "Not reviewed yet" in w["near_pending"]
-    assert "May be too broad" in r["drawer_flag_text"] or "Possibly broad" in r["drawer_flag_text"]
+HOVER = "Explore the mapping neighborhood for detail on flagged sources"
+KEY = ("Key: ≡ same-as · → via SNOMED · ↑ climbed. Numbers are diagnoses (participants with "
+       "that code), each the middle of its 20-wide range: 10* = 1–20, 30 = 21–40, "
+       "50 = 41–60, …")
+REVIEW_STATES = ("declared", "pending", "kept", "excluded", "not reviewed yet")
 
 
-def test_hovering_a_flag_opens_the_explainer_with_figures_and_its_count(r):
-    h = r["help_hover"]
-    assert h and h["visible"] and h["svgs"] == 2
-    assert f"Here, {h['n']} " in h["text"]
-    assert "dilated cardiomyopathy" in h["text"] and "tularemia" in h["text"]
-    assert r["help_after_leave"] is True
+def test_explore_control_sits_above_the_source_codes(r):
+    e = r["explore"]
+    assert e and e["text"] == "Explore mapping neighborhood"
+    assert e["row"].startswith("Source codes") and e["above"]
+    assert r["explore_calls"] == [[r["flagged"]]]
 
 
-def test_clicking_a_flag_pins_the_explainer_inside_a_narrow_window(r):
-    c = r["help_click"]
-    assert c["visible"] and c["left"] >= 0 and c["right"] <= c["w"]
-    assert c["top"] >= 0 and c["bottom"] <= c["h"]
-    assert r["help_after_esc"] is True
+def test_the_flag_is_an_icon_that_opens_the_neighbourhood(r):
+    [head] = r["head_icon"]
+    assert r["code_icons"]
+    for icon in [head, *r["code_icons"]]:
+        assert icon["text"] == "⚑" and icon["title"] == HOVER and icon["label"] == HOVER
+        assert icon["colour"]
+    assert head["opacity"] == 1
+    assert r["near_opacity"] == 0.55
+    want = [[r["flagged"], {"neighbourhood": True}]]
+    assert r["head_icon_calls"] == want and r["code_icon_calls"] == want
+
+
+def test_a_source_code_opens_the_explorer_not_a_dialog(r):
+    assert r["code_calls"] == [[r["flagged"], {"code": r["code_id"]}]]
+    assert r["no_dialogs"] is True
+
+
+def test_the_source_code_key_is_one_short_line(r):
+    assert r["key"] == KEY
+    assert r["hpo_key"] == KEY.replace("↑ climbed", "↑ climbed · ◆ HPO")
+
+
+def test_no_used_terms_and_no_shares_diagnoses_with(r):
+    assert "Subtree roll-up" in r["rollup_text"] and "Used terms" not in r["rollup_text"]
+    assert r["shares"] and "Shares diagnoses with" not in r["shares_text"]
+
+
+def test_flag_words_are_short_and_carry_no_review_state(r):
+    tail = "Mondo diseases filed elsewhere in Mondo."
+    assert r["flag_words"] == {
+        "flag": f"May be too broad: its SNOMED concept also covers 45 {tail}",
+        "near": f"Possibly broad: its SNOMED concept also covers 5 {tail}"}
+    assert not [w for w in REVIEW_STATES if w in r["drawer_text"].lower()]
 
 
 def test_footer_names_the_sources_plainly_and_links_methods_and_files(r):
