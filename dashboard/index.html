@@ -1785,6 +1785,7 @@ const EX_STEP={1:"Placed by step 1: Mondo lists this source code (same_as).",
   2:"Placed by step 2: its OHDSI standard concept is one Mondo maps to.",
   3:"Placed by step 3: HPO cross-reference (via the SNOMED concept).",
   4:"Placed by step 4: it climbed SNOMED to the nearest concept Mondo maps to."};
+const EX_UNREC="The climb's steps are not recorded in this release, so the route shows the standard concept and the label only.";
 let exRoot=null;                 // the label's tree (exTree), for exState.id
 let exNodes=new Map();           // key -> tree node
 let exHidden={codes:0,n:0};      // custom concepts hidden: codes and their diagnoses
@@ -1811,6 +1812,11 @@ function exTree(node){
       p=a=anchor(c.path[c.path.length-1]);
       for(const pid of c.path.slice(0,-1).reverse()) p=child(p,"i"+pid,()=>({t:"isa",...concept(pid),rel:"SNOMED Is a"}));
       p.std=true; rel=c.id===c.path[0]?"same concept":"OMOP Maps to";
+    } else if(c.step===4&&c.std!=null){
+      // climbed, but the Is a steps are not recorded in this release (no path): the code's
+      // standard concept hangs from the label, by a dashed Is a "steps not recorded"
+      p=child(root,"u"+c.std,()=>({t:"isa",...concept(c.std),rel:"SNOMED Is a",unrec:true,std:true}));
+      rel=c.id===c.std?"same concept":"OMOP Maps to";
     } else continue;
     if(a&&c.flag&&!a.flag) a.flag={n:c.flag[0],level:c.flag[1]};   // the test's level; never the review
     child(p,"s"+(c.id!=null?c.id:c.vocab+":"+c.code),()=>({t:"src",id:c.id,vocab:c.vocab,code:String(c.code),
@@ -1947,10 +1953,12 @@ function exDraw(){
   for(const n of vis){ if(n===root) continue; const p=n._vp, rel=n.rel, [c,da]=EX_REL[rel]||["var(--muted)",""];
     const w=ew(n.flow), sz=7+1.15*w, back=exBack(rel);
     const x1=xOf(n)+exNodeW(n), y1=n.y, x2=xOf(p), y2=p.y;
-    const xa=x1+(back?sz*.9:0), xb=x2-(back?0:sz*.9), mx=(xa+xb)/2, steps=n._hops>1?` · ${n._hops} steps`:"";
-    const title=rel==="same concept"?"OMOP Maps to: the source code is itself a standard concept":exRelName(rel)+(n._hops>1?`, ${n._hops} steps`:"");
+    const xa=x1+(back?sz*.9:0), xb=x2-(back?0:sz*.9), mx=(xa+xb)/2;
+    const steps=n.unrec?" · steps not recorded":n._hops>1?` · ${n._hops} steps`:"", dash=n.unrec?"5 4":da;
+    const title=rel==="same concept"?"OMOP Maps to: the source code is itself a standard concept"
+      :exRelName(rel)+(n.unrec?", steps not recorded in this release":n._hops>1?`, ${n._hops} steps`:"");
     s+=`<g class="ex-e${dim(n.key)}" data-rel="${exRelName(rel)}" data-k="${esc(n.key)}" data-p="${esc(p.key)}" data-f="${n.flow}"${rel==="same concept"?' data-self="1"':""}>`+
-      `<path class="ed" d="M${xa} ${y1}C${mx} ${y1} ${mx} ${y2} ${xb} ${y2}" stroke="${c}" stroke-width="${w}"${da?` stroke-dasharray="${da}"`:""}><title>${esc(title)}: ${fmt(n.flow)} diagnoses</title></path>`+
+      `<path class="ed" d="M${xa} ${y1}C${mx} ${y1} ${mx} ${y2} ${xb} ${y2}" stroke="${c}" stroke-width="${w}"${dash?` stroke-dasharray="${dash}"`:""}><title>${esc(title)}: ${fmt(n.flow)} diagnoses</title></path>`+
       (back?head(x1,y1,-1,sz,c):head(x2,y2,1,sz,c))+
       (relOn||steps?`<text class="rl" x="${x1+(back?sz+6:8)}" y="${y1-5-(back?w/2:0)}" style="fill:${c}">${esc((relOn?exRelName(rel):"Is a")+steps)}</text>`:"")+`</g>`;
   }
@@ -1994,14 +2002,31 @@ function exDraw(){
   if(fk){ const g=$(`#ex-vp .nd[data-k="${CSS.escape(fk)}"]`); if(g) g.focus({preventScroll:true}); }
   exNames(vis);
 }
-// ICD-10-CM, ICD-9-CM and HCPCS names, live from NIH Clinical Tables; one redraw when they come.
+// ICD-10-CM, ICD-9-CM and HCPCS names, live from NIH Clinical Tables, for the boxes drawn:
+// through a queue with at most EX_NAME_MAX requests in flight (cached names and cached misses
+// skip it; a queued box no longer drawn is dropped); one redraw shortly after names arrive.
+const EX_NAME_MAX=6, exNameQ=[]; let exNameBusy=0, exNameDrawn=new Set(), exNameTimer=null;
+const exNameKey=n=>n.vocab+":"+n.code;
 function exNames(vis){
-  const want=vis.filter(n=>n.t==="src"&&NIH_EP[n.vocab]&&!((n.vocab+":"+n.code) in nihCache)&&!exNamesPending.has(n.vocab+":"+n.code));
-  if(!want.length) return;
   const id=exState.id;
-  for(const n of want) exNamesPending.add(n.vocab+":"+n.code);
-  Promise.all(want.map(n=>nihName(n.vocab,n.code).finally(()=>exNamesPending.delete(n.vocab+":"+n.code)))).then(names=>{
-    if(names.some(Boolean)&&exState.id===id&&$("#explorer").open){ exDraw(); exCard(); exApplyVT(); } });
+  exNameDrawn=new Set(vis.filter(n=>n.t==="src"&&NIH_EP[n.vocab]).map(n=>id+"|"+exNameKey(n)));
+  for(const n of vis){ const k=exNameKey(n);
+    if(n.t!=="src"||!NIH_EP[n.vocab]||k in nihCache||exNamesPending.has(k)) continue;
+    exNamesPending.add(k); exNameQ.push({id,k,vocab:n.vocab,code:n.code}); }
+  exNamePump();
+}
+function exNamePump(){
+  while(exNameBusy<EX_NAME_MAX&&exNameQ.length){
+    const job=exNameQ.shift();
+    if(!exNameDrawn.has(job.id+"|"+job.k)||!$("#explorer").open){ exNamesPending.delete(job.k); continue; }
+    exNameBusy++;
+    nihName(job.vocab,job.code).then(nm=>{ if(nm&&exState.id===job.id) exNameRedraw(); })
+      .finally(()=>{ exNameBusy--; exNamesPending.delete(job.k); exNamePump(); });
+  }
+}
+function exNameRedraw(){
+  if(exNameTimer) return;
+  exNameTimer=setTimeout(()=>{ exNameTimer=null; if($("#explorer").open){ exDraw(); exCard(); exApplyVT(); } },120);
 }
 // A click on a box: a "+ N more" box shows the rest; a folded box opens (and stays where it
 // was on screen); any other box toggles the selection.
@@ -2026,7 +2051,7 @@ function exHop(n){
   const name=exCodeName(n), nm=exIcd(n);
   return `<span class="hop">${n.id!=null&&!n.custom?`<a href="${athena(n.id)}" target="_blank" rel="noopener">${esc(name)}</a>`:esc(name)}${nm?` <em>${esc(nm)}</em>`:""}</span>`;
 }
-function exChip(rel){ const c=(EX_REL[rel]||["var(--muted)"])[0], t=esc(exRelName(rel));
+function exChip(rel,extra=""){ const c=(EX_REL[rel]||["var(--muted)"])[0], t=esc(exRelName(rel)+extra);
   return ` <span class="rel" style="color:${c};border-color:${c}">${exBack(rel)?"← "+t:t+" →"}</span> `; }
 // The card: only while something is selected. It spells out the chain to the label, every
 // step of a folded run included.
@@ -2035,11 +2060,12 @@ function exCard(){
   if(!n){ card.innerHTML=""; return; }
   const node=byId.get(exState.id), x=`<button type="button" class="ex-x" id="ex-card-x" aria-label="Clear the selection">×</button>`;
   if(n.t==="label"){ card.innerHTML=x+`<h3>${esc(node.label)}</h3><p>${exHop(n)}</p><p>${exRootCount()} diagnoses. Everything to the left feeds this count.</p>`; return; }
-  const parts=[]; for(let p=n;p.parent;p=p.parent) parts.push(exHop(p)+exChip(p.rel));
+  const parts=[]; for(let p=n;p.parent;p=p.parent) parts.push(exHop(p)+exChip(p.rel,p.unrec?" · steps not recorded":""));
   parts.push(exHop(exRoot));
   const what=n.t==="src"?`A source code as recorded: ${exCnt(n.n)} diagnoses.`
     :`${fmt(n.nsrc)} source code${n.nsrc>1?"s reach":" reaches"} the label through this concept: ${fmt(n.flow)} diagnoses.`;
-  const step=n.t==="src"?EX_STEP[n.step]||"":"";
+  const unrec=n.unrec||(n.parent&&n.parent.unrec);
+  const step=(n.t==="src"?EX_STEP[n.step]||"":"")+(unrec?(n.t==="src"?" ":"")+EX_UNREC:"");
   const flag=n.t==="anchor"&&n.flag?`<p><span style="color:var(--flag-declared);opacity:${n.flag.level==="near"?.55:1}">⚑</span> SNOMED files ${fmt(n.flag.n)} Mondo labels beneath this concept that Mondo files elsewhere.</p>`:"";
   card.innerHTML=x+`<h3>${esc(exCodeName(n))}</h3><span>${what}</span>${step?` <span class="mut">${step}</span>`:""}
     <div class="chain">${parts.join(" ")}</div>${flag}`;

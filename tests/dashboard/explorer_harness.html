@@ -273,6 +273,31 @@ async function provenance(P,out){
     const after=srect(box(P,k));
     // the box's centre (a folded box loses its "codes beneath" line when it opens)
     return {found:true,dx:after.l-before.l,dy:(after.t+after.b-before.t-before.b)/2,opened:nds(P).some(g=>g.dataset.k.startsWith(k+"/"))}; });
+  // climbed codes whose Is a steps are not recorded (path null): code -> its standard concept
+  // -> the label, so no diagnosis is missing
+  await sect(out,"p_nullpath",async()=>{ const id="MONDO:0005229"; open(P,id); await click(P,"#ex-all");
+    const top=[...P.contentDocument.querySelectorAll('#ex-vp .ex-e[data-p="label"]')].reduce((t,e)=>t+(+e.dataset.f),0);
+    const un=[...P.contentDocument.querySelectorAll("#ex-vp .ex-e")].filter(e=>/steps not recorded/.test(e.textContent));
+    const code=ev(P,`byId.get("${id}").source_codes.find(c=>c.step===4&&!c.path).id`);
+    open(P,id,{code}); await sleep(60);
+    const sel=ev(P,`exState.sel`), g=sel&&box(P,sel);
+    return {top,count:ev(P,`byId.get("${id}").count`),
+      unrec:un.length,unrecRel:[...new Set(un.map(e=>e.dataset.rel))],unrecDash:un.every(e=>!!e.querySelector("path").getAttribute("stroke-dasharray")),
+      unrecText:[...new Set(un.map(e=>(e.querySelector(".rl")||{}).textContent))],
+      unrecParent:[...new Set(un.map(e=>e.dataset.p))],
+      sel,code,drawn:!!g,inView:!!g&&within(srect(g),rect(P,"#ex-stage")),
+      card:shown(P,"#ex-card")?q(P,"#ex-card").textContent.replace(/\s+/g," "):""}; });
+  // NIH lookups go through a queue: at most 6 in flight, even after Expand all on 400 codes
+  await sect(out,"p_nihq",async()=>{
+    ev(P,`(()=>{ for(const k in nihCache) delete nihCache[k]; window.__nih={now:0,peak:0,n:0};
+      const f=window.fetch; window.fetch=(u,...a)=>{ if(!String(u).includes("clinicaltables")) return f(u,...a);
+        const c=decodeURIComponent((/terms=([^&]+)/.exec(u)||[])[1]||""), m=window.__nih;
+        m.now++; m.n++; m.peak=Math.max(m.peak,m.now);
+        return new Promise(r=>setTimeout(()=>{ m.now--; r({json:()=>Promise.resolve([1,[c],null,[[c,"NIH name of "+c]]])}); },20)); };})()`);
+    open(P,"MONDO:0005178"); await click(P,"#ex-all");
+    for(let i=0;i<300&&ev(P,`window.__nih.now`)>0;i++) await sleep(50);
+    await sleep(300);
+    return JSON.parse(ev(P,`JSON.stringify(window.__nih)`)); });
   // Expand all, then Reset view returns to the opening view
   await sect(out,"p_reset",async()=>{ open(P,"MONDO:0005178"); const n0=nds(P).length;
     await click(P,"#ex-all"); const n1=nds(P).length; await click(P,"#ex-reset");

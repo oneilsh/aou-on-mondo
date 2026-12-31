@@ -139,7 +139,7 @@ def test_relation_names_are_all_on_or_all_off(r):
                for t in e["rl_on"]["texts"])
     # off: only a folded run still reads "Is a · n steps"
     import re
-    assert all(re.fullmatch(r"Is a · \d+ steps", t) for t in e["rl_off"]), e["rl_off"]
+    assert all(re.fullmatch(r"Is a · (\d+ steps|steps not recorded)", t) for t in e["rl_off"]), e["rl_off"]
 
 
 def test_a_straight_is_a_run_folds_to_one_edge_and_the_card_lists_every_step(r):
@@ -226,3 +226,18 @@ def test_opening_a_folded_box_keeps_it_in_place(r):
 def test_expand_all_and_reset_view(r):
     c = ok(r["p_reset"])
     assert c["n1"] > c["n0"] and c["n2"] == c["n0"] and not c["all"]["disabled"]
+
+
+def test_a_climbed_code_without_recorded_steps_still_reaches_the_label(r):
+    c = ok(r["p_nullpath"])
+    assert c["top"] == c["count"]            # no diagnosis missing from the boxes
+    assert c["unrec"] > 0 and c["unrecRel"] == ["SNOMED Is a"] and c["unrecDash"]
+    assert c["unrecParent"] == ["label"]
+    assert c["unrecText"] == ["SNOMED Is a · steps not recorded"]
+    assert c["sel"] and c["sel"].endswith(f"/s{c['code']}") and c["drawn"] and c["inView"]
+    assert "steps are not recorded" in c["card"]
+
+
+def test_nih_name_lookups_are_queued(r):
+    q = ok(r["p_nihq"])
+    assert q["n"] > 6 and q["peak"] <= 6 and q["now"] == 0
