@@ -283,7 +283,12 @@ def test_the_switch_draws_band_labels_and_mondo_side_and_zooms_to_them(r):
     assert o["u"] == 8 and o["stubs"] == ["+ 11 more labels behind the flag · show"]
     assert o["a"] == 0
     assert o["line"] == ["⚑ 19 filed elsewhere · hide"]
-    assert o["out"] == [], "everything of the neighbourhood is in the frame"
+
+
+def test_opening_the_neighbourhood_zooms_readably_top_aligned_on_the_flagged_concept(r):
+    o = ok(r["n_open"])
+    assert o["k"] >= 0.6
+    assert o["anchorIn"] and 0 <= o["anchorTop"] <= 80, o["anchorTop"]
 
 
 def test_ghost_is_a_edges_are_faint_and_carry_no_count(r):
@@ -346,12 +351,17 @@ def test_agreeing_labels_only_with_their_switch_left_of_the_label(r):
 def test_more_than_12_labels_fold_to_8_for_each_kind(r):
     m = ok(r["n_many"])
     assert m["u"] == 8 and m["stubs"] == ["+ 10 more labels behind the flag · show"]
-    assert m["out"] == []
     assert m["a"] == 8
     assert m["stubsAg"] == ["+ 10 more labels behind the flag · show",
                             "+ 54 more agreeing labels · show"]
     assert m["uAll"] == 18 and m["allState"] is True
     assert m["stubsAfter"] == ["+ 54 more agreeing labels · show"]
+
+
+def test_the_label_moves_right_when_agreeing_labels_are_on(r):
+    m = ok(r["n_many"])
+    assert m["rootOn"] > m["rootOff"] and m["agLeft"]
+    assert m["agK"] >= 0.6
 
 
 def test_the_flag_line_is_keyboard_reachable(r):
@@ -380,7 +390,11 @@ def test_when_the_file_lists_fewer_labels_than_the_flag_counts_the_card_says_so(
     x = ok(r["n_fewer"])
     assert x.get("found", True), x
     assert (f"{x['n']} labels behind the flag; {x['m']} of them have a concept Mondo maps to "
-            "in this release and are drawn") in x["card"]
+            "in this release and are listed") in x["card"]
+    if x["m"] > 12:     # folded: only 8 drawn, and the card says so
+        assert x["drawn"] == 8
+        assert f'(8 drawn; "+ {x["m"] - 8} more" shows the rest)' in x["card"]
+    assert "are drawn" not in x["card"]
 
 
 def test_a_label_behind_the_flag_that_is_the_shared_ancestor_draws(r):
@@ -418,3 +432,35 @@ def test_no_neighbourhood_file_shows_a_notice_and_draws_nothing(missing):
 
 def test_a_neighbourhood_file_of_another_identity_shows_a_notice_and_draws_nothing(wrong):
     _variant(wrong, "wrong", ("another version of the mapping", "nothing is drawn"))
+
+
+def test_folded_runs_keep_their_steps_per_edge_on_both_sides(r):
+    d = ok(r["n_diamond"])
+    import re
+    steps = lambda e: int(re.search(r"(\d+) steps", e["text"]).group(1)) if "steps" in e["text"] else 1
+    # X has two parents: t through A (2 steps) and M through B1, B2 (3 steps); one is the
+    # tree edge, the other the cross link, each with its own count
+    x = {e["p"]: e for e in d["x"] if e["rel"] == "SNOMED Is a"}
+    assert set(x) == {"label/a80180", "nb/990003"}, d["x"]
+    assert steps(x["label/a80180"]) == 2 and x["label/a80180"]["hops"] == "2"
+    assert steps(x["nb/990003"]) == 3 and x["nb/990003"]["hops"] == "3"
+    assert sum(e["cross"] for e in x.values()) == 1
+    assert not d["aBox"] and not d["bBox"]
+    # the diamond Y -> X and Y -> D -> X keeps both routes
+    assert d["dBox"] and {e["p"] for e in d["y"] if e["rel"] == "SNOMED Is a"} == {"nb/990001", "nb/990007"}
+    # the card's chain lists only the concepts on the drawn path
+    tree = next(p for p, e in x.items() if not e["cross"])
+    on, off = (["SNOMED 990002"], ["SNOMED 990004", "SNOMED 990005"]) if tree == "label/a80180" \
+        else (["SNOMED 990004", "SNOMED 990005", "SNOMED 990003"], ["SNOMED 990002"])
+    assert all(c in d["card"] for c in on) and not any(c in d["card"] for c in off), d["card"]
+    # Mondo: U1 is_a G1 in 3 steps and G2 in 2; this label is_a G1 in 2 steps and G2 in 1
+    u1 = {e["p"]: e for e in d["u1"] if e["rel"] == "Mondo is_a"}
+    assert u1["nbm/MONDO:9900001"]["hops"] == "3" and steps(u1["nbm/MONDO:9900001"]) == 3
+    assert u1["nbm/MONDO:9900002"]["hops"] == "2" and steps(u1["nbm/MONDO:9900002"]) == 2
+    assert "via MONDO:9900021 › MONDO:9900022" in u1["nbm/MONDO:9900001"]["title"]
+    me = {e["p"]: e["hops"] for e in d["me"] if e["rel"] == "Mondo is_a"}
+    assert me == {"nbm/MONDO:9900001": "2", "nbm/MONDO:9900002": "1"}
+
+
+def test_the_key_draws_mondo_is_a_solid_as_the_drawing_does(r):
+    assert "dashed" not in r["key_isa_style"]

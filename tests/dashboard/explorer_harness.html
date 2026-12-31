@@ -114,6 +114,7 @@ async function run(){
   await click(A,"#ex-key-btn");
   out.key_opens=shown(A,"#ex-key")&&q(A,"#ex-key-btn").getAttribute("aria-expanded")==="true";
   out.key_text=q(A,"#ex-key").textContent.replace(/\s+/g," ");
+  out.key_isa_style=[...q(A,"#ex-key").querySelectorAll(".ex-legend span")].find(e=>e.textContent.trim()==="Mondo is_a").querySelector("i").getAttribute("style");
   const state=()=>({key:shown(A,"#ex-key"),card:shown(A,"#ex-card"),dialog:isOpen(A)});
   out.esc=[]; for(let i=0;i<3;i++){ await esc(A); out.esc.push(state()); }
   out.key_expanded_after=q(A,"#ex-key-btn").getAttribute("aria-expanded");
@@ -350,7 +351,9 @@ async function neighbourhood(P,out){
     o.g=nds(P,'[data-t="g"]').length; o.u=labBoxes(P,"u").length; o.a=labBoxes(P,"a").length;
     o.mondo=nds(P,'[data-t="nbmondo"]').length; o.stubs=stubs(P);
     o.line=[...P.contentDocument.querySelectorAll("#ex-vp .flg")].map(e=>e.textContent.trim());
-    o.out=inStage(P,[...nds(P).filter(g=>g.dataset.k.startsWith("nb")),box(P,ev(P,`exNbM.anchor.key`))]);
+    // the zoom: at least 0.6, the flagged concept in the frame near its top
+    o.k=vt(P).k; const ab=srect(box(P,ev(P,`exNbM.anchor.key`))), st=rect(P,"#ex-stage"), bar=rect(P,"#ex-bar");
+    o.anchorIn=within(ab,st); o.anchorTop=ab.t-bar.b;
     // ghost Is a edges: faint, no count
     o.ghost=edgesOf(P,".ghost").map(e=>{ const p=e.querySelector("path");
       return {op:+getComputedStyle(e).opacity*+getComputedStyle(p).opacity,w:+p.getAttribute("stroke-width"),
@@ -403,8 +406,11 @@ async function neighbourhood(P,out){
     return o; });
   // more than 12 labels: the largest 8 and "+ N more · show", for ⚑ and ✓ separately
   await sect(out,"n_many",async()=>{ open(P,FLAGGED,{neighbourhood:true}); await nbLoad(P);
-    const o={u:labBoxes(P,"u").length,stubs:stubs(P),out:inStage(P,nds(P).filter(g=>g.dataset.k.startsWith("nb")))};
-    await click(P,"#ex-ag"); await sleep(60); o.a=labBoxes(P,"a").length; o.stubsAg=stubs(P);
+    const rx=()=>+box(P,"label").querySelector("rect").getAttribute("x");
+    const o={u:labBoxes(P,"u").length,stubs:stubs(P),rootOff:rx()};
+    await click(P,"#ex-ag"); await sleep(60); o.a=labBoxes(P,"a").length; o.stubsAg=stubs(P); o.rootOn=rx();
+    o.agLeft=labBoxes(P,"a").every(g=>{ const r=g.querySelector("rect"); return +r.getAttribute("x")+ +r.getAttribute("width")<o.rootOn; });
+    o.agK=vt(P).k;
     await tapBox(P,box(P,"nbmore/u")); o.uAll=labBoxes(P,"u").length; o.stubsAfter=stubs(P);
     o.allState=ev(P,`exState.uAll`);
     return o; });
@@ -466,6 +472,33 @@ async function neighbourhood(P,out){
     x.rightOfLabel=!!g&&+g.querySelector("rect").getAttribute("x")>+box(P,"label").querySelector("rect").getAttribute("x");
     x.lcaBox=!!box(P,"nbm/"+x.lca);
     return x; });
+  // folded runs keep their steps per edge, on both sides: a synthetic neighbourhood for
+  // MONDO:0005178's flagged concept (80180), swapped in for this check only.
+  // SNOMED: X (990001) Is a t through A (2 steps) and Is a M (990003, labelled) through B1, B2
+  // (3 steps); Y (990006, labelled) Is a X directly and through D (a diamond).
+  // Mondo: U1 is_a G1 through b1, b2 (3 steps) and is_a G2 through c1 (2 steps).
+  await sect(out,"n_diamond",async()=>{ await nbLoad(P);
+    ev(P,`(()=>{ window.__nbKeep=exNbFile; const F=exNbFile.data, v0=F.flags["80180"].labels["${OA}"];
+      const g0=v0.groups[0], U1=g0.u[0].id, U2=g0.u[1].id, me="${OA}", T="MONDO:9900000", G1="MONDO:9900001", G2="MONDO:9900002";
+      const [X,A,M,B1,B2,Y,D]=[990001,990002,990003,990004,990005,990006,990007], t=80180;
+      const edges=[[X,A],[A,t],[X,B1],[B1,B2],[B2,M],[M,t],[Y,X],[Y,D],[D,X]];
+      const par=new Map(exNbFile.par); for(const [c,p] of edges){ par.set(c,[...(par.get(c)||[]).filter(q=>q!==p),p]); }
+      const v={level:"flag",n:2,top:T,agree:[],groups:[
+        {lca:G1,up:2,lpath:["MONDO:9900011",me],toppath:[G1],u:[{id:U1,path:["MONDO:9900021","MONDO:9900022",U1]},{id:U2,path:[U2]}]},
+        {lca:G2,up:1,lpath:[me],toppath:[G2],u:[{id:U1,path:["MONDO:9900031",U1]}]}]};
+      const f={nodes:[t,X,A,M,B1,B2,Y,D],labelled:{[Y]:[U1],[M]:[U2]},labels:{[me]:v}};
+      exNbFile={state:"ok",p:exNbFile.p,par,data:{...F,flags:{...F.flags,"80180":f}}};
+      window.__dia={U1,U2}; })()`);
+    open(P,OA,{neighbourhood:true}); await sleep(120);
+    const d=JSON.parse(ev(P,`JSON.stringify(window.__dia)`));
+    const ed=k=>edgesOf(P,`[data-k="${k}"]`).map(e=>({p:e.dataset.p,rel:e.dataset.rel,hops:e.dataset.hops||null,cross:!!e.dataset.cross,
+      text:(e.querySelector(".rl")||{}).textContent||"",title:(e.querySelector("title")||{}).textContent||""}));
+    const o={x:ed("nb/990001"),y:ed("nb/990006"),dBox:!!box(P,"nb/990007"),u1:ed("nbl/"+d.U1),me:ed("label"),
+      aBox:!!box(P,"nb/990002"),bBox:!!box(P,"nb/990004")||!!box(P,"nb/990005")};
+    await tapBox(P,box(P,"nb/990001")); o.card=cardText(P);
+    await tapBox(P,box(P,"nbm/MONDO:9900001")); o.g1card=cardText(P);
+    ev(P,`exNbFile=window.__nbKeep`);
+    return o; });
   // a flagged concept the file does not record: a notice, nothing drawn
   await sect(out,"n_absent",async()=>{ await nbLoad(P);
     const x=JSON.parse(ev(P,`(()=>{ const F=exNbFile.data, via=${VIA};

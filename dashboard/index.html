@@ -536,7 +536,7 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
           <span><i style="border-color:var(--step1)"></i>OMOP Maps to</span>
           <span><i style="border-color:var(--step1);border-top-style:dashed"></i>OMOP Maps to itself: the code is a standard concept</span>
           <span><i style="border-color:var(--cat-used-branch)"></i>SNOMED Is a</span>
-          <span><i style="border-color:var(--axis-mondo);border-top-style:dashed"></i>Mondo is_a</span>
+          <span><i style="border-color:var(--axis-mondo)"></i>Mondo is_a</span>
           <span><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="var(--surface)" stroke="var(--ink-2)"/><text x="8" y="11" text-anchor="middle" font-size="9" fill="var(--ink-2)">S</text></svg>OHDSI standard concept</span>
           <span><i class="box"></i>dashed box: folded, click to open</span>
           <span><b style="color:var(--flag-declared)">⚑</b>behind the flag</span>
@@ -1979,12 +1979,20 @@ function exNbRender(){
   if(exNbZoom&&exNbM&&exNbM.box){ exNbFocus(exNbM.box); exNbZoom=false; }
   else { if(exNbZoom&&exNbFile&&exNbFile.state!=="loading") exNbZoom=false; exApplyVT(); }
 }
-// zoom to the neighbourhood: the flagged concept, the band and the Mondo side
+// Zoom to the neighbourhood: the flagged concept, the band and the Mondo side, at a scale of
+// at least 0.6. When that does not fit, the view is top-aligned on the flagged concept (the
+// band may start below the fold; Fit shows everything).
+const EX_NB_MINK=.6;
 function exNbFocus([x0,y0,x1,y1]){
   const r=$("#ex-stage").getBoundingClientRect(), bar=$("#ex-bar"), top=bar.offsetTop+bar.offsetHeight+8;
-  const card=$("#ex-card"), bot=card.hidden?10:card.offsetHeight+18, h=r.height-top-bot;
-  const k=Math.max(.08,Math.min(1.1,(r.width-20)/(x1-x0),h/(y1-y0)));
-  exState.vt={k,x:(r.width-(x1-x0)*k)/2-x0*k,y:top+Math.max(0,(h-(y1-y0)*k)/2)-y0*k}; exApplyVT();
+  const card=$("#ex-card"), bot=card.hidden?10:card.offsetHeight+18, h=r.height-top-bot, M=exNbM;
+  const fit=Math.min(1.1,(r.width-20)/(x1-x0),h/(y1-y0)), k=Math.max(EX_NB_MINK,fit);
+  let x=(r.width-(x1-x0)*k)/2-x0*k, y=top+Math.max(0,(h-(y1-y0)*k)/2)-y0*k;
+  if(fit<EX_NB_MINK&&M){ const ax=M.ax, ay=M.anchor.y, aw=EX_W.anchor;
+    y=top+12-(ay-28)*k;
+    // keep the flagged concept in the frame, the Mondo side as far as it goes
+    x=Math.min(r.width-50-(ax+aw)*k,Math.max(50-ax*k,x)); }
+  exState.vt={k,x,y}; exApplyVT();
 }
 // what the card says while the neighbourhood cannot be drawn
 function exNbNoteText(){
@@ -2010,7 +2018,7 @@ function exNbCodesOf(id){
 }
 // The neighbourhood of the open anchor, as tree nodes for the band (after the mock-up's
 // nbModel): the SNOMED structure from each shown label's concepts up to the flagged concept,
-// straight runs folded (hops, via), hung as a tree from the anchor (a concept with two
+// straight runs folded (each edge keeps its own hops and via), hung as a tree from the anchor (a concept with two
 // parents under the first; its other Is a edges are cross links), joined to this label's
 // concepts where its codes climb through them; and beneath each labelled concept, the codes
 // of its labels, as this label's flows are drawn.
@@ -2035,26 +2043,31 @@ function exNbModel(anchor,vis){
   const nodes=new Set(f.nodes), par=c=>(exNbFile.par.get(c)||[]).filter(p=>nodes.has(p));
   const keep=new Set([t]), stack=labs.flatMap(l=>l.cs);
   while(stack.length){ const c=stack.pop(); if(keep.has(c)) continue; keep.add(c); for(const p of par(c)) stack.push(p); }
-  const S=new Map(), sg=id=>{ let s=S.get(id); if(!s) S.set(id,s={id,par:new Set(),kids:new Set(),lab:[],hops:1,via:[]}); return s; };
+  // par: parent id -> the edge {hops, via}; a folded edge's via lists the concepts it stands
+  // for, upward from the child
+  const S=new Map(), sg=id=>{ let s=S.get(id); if(!s) S.set(id,s={id,par:new Map(),kids:new Set(),lab:[]}); return s; };
   sg(t);
-  for(const c of keep) for(const p of par(c)) if(keep.has(p)){ sg(c).par.add(p); sg(p).kids.add(c); }
+  for(const c of keep) for(const p of par(c)) if(keep.has(p)){ sg(c).par.set(p,{hops:1,via:[]}); sg(p).kids.add(c); }
   for(const l of labs) for(const c of l.cs) if(S.has(c)) S.get(c).lab.push(l);
-  // a straight run (one parent, one child, no label, not in this label's view) folds away;
-  // the concept below keeps its steps (hops) and their ids (via, upward)
+  // a straight run (one parent, one child, no label, not in this label's view) folds into
+  // one edge, child to parent, with its steps; not where the child already has that parent
+  // (a diamond keeps both routes, each with its own steps)
   for(let again=true;again;){ again=false;
     for(const n of [...S.values()]) if(n.id!==t&&!n.lab.length&&!main.has(n.id)&&n.par.size===1&&n.kids.size===1){
-      const p=S.get([...n.par][0]), c=S.get([...n.kids][0]);
-      p.kids.delete(n.id); p.kids.add(c.id); c.par.delete(n.id); c.par.add(p.id);
-      c.hops+=n.hops; c.via=[...c.via,n.id,...n.via]; S.delete(n.id); again=true; } }
+      const [pid,up]=[...n.par][0], p=S.get(pid), c=S.get([...n.kids][0]), lo=c.par.get(n.id);
+      if(c.par.has(pid)) continue;
+      p.kids.delete(n.id); p.kids.add(c.id); c.par.delete(n.id);
+      c.par.set(pid,{hops:lo.hops+up.hops,via:[...lo.via,n.id,...up.via]}); S.delete(n.id); again=true; } }
   const T=new Map(), roots=[];
-  const mk=(id,parent)=>{ const s=S.get(id), n={t:"g",band:true,gs:true,id,vocab:"SNOMED",code:code(id),key:"nb/"+id,
-      kids:[],lab:s.lab,hops:s.hops,via:s.via,rel:"SNOMED Is a",parent}; T.set(id,n); (parent.band?parent.kids:roots).push(n); return n; };
+  // a tree node carries the steps of the edge to its tree parent
+  const mk=(id,parent)=>{ const s=S.get(id), e=s.par.get(+parent.id)||{hops:1,via:[]}, n={t:"g",band:true,gs:true,id,vocab:"SNOMED",code:code(id),key:"nb/"+id,
+      kids:[],lab:s.lab,hops:e.hops,via:e.via,rel:"SNOMED Is a",parent}; T.set(id,n); (parent.band?parent.kids:roots).push(n); return n; };
   const down=(id,vp)=>{ for(const k of S.get(id).kids){ if(T.has(k)||main.has(k)) continue; down(k,mk(k,vp)); } };
   down(t,anchor);
   for(const [id,mn] of main) if(id!==t&&S.has(id)) down(id,mn);
   const cross=[], ck=new Set();
-  for(const n of T.values()) for(const p of S.get(n.id).par){ const P=T.get(p)||main.get(p);
-    if(P&&P!==n.parent&&!ck.has(n.key+"|"+P.key)){ ck.add(n.key+"|"+P.key); cross.push([n,P]); } }
+  for(const n of T.values()) for(const [p,e] of S.get(n.id).par){ const P=T.get(p)||main.get(p);
+    if(P&&P!==n.parent&&!ck.has(n.key+"|"+P.key)){ ck.add(n.key+"|"+P.key); cross.push([n,P,e]); } }
   // the codes of each labelled concept's labels (a code two labels share is one box)
   const placed=new Set(), hide=exState.hideCustom;
   for(const c of T.values()) for(const l of c.lab) for(const r of exNbCodesOf(l.id).get(c.id)||[]){
@@ -2124,7 +2137,8 @@ function exNbLit(sel,hl){
 // The Mondo side (after the mock-up's nbPlace): one Mondo hierarchy, its root at the far
 // right and deeper labels further left; this label, the labels behind the flag (⚑) and the
 // agreeing labels (✓) at their true depths, the labels that connect them in between
-// (straight runs folded into "via"). This label's box moves to its place (L.rootX).
+// (a straight run folds into one is_a edge that keeps its own labels, "via"). This label's
+// box moves to its place (L.rootX).
 // Returns {under, over, w, h}; under: Mondo same_as, Mondo is_a and the cross links.
 function exNbDraw(L){
   const M=exNbM; if(!M) return null;
@@ -2134,8 +2148,9 @@ function exNbDraw(L){
   const ord=[...labs].sort((a,b)=>a.y-b.y); let last=root.y+30;
   for(const l of ord){ if(l.y<last+40) l.y=last+40; last=l.y; }
   const N=new Map(), nd=id=>{ let n=N.get(id);
-    if(!n) N.set(id,n={id,label:M.F.mondo[id]||(byId.get(id)||{}).label||id,par:new Set(),kids:new Set(),via:[]}); return n; };
-  const chain=ids=>{ for(let i=1;i<ids.length;i++){ const p=nd(ids[i-1]), c=nd(ids[i]); p.kids.add(c.id); c.par.add(p.id); } };
+    if(!n) N.set(id,n={id,label:M.F.mondo[id]||(byId.get(id)||{}).label||id,par:new Map(),kids:new Set()}); return n; };
+  // par: parent id -> the is_a edge's via (the Mondo labels a folded run stands for, top down)
+  const chain=ids=>{ for(let i=1;i<ids.length;i++){ const p=nd(ids[i-1]), c=nd(ids[i]); p.kids.add(c.id); if(!c.par.has(p.id)) c.par.set(p.id,[]); } };
   nd(me);
   const shownIds=new Set(M.shownU.map(u=>u.id)), agreeIds=new Set(M.shownA.map(a=>a.id));
   if(M.shownU.length){
@@ -2150,10 +2165,11 @@ function exNbDraw(L){
   const isLab=id=>id===me||shownIds.has(id)||agreeIds.has(id);
   for(let again=true;again;){ again=false;
     for(const n of [...N.values()]) if(!isLab(n.id)&&!n.lca&&n.par.size===1&&n.kids.size===1){
-      const p=N.get([...n.par][0]), c=N.get([...n.kids][0]);
-      p.kids.delete(n.id); p.kids.add(c.id); c.par.delete(n.id); c.par.add(p.id); c.via=[...n.via,n.label,...c.via]; N.delete(n.id); again=true; } }
+      const [pid,up]=[...n.par][0], p=N.get(pid), c=N.get([...n.kids][0]), lo=c.par.get(n.id);
+      if(c.par.has(pid)) continue;   // a diamond keeps both routes
+      p.kids.delete(n.id); p.kids.add(c.id); c.par.delete(n.id); c.par.set(pid,[...up,n.label,...lo]); N.delete(n.id); again=true; } }
   const D=new Map(), dep=n=>{ if(D.has(n.id)) return D.get(n.id); D.set(n.id,0);
-    const v=n.par.size?1+Math.max(...[...n.par].map(p=>dep(N.get(p)))):0; D.set(n.id,v); return v; };
+    const v=n.par.size?1+Math.max(...[...n.par.keys()].map(p=>dep(N.get(p)))):0; D.set(n.id,v); return v; };
   for(const n of N.values()) dep(n);
   const maxDep=Math.max(0,...D.values()), CW=EX_W.label+64, MW=196;
   const mxOf=n=>LX+(maxDep-D.get(n.id))*CW, mw=n=>isLab(n.id)?EX_W.label:MW;
@@ -2182,10 +2198,11 @@ function exNbDraw(L){
   const ISA="var(--cat-used-branch)", SAME="var(--accent)", MONDO="var(--axis-mondo)";
   let E="", B="";
   // SNOMED Is a cross links: a concept's other parents (faint, no diagnoses)
-  for(const [n,P] of M.cross){ if(n.y==null||P.y==null||!vis.includes(P)) continue;
-    const x1=xOf(n)+exNodeW(n), y1=n.y-6, x2=xOf(P), y2=P.y-6;
-    E+=`<g class="ex-e ghost${dim(n.key)}" data-rel="SNOMED Is a" data-k="${esc(n.key)}" data-p="${esc(P.key)}" data-cross="1">`+
-      `<path class="ed" d="${curve(x1,y1,x2-8,y2)}" stroke="${ISA}" stroke-width="1.2"><title>${esc(`SNOMED Is a (another parent): no diagnoses reach ${node.label} this way`)}</title></path>${head(x2,y2,1,8,ISA)}</g>`; }
+  for(const [n,P,e] of M.cross){ if(n.y==null||P.y==null||!vis.includes(P)) continue;
+    const x1=xOf(n)+exNodeW(n), y1=n.y-6, x2=xOf(P), y2=P.y-(P.t==="anchor"?0:6), steps=e.hops>1?` · ${e.hops} steps`:"";
+    E+=`<g class="ex-e ghost${dim(n.key)}" data-rel="SNOMED Is a" data-k="${esc(n.key)}" data-p="${esc(P.key)}" data-cross="1" data-hops="${e.hops}">`+
+      `<path class="ed" d="${curve(x1,y1,x2-8,y2)}" stroke="${ISA}" stroke-width="1.2"><title>${esc(`SNOMED Is a (another parent)${e.hops>1?`, ${e.hops} steps`:""}: no diagnoses reach ${node.label} this way`)}</title></path>${head(x2,y2,1,8,ISA)}`+
+      (relOn||steps?`<text class="rl" x="${(x1+x2)/2}" y="${(y1+y2)/2-5}" text-anchor="middle" style="fill:${ISA}">${esc((relOn?"SNOMED Is a":"Is a")+steps)}</text>`:"")+`</g>`; }
   // Mondo same_as, from each label to its concepts, into the lower part of the box; a concept
   // with codes beneath carries their diagnoses on to the label
   for(const l of labs) for(const c of l.cs){ const C=M.T.get(c); if(!C||C.y==null) continue;
@@ -2195,11 +2212,12 @@ function exNbDraw(L){
       `<path class="ed" d="${curve(x1,y1,x2+sz*.9,y2)}" stroke="${SAME}" stroke-width="${w}"><title>${esc(`Mondo same_as${flow?`: ${fmt(flow)} diagnoses reach ${l.label} this way`:""}`)}</title></path>${head(x2,y2,-1,sz,SAME)}`+
       (relOn?`<text class="rl" x="${x1-8}" y="${y1-5}" text-anchor="end" style="fill:${SAME}">Mondo same_as</text>`:"")+`</g>`; }
   // Mondo is_a, child to parent (head at the parent)
-  for(const n of N.values()) for(const k of n.kids){ const c=N.get(k), ck2=keyOf(c.id), pk=keyOf(n.id);
-    const x1=mxOf(c)+mw(c), y1=c.y, x2=mxOf(n), y2=n.id===me?n.y+10:n.y;
-    E+=`<g class="ex-e${lit(ck2,pk)?"":" dim"}" data-rel="Mondo is_a" data-k="${esc(ck2)}" data-p="${esc(pk)}">`+
-      `<path class="ed" d="${curve(x1,y1,x2-8,y2)}" stroke="${MONDO}" stroke-width="1.3" opacity=".85"><title>Mondo is_a</title></path>${head(x2,y2,1,8,MONDO)}`+
-      (relOn?`<text class="rl" x="${(x1+x2)/2}" y="${(y1+y2)/2-5}" text-anchor="middle" style="fill:${MONDO}">Mondo is_a</text>`:"")+`</g>`; }
+  // (a folded run reads "is_a · n steps"; its title names the labels it stands for)
+  for(const n of N.values()) for(const k of n.kids){ const c=N.get(k), ck2=keyOf(c.id), pk=keyOf(n.id), via=c.par.get(n.id)||[];
+    const x1=mxOf(c)+mw(c), y1=c.y, x2=mxOf(n), y2=n.id===me?n.y+10:n.y, steps=via.length?` · ${via.length+1} steps`:"";
+    E+=`<g class="ex-e${lit(ck2,pk)?"":" dim"}" data-rel="Mondo is_a" data-k="${esc(ck2)}" data-p="${esc(pk)}" data-hops="${via.length+1}">`+
+      `<path class="ed" d="${curve(x1,y1,x2-8,y2)}" stroke="${MONDO}" stroke-width="1.3" opacity=".85"><title>${esc(`Mondo is_a${via.length?`, ${via.length+1} steps, via ${via.join(" › ")}`:""}`)}</title></path>${head(x2,y2,1,8,MONDO)}`+
+      (relOn||steps?`<text class="rl" x="${(x1+x2)/2}" y="${(y1+y2)/2-5}" text-anchor="middle" style="fill:${MONDO}">${esc((relOn?"Mondo is_a":"is_a")+steps)}</text>`:"")+`</g>`; }
   // the labels: ⚑ and an orange stripe behind the flag, ✓ and a green stripe agreeing
   const op=M.level==="near"?.55:1;
   for(const l of labs){ const n=N.get(l.id), x0=mxOf(n), y0=l.y-16, w=EX_W.label, u=l.kind==="u", k="nbl/"+l.id;
@@ -2217,7 +2235,7 @@ function exNbDraw(L){
       `<text x="${x0+24}" y="${y0+27}" class="sub">${esc(clip(sub,Math.floor((w-32)/5.5)))}</text></g>`; }
   // the Mondo labels that connect them
   for(const n of N.values()){ if(isLab(n.id)) continue; const x0=mxOf(n), y0=n.y-16, k=keyOf(n.id);
-    const sub=(n.lca?"shared ancestor":n.id)+(n.via.length?` · via ${n.via.join(" › ")}`:"");
+    const sub=n.lca?"shared ancestor":n.id;
     B+=`<g class="nd${dim(k)}" data-k="${esc(k)}" data-t="nbmondo" tabindex="0" role="button" aria-label="${esc(`${n.label}, Mondo ${n.lca?"shared ancestor":"label"}`)}">`+
       `<rect class="bx mo via" x="${x0}" y="${y0}" width="${MW}" height="32" rx="6"/>`+
       `<text x="${x0+10}" y="${y0+14}" class="ml"${n.lca?"":` style="font-weight:400"`}>${esc(clip(n.label,Math.floor((MW-20)/6.3)))}</text>`+
@@ -2229,7 +2247,7 @@ function exNbDraw(L){
   // the extent, and the box the view zooms to: the flagged concept, the band, the Mondo side
   const band=vis.filter(n=>n.band), ys=[...N.values()].map(n=>n.y).concat(stubs.map(s=>s.y),band.map(n=>n.y),[M.anchor.y]);
   const right=Math.max(LX+maxDep*CW+EX_W.label,LX+sw)+40, bottom=Math.max(...ys)+50, top=Math.min(...ys)-50;
-  M.box=[Math.min(xOf(M.anchor),...band.map(xOf))-20,top,right,bottom];
+  M.box=[Math.min(xOf(M.anchor),...band.map(xOf))-20,top,right,bottom]; M.ax=xOf(M.anchor);
   return {under:E,over:B,w:right,h:bottom};
 }
 // The card for the neighbourhood's boxes: a band box traces to its own label.
@@ -2243,7 +2261,8 @@ function exNbCard(n){
       `<p>${u?`SNOMED files its concept beneath ${esc(tc)}, which ${esc(node.label)} maps to; Mondo files it elsewhere (its Mondo path is on the right). One of the ${fmt(M.U.length)} labels behind the ⚑.`
         :`Mondo files it under ${esc(node.label)}${via.length?` (via ${via.join(" › ")})`:""}, and SNOMED files its concept beneath ${esc(tc)} too: the two agree.`}</p>`; }
   if(n.t==="nbmondo"){ const m=n.m;
-    return `<h3>${esc(m.label)}</h3><p>${mon(m.id,"")} ${m.lca?`A shared ancestor: the nearest Mondo label ${esc(node.label)} shares with some of the labels behind the flag.`:"A Mondo label on the way between them."}${m.via.length?` Via ${m.via.map(esc).join(" › ")}.`:""}</p>`; }
+    const ups=[...m.par].filter(([,v])=>v.length).map(([p,v])=>`is_a ${esc(M.F.mondo[p]||p)} via ${v.map(esc).join(" › ")}`);
+    return `<h3>${esc(m.label)}</h3><p>${mon(m.id,"")} ${m.lca?`A shared ancestor: the nearest Mondo label ${esc(node.label)} shares with some of the labels behind the flag.`:"A Mondo label on the way between them."}${ups.length?` ${ups.join("; ")}.`:""}</p>`; }
   const parts=[]; let ls=[], top=null;
   for(let p=n;p;p=p.parent){
     if(!p.band){ top=p; break; }
@@ -2321,7 +2340,7 @@ function exDraw(){
   for(const n of vis){ if(n===root) continue; const p=n._vp, rel=n.rel, [c,da]=EX_REL[rel]||["var(--muted)",""];
     if(n.gs){   // the neighbourhood's SNOMED structure: faint, into the upper part of boxes, no count
       const x1=xOf(n)+exNodeW(n), y1=n.y-6, x2=xOf(p), y2=p.y-(p.t==="anchor"?0:6), m=(x1+x2)/2, steps=n._hops>1?` · ${n._hops} steps`:"";
-      s+=`<g class="ex-e ghost${dim(n.key)}" data-rel="SNOMED Is a" data-k="${esc(n.key)}" data-p="${esc(p.key)}">`+
+      s+=`<g class="ex-e ghost${dim(n.key)}" data-rel="SNOMED Is a" data-k="${esc(n.key)}" data-p="${esc(p.key)}" data-hops="${n._hops}">`+
         `<path class="ed" d="M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2-8} ${y2}" stroke="${c}" stroke-width="1.3"><title>${esc(`SNOMED Is a${n._hops>1?`, ${n._hops} steps`:""}: no diagnoses reach ${node.label} this way`)}</title></path>`+
         head(x2,y2,1,8,c)+
         (relOn||steps?`<text class="rl" x="${m}" y="${(y1+y2)/2-5}" text-anchor="middle" style="fill:${c}">${esc((relOn?"SNOMED Is a":"Is a")+steps)}</text>`:"")+`</g>`;
@@ -2451,7 +2470,8 @@ function exCard(){
   const step=(n.t==="src"?EX_STEP[n.step]||"":"")+(unrec?(n.t==="src"?" ":"")+EX_UNREC:"");
   // the test's count can exceed the labels the file lists (said once, here)
   const M=exNbM&&String(exNbM.anchor.id)===String(n.id)?exNbM:null;
-  const fewer=M&&M.U.length<M.f.n?` ${fmt(M.f.n)} labels behind the flag; ${fmt(M.U.length)} of them have a concept Mondo maps to in this release and are drawn.`:"";
+  const fewer=M&&M.U.length<M.f.n?` ${fmt(M.f.n)} labels behind the flag; ${fmt(M.U.length)} of them have a concept Mondo maps to in this release and are listed`+
+    (M.moreU?` (${fmt(M.shownU.length)} drawn; "+ ${fmt(M.moreU)} more" shows the rest).`:", all drawn."):"";
   const flag=n.t==="anchor"&&n.flag?`<p><span style="color:var(--flag-declared);opacity:${n.flag.level==="near"?.55:1}">⚑</span> SNOMED files ${fmt(n.flag.n)} Mondo labels beneath this concept that Mondo files elsewhere.${fewer}</p>`:"";
   card.innerHTML=x+`<h3>${esc(exCodeName(n))}</h3><span>${what}</span>${step?` <span class="mut">${step}</span>`:""}
     <div class="chain">${parts.join(" ")}</div>${flag}${tail}`;
