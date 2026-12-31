@@ -381,10 +381,13 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
 .exdlg::backdrop{background:rgba(10,15,20,.45)}
 .ex-head{display:flex;align-items:center;justify-content:space-between;gap:12px;
   padding:10px 12px 10px 18px;border-bottom:1px solid var(--border)}
-.ex-head h2{margin:0;min-width:0;font-size:15px;font-weight:400;color:var(--ink-2);overflow-wrap:anywhere}
+.ex-head h2{margin:0;min-width:0;flex:1;font-size:15px;font-weight:400;color:var(--ink-2);overflow-wrap:anywhere}
 .ex-head h2 b{color:var(--ink);font-weight:600}
 .ex-x{flex:none;width:36px;height:36px;border:0;border-radius:8px;background:var(--surface-2);
   color:var(--ink);font-size:18px;font-weight:600}
+.ex-hflag{flex:none;font:inherit;font-size:13px;height:32px;padding:0 10px;border-radius:7px;cursor:pointer;
+  border:1px solid var(--flag-declared);color:var(--flag-declared);background:transparent}
+.ex-hflag.near{opacity:.55}
 .ex-stage{position:relative;flex:1;min-height:0;background:var(--bg);overflow:hidden;
   touch-action:none;cursor:grab;user-select:none}
 .ex-stage.panning{cursor:grabbing}
@@ -427,6 +430,13 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
 .ex-stage .std circle{fill:var(--surface);stroke:var(--ink-2);stroke-width:1.2}
 .ex-stage .std text{font:600 9px var(--mono);fill:var(--ink-2)}
 .ex-stage .ed{fill:none;stroke-linecap:round}
+.ex-stage .bx.ghost{fill:var(--surface);stroke:var(--ink-2);stroke-width:1.5;stroke-dasharray:5 3}
+.ex-stage .ex-e.ghost,.ex-stage .ex-e.faint{opacity:.6}
+.ex-stage .ml{font-size:12px;font-weight:600}
+.ex-stage .bx.mo{fill:var(--surface-2);stroke:var(--axis-mondo);stroke-width:1.2}
+.ex-stage .bx.mo.via{fill:var(--surface)}
+.ex-stage .flg:focus{outline:none}
+.ex-stage .flg:focus-visible text{stroke:var(--ink);stroke-width:.6px}
 .ex-stage .dim{opacity:.22}
 .ex-stage .nd:focus{outline:none}
 .ex-stage .nd:focus-visible .bx:not(.label){stroke:var(--ink);stroke-width:2.4}
@@ -507,7 +517,7 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
 <dialog class="queuedlg" id="queuedlg" aria-labelledby="queuedlg-h"></dialog>
 
 <dialog class="exdlg" id="explorer" aria-labelledby="ex-title">
-  <header class="ex-head"><h2 id="ex-title"></h2><button type="button" class="ex-x" id="ex-close" aria-label="Close">×</button></header>
+  <header class="ex-head"><h2 id="ex-title"></h2><button type="button" class="ex-hflag" id="ex-hflag" hidden></button><button type="button" class="ex-x" id="ex-close" aria-label="Close">×</button></header>
   <div class="ex-stage" id="ex-stage">
     <svg id="ex-svg"><g id="ex-vp"></g></svg>
     <div class="ex-ovl ex-bar" id="ex-bar">
@@ -515,8 +525,8 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
       <button type="button" id="ex-reset" title="Fold back to the opening view">Reset view</button>
       <button type="button" id="ex-rel" aria-pressed="false">Relation names</button>
       <button type="button" id="ex-custom" aria-pressed="false" title="Hide source concepts outside the OHDSI vocabularies">Hide custom concepts</button>
-      <button type="button" id="ex-nb" aria-pressed="false" disabled>⚑ Flag neighborhood</button>
-      <button type="button" id="ex-ag" aria-pressed="false" disabled>✓ Agreeing labels</button>
+      <button type="button" id="ex-nb" aria-pressed="false">⚑ Flag neighborhood</button>
+      <button type="button" id="ex-ag" aria-pressed="false" hidden>✓ Agreeing labels</button>
       <button type="button" id="ex-key-btn" aria-expanded="false" aria-controls="ex-key">Key</button>
     </div>
     <div class="ex-ovl ex-zoom"><button type="button" id="ex-zin" aria-label="Zoom in">+</button><button type="button" id="ex-zout" aria-label="Zoom out">−</button><button type="button" id="ex-fit">Fit</button></div>
@@ -535,7 +545,7 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
       <p>Edge width follows diagnoses. Arrows point the way each relation is stated: a source code Maps to its concept, a concept Is a its parent, and Mondo states same_as from the label, so those arrows point back toward the source code.</p>
       <p>Counts are diagnoses (a participant with a given source code, counted once), each source code shown as the middle of its 20-wide range, so 10* means 1 to 20; a box adds up the source codes beneath it. The view opens on the largest source codes (those covering 80% of the diagnoses) with every route to them open.</p>
       <p>SNOMED CT names are licensed, so SNOMED concepts show their code and link to Athena; ICD names come from NIH Clinical Tables. A custom concept is a source concept outside the OHDSI vocabularies (id above 2,000,000,000).</p>
-      <p><b>Flag neighborhood.</b> <span style="color:var(--flag-declared)">⚑</span> marks a Mondo label behind the flag: SNOMED files its concept beneath this label's concept, but Mondo files it elsewhere. <span style="color:var(--ok)">✓</span> marks an agreeing label: both file it beneath this one. Faint boxes are the SNOMED concepts of other Mondo labels and the steps between them; no diagnoses reach this label through them. On the right are the Mondo ancestors that connect the ⚑ labels to this one.</p>
+      <p><b>Flag neighborhood.</b> <span style="color:var(--flag-declared)">⚑</span> and an orange stripe mark a Mondo label behind the flag: SNOMED files its concept beneath this label's concept, but Mondo files it elsewhere. <span style="color:var(--ok)">✓</span> and a green stripe mark an agreeing label: both file it beneath this one. Below this label's codes, dashed boxes are the SNOMED concepts other Mondo labels map to and the steps between them; their faint Is a edges carry no diagnoses to this label. Those labels' own source codes flow into their concepts and on to them (codes Mondo lists for them directly are not drawn). On the right is one Mondo hierarchy: its top at the far right, deeper labels further left, and this label in its place among them.</p>
       <p>Scroll or pinch to zoom, drag to move; click empty space or press Esc to clear a selection.</p>
     </div>
     <aside class="ex-ovl ex-card" id="ex-card" aria-live="polite" hidden></aside>
@@ -1735,14 +1745,16 @@ function openExplorer(id,opts={}){
   const n=byId.get(id); if(!n) return;
   Object.assign(exState,{id,sel:null,nb:!!(opts.neighbourhood&&n.flag),ag:false,uAll:false,aAll:false,
     hideCustom:false,rel:false,expanded:new Set(),showAll:new Set()});
+  exNbAt=null; exNbM=null; exNbZoom=false; exState.nb=false;
   exRoot=exTree(n); exNodes=new Map(); exPrep(exRoot); exHidden=exApplyHide(exRoot);
   exState.rel=exSummary()<=EX_ALLC;            // relation names on by default for small labels
   const target=opts.code!=null?exReveal(opts.code):null;
-  const dlg=$("#explorer");
-  $("#ex-nb").hidden=!n.flag;
+  const dlg=$("#explorer"), flagged=exFlagAnchors();
+  $("#ex-nb").hidden=!flagged.length;
   exHeader(); exKey(false); exButtons();
   if(!dlg.open) dlg.showModal();
   exDraw(); exCard(); exFit("open");
+  if(opts.neighbourhood&&flagged.length) exNbOpen(flagged[0].id);   // zooms to it once drawn
   if(target) exCentre(target);
 }
 function closeExplorer(){ const dlg=$("#explorer"); if(dlg.open) dlg.close(); }
@@ -1752,6 +1764,10 @@ function exButtons(){
   $("#ex-nb").setAttribute("aria-pressed",String(exState.nb));
   $("#ex-ag").setAttribute("aria-pressed",String(exState.ag));
   $("#ex-ag").hidden=!exState.nb;
+  // the header ⚑: the largest flag; it opens (or closes) the neighbourhood
+  const a=exFlagAnchors()[0], hf=$("#ex-hflag"); hf.hidden=!a;
+  if(a){ hf.textContent=`⚑ ${fmt(a.flag.n)} filed elsewhere · ${exState.nb?"hide":"show"}`;
+    hf.classList.toggle("near",a.flag.level==="near"); hf.title=FLAG_HOVER; hf.setAttribute("aria-pressed",String(exState.nb)); }
 }
 // every count of the label, whatever the dashboard's Count mode
 const exAll=n=>n._all?{...n,...n._all}:n;
@@ -1859,7 +1875,8 @@ function exSummary(){
   return k;
 }
 function exOpenAll(){
-  (function w(n){ if(n.kids.length){ exState.expanded.add(n.key); exState.showAll.add(n.key); } n.kids.forEach(w); })(exRoot);
+  const w=n=>{ if(n.kids.length){ exState.expanded.add(n.key); exState.showAll.add(n.key); } n.kids.forEach(w); };
+  w(exRoot); if(exNbM) exNbM.roots.forEach(w);
 }
 // Opens the route to a source code (by concept id) and selects it; returns its key.
 function exReveal(codeId){
@@ -1890,14 +1907,362 @@ function exSub(n){
   if(n.t!=="more"&&n.t!=="label"&&n.kids.length&&!(n._k||[]).length) return `▸ ${n.nsrc} code${n.nsrc>1?"s":""} beneath · click to open`;
   return "";
 }
-// Seams for the flag neighbourhood (Task 6). exNbBand places extra tree nodes in a band below
-// this label's rows (push them onto vis with _vp, vdepth, _k and row set; return the next row).
-// exNbDraw may set L.rootX (the label box's x) and returns {under, over, w, h}: SVG drawn
-// before and after the main nodes, and the extent it needs. exToggleNeighbourhood opens and
-// closes it (the ⚑ line, the toolbar switch).
-function exNbBand(root,vis,row){ return row; }
-function exNbDraw(L){ return null; }
-function exToggleNeighbourhood(){}
+/* ---- the flag neighbourhood ---- */
+// flag_neighbourhood.json, beside the payloads, is fetched when a neighbourhood is first
+// opened. Per flagged concept: the SNOMED concepts beneath it that other Mondo labels map to
+// ("labelled"), every concept on the paths between ("nodes"), the Is a edges (shared by all
+// flags), and the Mondo side (for each flagged label: the labels behind the flag grouped by
+// the ancestor they share with it, and the agreeing labels). Ids only; Mondo labels in one
+// table. Drawn only when its identity is the payload's. The flows into the other labels'
+// concepts come from the payload: those labels' own source codes.
+const EX_NB_URL="flag_neighbourhood.json";
+// more than 12 labels of a kind (⚑ or ✓): the largest 8, the rest behind "+ N more · show";
+// a band concept opens the largest codes of each of its labels (at most 5, covering 80%)
+const EX_FOLD_AT=12, EX_FOLD_SHOW=8, EX_BAND_PICK=5;
+let exNbFile=null;           // {state: "loading"|"ok"|"error"|"identity", p, data, par}
+let exNbAt=null;             // the flagged concept whose neighbourhood is open (while exState.nb)
+let exNbM=null;              // the neighbourhood of the last layout (exNbModel)
+let exNbZoom=false;          // zoom to the neighbourhood at the next draw that has one
+const exNbCodes=new Map();   // Mondo id -> Map(concept id -> its source codes resolving through it)
+// the mapping identity's one-line key, as aou_mondo.identity.MappingIdentity.key() writes it
+function exIdentityKey(id){
+  if(!id||!id.package_version) return null;
+  return [`aou_mondo=${id.package_version}`,`mondo=${id.mondo_version}`,`hpo=${id.hpo_source_version||"none"}`,
+    `vocab=${id.omop_vocabulary_version}`,`guards=${id.guard_version}`,"rungs="+(id.rungs||[]).join(","),
+    "on="+(id.guards||[]).join(",")].join("|");
+}
+// Fetches the file once (again after a failure); resolves to exNbFile.
+function exNeighbourhood(){
+  if(exNbFile&&exNbFile.state!=="error") return exNbFile.p;
+  const st={state:"loading"};
+  st.p=fetch(EX_NB_URL).then(r=>{ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); }).then(d=>{
+    const want=exIdentityKey(((DATA&&DATA.meta)||{}).identity);
+    if(!d||!d.identity||!want||d.identity.key!==want){ st.state="identity"; return st; }
+    const par=new Map();
+    for(const [c,p] of d.edges||[]){ let a=par.get(c); if(!a) par.set(c,a=[]); a.push(p); }
+    Object.assign(st,{state:"ok",data:d,par}); return st;
+  }).catch(()=>{ st.state="error"; return st; });
+  exNbFile=st; return st.p;
+}
+// the label's flagged anchors (concepts Mondo maps to), the largest flag first
+function exFlagAnchors(){
+  if(!exRoot) return [];
+  return (exRoot.allKids||exRoot.kids).filter(k=>k.t==="anchor"&&k.flag)
+    .sort((a,b)=>b.flag.n-a.flag.n||(a.flag.level==="flag"?0:1)-(b.flag.level==="flag"?0:1));
+}
+const exBandKey=k=>typeof k==="string"&&/^nb/.test(k);
+// The ⚑ line of an anchor (cid), the header ⚑ and the toolbar switch (no cid: the largest).
+function exToggleNeighbourhood(cid){
+  const as=exFlagAnchors(); if(!as.length) return;
+  const a=cid!=null?as.find(x=>String(x.id)===String(cid)):as[0]; if(!a) return;
+  if(exState.nb&&(cid==null||String(exNbAt)===String(a.id))) exNbClose(); else exNbOpen(a.id);
+}
+function exNbOpen(cid){
+  const a=exFlagAnchors().find(x=>String(x.id)===String(cid)); if(!a) return;
+  if(String(exNbAt)!==String(a.id)) exState.ag=false;
+  Object.assign(exState,{nb:true,uAll:false,aAll:false}); exNbAt=a.id; exNbZoom=true;
+  // the flagged concept must be drawn: the label open, and the anchor out of any "+ N more"
+  exState.expanded.add(exRoot.key); if(!a.hot) exState.showAll.add(exRoot.key);
+  if(exBandKey(exState.sel)) exState.sel=null;
+  const st=exNbFile?exNbFile.state:null;
+  if(st!=="ok"&&st!=="identity"){ const id=exState.id;
+    exNeighbourhood().then(()=>{ if(exState.id===id&&exState.nb&&$("#explorer").open) exNbRender(); }); }
+  exNbRender();
+}
+function exNbClose(){
+  Object.assign(exState,{nb:false,ag:false,uAll:false,aAll:false}); exNbZoom=false; exNbM=null;
+  if(exBandKey(exState.sel)) exState.sel=null;
+  exButtons(); exDraw(); exCard(); exFit("open");
+}
+function exNbRender(){
+  exButtons(); exDraw(); exCard();
+  if(exNbZoom&&exNbM&&exNbM.box){ exNbFocus(exNbM.box); exNbZoom=false; }
+  else { if(exNbZoom&&exNbFile&&exNbFile.state!=="loading") exNbZoom=false; exApplyVT(); }
+}
+// zoom to the neighbourhood: the flagged concept, the band and the Mondo side
+function exNbFocus([x0,y0,x1,y1]){
+  const r=$("#ex-stage").getBoundingClientRect(), bar=$("#ex-bar"), top=bar.offsetTop+bar.offsetHeight+8;
+  const card=$("#ex-card"), bot=card.hidden?10:card.offsetHeight+18, h=r.height-top-bot;
+  const k=Math.max(.08,Math.min(1.1,(r.width-20)/(x1-x0),h/(y1-y0)));
+  exState.vt={k,x:(r.width-(x1-x0)*k)/2-x0*k,y:top+Math.max(0,(h-(y1-y0)*k)/2)-y0*k}; exApplyVT();
+}
+// what the card says while the neighbourhood cannot be drawn
+function exNbNoteText(){
+  if(!exState.nb) return "";
+  const f=exNbFile;
+  if(!f||f.state==="loading") return "Loading the flag neighborhood…";
+  if(f.state==="error") return "The flag neighborhood could not be loaded, so nothing is drawn.";
+  if(f.state==="identity") return "The flag neighborhood file comes from another version of the mapping than this page, so nothing is drawn.";
+  if(!exNbM){ const a=exFlagAnchors().find(x=>String(x.id)===String(exNbAt));
+    return `No flag neighborhood is recorded for ${a?exCodeName(a):"this concept"} in this release, so nothing is drawn.`; }
+  return "";
+}
+// a Mondo label's payload codes by the concept they resolve through (step 2 and 3: their
+// standard concept; step 4: the end of the recorded climb). Step 1 codes and climbs without
+// recorded steps do not pass through a concept as far as the data shows.
+function exNbCodesOf(id){
+  let m=exNbCodes.get(id); if(m) return m;
+  m=new Map(); const n=byId.get(id);
+  for(const c of (n&&n.source_codes)||[]){
+    const a=c.step===2||c.step===3?c.std:c.step===4&&c.path&&c.path.length?c.path[c.path.length-1]:null;
+    if(a==null) continue; let l=m.get(a); if(!l) m.set(a,l=[]); l.push(c); }
+  exNbCodes.set(id,m); return m;
+}
+// The neighbourhood of the open anchor, as tree nodes for the band (after the mock-up's
+// nbModel): the SNOMED structure from each shown label's concepts up to the flagged concept,
+// straight runs folded (hops, via), hung as a tree from the anchor (a concept with two
+// parents under the first; its other Is a edges are cross links), joined to this label's
+// concepts where its codes climb through them; and beneath each labelled concept, the codes
+// of its labels, as this label's flows are drawn.
+function exNbModel(anchor,vis){
+  const F=exNbFile.data, f=F.flags[String(anchor.id)], v=f&&f.labels[exState.id]; if(!v) return null;
+  const t=+anchor.id, DC=(DATA&&DATA.concepts)||{};
+  const code=id=>F.concepts[String(id)]||(DC[String(id)]||[])[1]||String(id);
+  const main=new Map([[t,anchor]]);
+  for(const n of vis) if(n.t==="isa"&&!n.unrec&&n.key.startsWith(anchor.key+"/")) main.set(+n.id,n);
+  const cs=new Map();
+  for(const [c,ms] of Object.entries(f.labelled)) for(const m of ms){ let l=cs.get(m); if(!l) cs.set(m,l=[]); l.push(+c); }
+  const lab=(id,kind,path)=>{ const n=byId.get(id);
+    return {id,kind,path,label:F.mondo[id]||(n&&n.label)||id,count:n?exAll(n).count:null,cs:cs.get(id)||[]}; };
+  const seen=new Set(), U=[];
+  for(const g of v.groups) for(const u of g.u) if(!seen.has(u.id)){ seen.add(u.id); U.push(lab(u.id,"u",u.path)); }
+  const bySize=(a,b)=>(b.count||0)-(a.count||0)||(a.id<b.id?-1:1);
+  U.sort(bySize);
+  const A=(v.agree||[]).map(a=>lab(a.id,"a",a.path)).sort(bySize);
+  const shownU=U.length>EX_FOLD_AT&&!exState.uAll?U.slice(0,EX_FOLD_SHOW):U;
+  const shownA=!exState.ag?[]:A.length>EX_FOLD_AT&&!exState.aAll?A.slice(0,EX_FOLD_SHOW):A;
+  const labs=[...shownU,...shownA];
+  const nodes=new Set(f.nodes), par=c=>(exNbFile.par.get(c)||[]).filter(p=>nodes.has(p));
+  const keep=new Set([t]), stack=labs.flatMap(l=>l.cs);
+  while(stack.length){ const c=stack.pop(); if(keep.has(c)) continue; keep.add(c); for(const p of par(c)) stack.push(p); }
+  const S=new Map(), sg=id=>{ let s=S.get(id); if(!s) S.set(id,s={id,par:new Set(),kids:new Set(),lab:[],hops:1,via:[]}); return s; };
+  sg(t);
+  for(const c of keep) for(const p of par(c)) if(keep.has(p)){ sg(c).par.add(p); sg(p).kids.add(c); }
+  for(const l of labs) for(const c of l.cs) if(S.has(c)) S.get(c).lab.push(l);
+  // a straight run (one parent, one child, no label, not in this label's view) folds away;
+  // the concept below keeps its steps (hops) and their ids (via, upward)
+  for(let again=true;again;){ again=false;
+    for(const n of [...S.values()]) if(n.id!==t&&!n.lab.length&&!main.has(n.id)&&n.par.size===1&&n.kids.size===1){
+      const p=S.get([...n.par][0]), c=S.get([...n.kids][0]);
+      p.kids.delete(n.id); p.kids.add(c.id); c.par.delete(n.id); c.par.add(p.id);
+      c.hops+=n.hops; c.via=[...c.via,n.id,...n.via]; S.delete(n.id); again=true; } }
+  const T=new Map(), roots=[];
+  const mk=(id,parent)=>{ const s=S.get(id), n={t:"g",band:true,gs:true,id,vocab:"SNOMED",code:code(id),key:"nb/"+id,
+      kids:[],lab:s.lab,hops:s.hops,via:s.via,rel:"SNOMED Is a",parent}; T.set(id,n); (parent.band?parent.kids:roots).push(n); return n; };
+  const down=(id,vp)=>{ for(const k of S.get(id).kids){ if(T.has(k)||main.has(k)) continue; down(k,mk(k,vp)); } };
+  down(t,anchor);
+  for(const [id,mn] of main) if(id!==t&&S.has(id)) down(id,mn);
+  const cross=[], ck=new Set();
+  for(const n of T.values()) for(const p of S.get(n.id).par){ const P=T.get(p)||main.get(p);
+    if(P&&P!==n.parent&&!ck.has(n.key+"|"+P.key)){ ck.add(n.key+"|"+P.key); cross.push([n,P]); } }
+  // the codes of each labelled concept's labels (a code two labels share is one box)
+  const placed=new Set(), hide=exState.hideCustom;
+  for(const c of T.values()) for(const l of c.lab) for(const r of exNbCodesOf(l.id).get(c.id)||[]){
+    if(hide&&r.vocab==="?") continue;
+    let cur=c;
+    if(r.step===4) for(const pid of r.path.slice(0,-1).reverse()){ const key=cur.key+"/i"+pid; let nx=cur.kids.find(k=>k.key===key);
+      if(!nx){ nx={t:"isa",band:true,id:pid,vocab:"SNOMED",code:code(pid),key,kids:[],rel:"SNOMED Is a",parent:cur}; cur.kids.push(nx); }
+      cur=nx; }
+    placed.add(r);
+    const key=cur.key+"/s"+(r.id!=null?r.id:r.vocab+":"+r.code), s=cur.kids.find(k=>k.key===key);
+    if(s){ if(!s.labs.includes(l)) s.labs.push(l); continue; }
+    cur.kids.push({t:"src",band:true,id:r.id,vocab:r.vocab,code:String(r.code),n:r.n||0,step:r.step,key,kids:[],parent:cur,
+      rel:r.id===(r.step===4?r.path[0]:r.std)?"same concept":"OMOP Maps to",custom:r.vocab==="?",labs:[l]}); }
+  // flows add up the codes beneath (the Is a structure carries none)
+  (function sum(n){ n.kids.forEach(sum); const fk=n.kids.filter(k=>!k.gs);
+    n.flow=n.t==="src"?n.n:fk.reduce((s,k)=>s+k.flow,0); n.nsrc=n.t==="src"?1:fk.reduce((s,k)=>s+k.nsrc,0);
+    n.kids.sort((a,b)=>(b.gs?1:0)-(a.gs?1:0)||b.flow-a.flow); })({kids:roots,t:"root"});
+  for(const c of T.values()){
+    const srcs=[]; (function w(x){ for(const k of x.kids){ if(k.gs) continue; if(k.t==="src") srcs.push(k); else w(k); } })(c);
+    c.to=new Map(); for(const s of srcs) for(const l of s.labs) c.to.set(l.id,(c.to.get(l.id)||0)+s.n);
+    for(const l of c.lab){ const mine=srcs.filter(s=>s.labs.includes(l)).sort((a,b)=>b.n-a.n), tot=mine.reduce((s,x)=>s+x.n,0);
+      let k=0, cv=0; while(k<mine.length&&k<EX_BAND_PICK&&(cv<EX_COVER*tot||k<1)){ cv+=mine[k].n; k++; }
+      for(const x of mine.slice(0,k)) for(let p=x;p&&p.band&&!p.gs;p=p.parent) p.hot=true; } }
+  // each label: its diagnoses that do not pass through a concept drawn here (a sum of cells)
+  for(const l of labs){ const n=byId.get(l.id);
+    l.notDrawn=((n&&n.source_codes)||[]).filter(c=>!placed.has(c)).reduce((s,c)=>s+(c.n||0),0); }
+  return {F,f:v,t,anchor,level:anchor.flag.level,roots,cross,T,U,A,shownU,shownA,labs,
+    moreU:U.length-shownU.length,moreA:exState.ag?A.length-shownA.length:0};
+}
+// A band box's children as drawn (the mock-up's bandKids): the SNOMED structure always; of the
+// codes, the largest few and a "+ N more" box, or all of them once opened.
+function exBandKids(n){
+  if(n.t==="src"||n.t==="more") return [];
+  if(!(n.gs||n.hot||exState.expanded.has(n.key))) return [];
+  const st=n.kids.filter(k=>k.gs), fk=n.kids.filter(k=>!k.gs);
+  if(exState.showAll.has(n.key)) return [...st,...fk];
+  const shown=fk.filter(k=>k.hot), hid=fk.filter(k=>!k.hot);
+  if(!hid.length) return [...st,...shown];
+  if(!shown.length&&!n.gs) return [...st,...fk];
+  return [...st,...shown,{t:"more",band:true,key:n.key+"/more",parent:n,hidden:hid,kids:[],
+    flow:hid.reduce((s,k)=>s+k.flow,0),nsrc:hid.reduce((s,k)=>s+k.nsrc,0),
+    allSrc:hid.every(k=>k.t==="src"),rel:exRelName(hid[0].rel)}];
+}
+// The band: below this label's rows, in the same columns. Returns the next row.
+function exNbBand(root,vis,row){
+  exNbM=null;
+  if(!exState.nb||!exNbFile||exNbFile.state!=="ok") return row;
+  const anchor=vis.find(n=>n.t==="anchor"&&String(n.id)===String(exNbAt)); if(!anchor) return row;
+  const M=exNbModel(anchor,vis); if(!M) return row;
+  exNbM=M; row+=1.5;
+  for(const r of M.roots){ r._vp=r.parent; r.vdepth=r.parent.vdepth+1; r._hops=r.hops;
+    (function place(n){ n._k=exBandKids(n); vis.push(n);
+      for(const k of n._k){ k._vp=n; k.vdepth=n.vdepth+1; k._hops=k.gs?k.hops:1; }
+      if(!n._k.length) n.row=row++; else { n._k.forEach(place); n.row=(n._k[0].row+n._k[n._k.length-1].row)/2; } })(r); }
+  return row;
+}
+// What a band selection lights besides its route: the labels its diagnoses go to; a Mondo
+// label lights its concepts and what feeds them.
+function exNbLit(sel,hl){
+  const M=exNbM; if(!M) return;
+  const feed=n=>{ hl.add(n.key); (n._k||[]).forEach(feed); };
+  if(sel.t==="nblab"){ for(const c of sel.nb.cs){ const C=M.T.get(c); if(C) feed(C); } return; }
+  if(!sel.band) return;
+  for(let p=sel;p&&p.band;p=p.parent) if(p.gs&&p.lab.length){
+    for(const l of sel.t==="src"?sel.labs:p.lab) hl.add("nbl/"+l.id); return; }
+}
+// The Mondo side (after the mock-up's nbPlace): one Mondo hierarchy, its root at the far
+// right and deeper labels further left; this label, the labels behind the flag (⚑) and the
+// agreeing labels (✓) at their true depths, the labels that connect them in between
+// (straight runs folded into "via"). This label's box moves to its place (L.rootX).
+// Returns {under, over, w, h}; under: Mondo same_as, Mondo is_a and the cross links.
+function exNbDraw(L){
+  const M=exNbM; if(!M) return null;
+  const {X,maxD,root,xOf,vis}=L, LX=X[maxD+1], labs=M.labs, node=byId.get(exState.id), me=exState.id;
+  const relOn=exState.rel, ew=L.ew, dim=L.dim, hl=L.hl, sel=L.sel;
+  for(const l of labs){ const ys=l.cs.map(c=>M.T.get(c)).filter(n=>n&&n.y!=null).map(n=>n.y); l.y=ys.length?Math.min(...ys):root.y+60; }
+  const ord=[...labs].sort((a,b)=>a.y-b.y); let last=root.y+30;
+  for(const l of ord){ if(l.y<last+40) l.y=last+40; last=l.y; }
+  const N=new Map(), nd=id=>{ let n=N.get(id);
+    if(!n) N.set(id,n={id,label:M.F.mondo[id]||(byId.get(id)||{}).label||id,par:new Set(),kids:new Set(),via:[]}); return n; };
+  const chain=ids=>{ for(let i=1;i<ids.length;i++){ const p=nd(ids[i-1]), c=nd(ids[i]); p.kids.add(c.id); c.par.add(p.id); } };
+  nd(me);
+  const shownIds=new Set(M.shownU.map(u=>u.id)), agreeIds=new Set(M.shownA.map(a=>a.id));
+  if(M.shownU.length){
+    if(M.f.top) nd(M.f.top);
+    for(const g of M.f.groups){ const us=g.u.filter(u=>shownIds.has(u.id)); if(!us.length) continue;
+      nd(g.lca).lca=true;
+      if(M.f.top&&g.toppath.length) chain([M.f.top,...g.toppath]);
+      chain([g.lca,...g.lpath]);
+      // an empty path: the label behind the flag is itself the shared ancestor
+      for(const u of us) chain(u.path.length||u.id===g.lca?[g.lca,...u.path]:[g.lca,u.id]); } }
+  for(const a of M.shownA) chain([me,...a.path]);
+  const isLab=id=>id===me||shownIds.has(id)||agreeIds.has(id);
+  for(let again=true;again;){ again=false;
+    for(const n of [...N.values()]) if(!isLab(n.id)&&!n.lca&&n.par.size===1&&n.kids.size===1){
+      const p=N.get([...n.par][0]), c=N.get([...n.kids][0]);
+      p.kids.delete(n.id); p.kids.add(c.id); c.par.delete(n.id); c.par.add(p.id); c.via=[...n.via,n.label,...c.via]; N.delete(n.id); again=true; } }
+  const D=new Map(), dep=n=>{ if(D.has(n.id)) return D.get(n.id); D.set(n.id,0);
+    const v=n.par.size?1+Math.max(...[...n.par].map(p=>dep(N.get(p)))):0; D.set(n.id,v); return v; };
+  for(const n of N.values()) dep(n);
+  const maxDep=Math.max(0,...D.values()), CW=EX_W.label+64, MW=196;
+  const mxOf=n=>LX+(maxDep-D.get(n.id))*CW, mw=n=>isLab(n.id)?EX_W.label:MW;
+  const keyOf=id=>id===me?"label":isLab(id)?"nbl/"+id:"nbm/"+id;
+  const labOf=new Map(labs.map(l=>[l.id,l]));
+  // rows: labels level with their concepts (this label stays where its flows end); the
+  // others centred on their children; nothing closer than 40px in a column (50 by this label)
+  for(const n of N.values()) n.y=n.id===me?root.y:labOf.has(n.id)?labOf.get(n.id).y:null;
+  for(let d=maxDep;d>=0;d--){ const here=[...N.values()].filter(n=>D.get(n.id)===d);
+    for(const n of here) if(n.y==null){ const ys=[...n.kids].map(k=>N.get(k).y).filter(v=>v!=null); n.y=ys.length?(Math.min(...ys)+Math.max(...ys))/2:root.y; }
+    here.sort((a,b)=>a.y-b.y);
+    for(let i=1;i<here.length;i++){ const g=here[i].id===me||here[i-1].id===me?50:40;
+      if(here[i].y<here[i-1].y+g){ if(here[i].id===me) here[i-1].y=here[i].y-g; else here[i].y=here[i-1].y+g; } } }
+  for(const l of labs){ const n=N.get(l.id); if(n) l.y=n.y; }
+  L.rootX=mxOf(N.get(me));
+  // "+ N more" below the lowest box of the Mondo side, in its leftmost column
+  let stubY=Math.max(root.y+30,...[...N.values()].map(n=>n.y))+48; const stubs=[];
+  if(M.moreU){ stubs.push({k:"u",y:stubY,txt:`+ ${M.moreU} more labels behind the flag · show`}); stubY+=40; }
+  if(M.moreA){ stubs.push({k:"a",y:stubY,txt:`+ ${M.moreA} more agreeing labels · show`}); stubY+=40; }
+  for(const n of N.values()) L.byKey.set(keyOf(n.id),n.id===me?root:labOf.has(n.id)?{t:"nblab",key:keyOf(n.id),kids:[],parent:null,nb:labOf.get(n.id)}
+    :{t:"nbmondo",key:keyOf(n.id),kids:[],parent:null,m:n});
+  for(const s of stubs) L.byKey.set("nbmore/"+s.k,{t:"nbmore",key:"nbmore/"+s.k,kids:[],parent:null,k:s.k});
+  const lit=(...ks)=>!sel||ks.every(k=>hl.has(k));
+  const head=(x,y,dir,sz,c)=>`<polygon points="${x},${y} ${x-dir*sz},${y-sz*.72} ${x-dir*sz},${y+sz*.72}" fill="${c}"/>`;
+  const curve=(x1,y1,x2,y2)=>{ const m=(x1+x2)/2; return `M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}`; };
+  const ISA="var(--cat-used-branch)", SAME="var(--accent)", MONDO="var(--axis-mondo)";
+  let E="", B="";
+  // SNOMED Is a cross links: a concept's other parents (faint, no diagnoses)
+  for(const [n,P] of M.cross){ if(n.y==null||P.y==null||!vis.includes(P)) continue;
+    const x1=xOf(n)+exNodeW(n), y1=n.y-6, x2=xOf(P), y2=P.y-6;
+    E+=`<g class="ex-e ghost${dim(n.key)}" data-rel="SNOMED Is a" data-k="${esc(n.key)}" data-p="${esc(P.key)}" data-cross="1">`+
+      `<path class="ed" d="${curve(x1,y1,x2-8,y2)}" stroke="${ISA}" stroke-width="1.2"><title>${esc(`SNOMED Is a (another parent): no diagnoses reach ${node.label} this way`)}</title></path>${head(x2,y2,1,8,ISA)}</g>`; }
+  // Mondo same_as, from each label to its concepts, into the lower part of the box; a concept
+  // with codes beneath carries their diagnoses on to the label
+  for(const l of labs) for(const c of l.cs){ const C=M.T.get(c); if(!C||C.y==null) continue;
+    const flow=C.to.get(l.id)||0, lk="nbl/"+l.id, x1=mxOf(N.get(l.id)), y1=l.y, x2=xOf(C)+exNodeW(C), y2=C.y+6;
+    const w=flow>0?ew(flow):1.2, sz=7+1.15*w;
+    E+=`<g class="ex-e${flow?"":" faint"}${lit(lk,C.key)?"":" dim"}" data-rel="Mondo same_as" data-k="${esc(C.key)}" data-p="${esc(lk)}" data-f="${flow}">`+
+      `<path class="ed" d="${curve(x1,y1,x2+sz*.9,y2)}" stroke="${SAME}" stroke-width="${w}"><title>${esc(`Mondo same_as${flow?`: ${fmt(flow)} diagnoses reach ${l.label} this way`:""}`)}</title></path>${head(x2,y2,-1,sz,SAME)}`+
+      (relOn?`<text class="rl" x="${x1-8}" y="${y1-5}" text-anchor="end" style="fill:${SAME}">Mondo same_as</text>`:"")+`</g>`; }
+  // Mondo is_a, child to parent (head at the parent)
+  for(const n of N.values()) for(const k of n.kids){ const c=N.get(k), ck2=keyOf(c.id), pk=keyOf(n.id);
+    const x1=mxOf(c)+mw(c), y1=c.y, x2=mxOf(n), y2=n.id===me?n.y+10:n.y;
+    E+=`<g class="ex-e${lit(ck2,pk)?"":" dim"}" data-rel="Mondo is_a" data-k="${esc(ck2)}" data-p="${esc(pk)}">`+
+      `<path class="ed" d="${curve(x1,y1,x2-8,y2)}" stroke="${MONDO}" stroke-width="1.3" opacity=".85"><title>Mondo is_a</title></path>${head(x2,y2,1,8,MONDO)}`+
+      (relOn?`<text class="rl" x="${(x1+x2)/2}" y="${(y1+y2)/2-5}" text-anchor="middle" style="fill:${MONDO}">Mondo is_a</text>`:"")+`</g>`; }
+  // the labels: ⚑ and an orange stripe behind the flag, ✓ and a green stripe agreeing
+  const op=M.level==="near"?.55:1;
+  for(const l of labs){ const n=N.get(l.id), x0=mxOf(n), y0=l.y-16, w=EX_W.label, u=l.kind==="u", k="nbl/"+l.id;
+    const col=u?"var(--flag-declared)":"var(--ok)", o=u?op:1;
+    const via=l.path.slice(0,-1).map(p=>M.F.mondo[p]||p);
+    const sub=u?`${l.id} · Mondo files it elsewhere`:`${l.id} · under ${node.label}${via.length?` via ${via.join(" › ")}`:""}`;
+    const cntT=l.count!=null?exCnt(l.count):"";
+    B+=`<g class="nd${dim(k)}" data-k="${esc(k)}" data-t="nblab" data-kind="${l.kind}" data-f="${l.count??""}" tabindex="0" role="button" `+
+      `aria-label="${esc(`${l.label}, ${u?"behind the flag":"agreeing label"}${cntT?`, ${cntT} diagnoses`:""}`)}">`+
+      `<rect class="bx mo" x="${x0}" y="${y0}" width="${w}" height="32" rx="6"/>`+
+      `<rect class="stripe" x="${x0+1}" y="${y0+4}" width="3" height="24" rx="1.5" fill="${col}" opacity="${o}"/>`+
+      `<text x="${x0+10}" y="${y0+14}" class="flagt" style="fill:${col};opacity:${o}">${u?"⚑":"✓"}</text>`+
+      `<text x="${x0+24}" y="${y0+14}" class="ml">${esc(clip(l.label,Math.floor((w-84)/6.4)))}</text>`+
+      (cntT?`<text x="${x0+w-8}" y="${y0+14}" class="cnt" text-anchor="end">${cntT}</text>`:"")+
+      `<text x="${x0+24}" y="${y0+27}" class="sub">${esc(clip(sub,Math.floor((w-32)/5.5)))}</text></g>`; }
+  // the Mondo labels that connect them
+  for(const n of N.values()){ if(isLab(n.id)) continue; const x0=mxOf(n), y0=n.y-16, k=keyOf(n.id);
+    const sub=(n.lca?"shared ancestor":n.id)+(n.via.length?` · via ${n.via.join(" › ")}`:"");
+    B+=`<g class="nd${dim(k)}" data-k="${esc(k)}" data-t="nbmondo" tabindex="0" role="button" aria-label="${esc(`${n.label}, Mondo ${n.lca?"shared ancestor":"label"}`)}">`+
+      `<rect class="bx mo via" x="${x0}" y="${y0}" width="${MW}" height="32" rx="6"/>`+
+      `<text x="${x0+10}" y="${y0+14}" class="ml"${n.lca?"":` style="font-weight:400"`}>${esc(clip(n.label,Math.floor((MW-20)/6.3)))}</text>`+
+      `<text x="${x0+10}" y="${y0+27}" class="sub">${esc(clip(sub,Math.floor((MW-20)/5.5)))}</text></g>`; }
+  let sw=EX_W.label;
+  for(const s of stubs){ const w=Math.max(EX_W.label,Math.ceil(s.txt.length*6.1)+24); sw=Math.max(sw,w);
+    B+=`<g class="nd${sel?" dim":""}" data-k="nbmore/${s.k}" data-t="nbmore" tabindex="0" role="button" aria-label="${esc(s.txt)}">`+
+      `<rect class="bx more" x="${LX}" y="${s.y-14}" width="${w}" height="28" rx="6"/><text x="${LX+10}" y="${s.y+4}" class="sub" style="font-size:11.5px">${esc(s.txt)}</text></g>`; }
+  // the extent, and the box the view zooms to: the flagged concept, the band, the Mondo side
+  const band=vis.filter(n=>n.band), ys=[...N.values()].map(n=>n.y).concat(stubs.map(s=>s.y),band.map(n=>n.y),[M.anchor.y]);
+  const right=Math.max(LX+maxDep*CW+EX_W.label,LX+sw)+40, bottom=Math.max(...ys)+50, top=Math.min(...ys)-50;
+  M.box=[Math.min(xOf(M.anchor),...band.map(xOf))-20,top,right,bottom];
+  return {under:E,over:B,w:right,h:bottom};
+}
+// The card for the neighbourhood's boxes: a band box traces to its own label.
+function exNbCard(n){
+  const M=exNbM, node=byId.get(exState.id), tc=exCodeName(M.anchor);
+  const mon=(id,label)=>`<span class="hop"><a href="https://monarchinitiative.org/${esc(id)}" target="_blank" rel="noopener">${esc(id)}</a> ${esc(label)}</span>`;
+  const names=ls=>ls.map(l=>esc(l.label)).join(", ");
+  if(n.t==="nblab"){ const l=n.nb, u=l.kind==="u", via=l.path.slice(0,-1).map(p=>esc(M.F.mondo[p]||p));
+    return `<h3>${esc(l.label)}</h3><p>${mon(l.id,"")}${l.count!=null?` ${exCnt(l.count)} diagnoses under this label.`:""}`+
+      (l.notDrawn?` ${fmt(l.notDrawn)} diagnoses reach it by routes not drawn here (source codes Mondo lists for it directly, climbs whose steps are not recorded, and concepts outside this neighborhood).`:"")+`</p>`+
+      `<p>${u?`SNOMED files its concept beneath ${esc(tc)}, which ${esc(node.label)} maps to; Mondo files it elsewhere (its Mondo path is on the right). One of the ${fmt(M.U.length)} labels behind the ⚑.`
+        :`Mondo files it under ${esc(node.label)}${via.length?` (via ${via.join(" › ")})`:""}, and SNOMED files its concept beneath ${esc(tc)} too: the two agree.`}</p>`; }
+  if(n.t==="nbmondo"){ const m=n.m;
+    return `<h3>${esc(m.label)}</h3><p>${mon(m.id,"")} ${m.lca?`A shared ancestor: the nearest Mondo label ${esc(node.label)} shares with some of the labels behind the flag.`:"A Mondo label on the way between them."}${m.via.length?` Via ${m.via.map(esc).join(" › ")}.`:""}</p>`; }
+  const parts=[]; let ls=[], top=null;
+  for(let p=n;p;p=p.parent){
+    if(!p.band){ top=p; break; }
+    if(p.gs&&p.lab.length){ parts.push(exHop(p)); ls=n.t==="src"?n.labs:p.lab; break; }
+    parts.push(exHop(p)+exChip(p.gs?"SNOMED Is a":p.rel));
+    if(p.gs) for(const v of p.via) parts.push(exHop({id:v,vocab:"SNOMED",code:M.F.concepts[String(v)]||String(v)})+exChip("SNOMED Is a"));
+  }
+  if(ls.length) parts.push(exChip("Mondo same_as")+ls.map(l=>mon(l.id,l.label)).join(", "));
+  else if(top) parts.push(exHop(top));
+  const to=ls.length>1?"those labels":"that label";
+  let what;
+  if(n.t==="src") what=`A source code as recorded: ${exCnt(n.n)} diagnoses, which go to ${names(ls)}, not to ${esc(node.label)}.`;
+  else if(n.gs&&n.lab.length) what=`Mondo maps ${names(n.lab)} to this concept, which SNOMED files beneath ${esc(tc)}. `+
+    (n.flow?`${fmt(n.flow)} diagnoses reach ${to} through it.`:`No diagnoses in All of Us reach ${to} through it.`)+` None reach ${esc(node.label)} this way.`;
+  else if(n.gs) what=`A SNOMED step between concepts other Mondo labels map to and ${esc(tc)}. No diagnoses reach ${esc(node.label)} this way.`;
+  else what=`${fmt(n.nsrc)} source code${n.nsrc>1?"s reach":" reaches"} ${names(ls)} through this concept: ${fmt(n.flow)} diagnoses, none of them to ${esc(node.label)}.`;
+  const step=n.t==="src"?EX_STEP[n.step]||"":"";
+  return `<h3>${esc(exCodeName(n))}</h3><span>${what}</span>${step?` <span class="mut">${step}</span>`:""}<div class="chain">${parts.join(" ")}</div>`;
+}
 // Rows and columns. A straight run of SNOMED parents (one child each, no code entering) folds
 // into one edge: the drawn box carries _hops, the steps it stands for.
 function exLayout(root){
@@ -1931,16 +2296,19 @@ function exRootCount(){
 }
 function exDraw(){
   const node=byId.get(exState.id), root=exRoot, L=exLayout(root), {vis,X,maxD}=L;
-  const nb=exNbDraw(L), xOf=L.xOf, relOn=exState.rel;
   exLast=L;
   const hOf=n=>{ if(n===root) return 56; const k=(n.t==="more"?2:1+!!exSub(n))+!!(n.t==="anchor"&&n.flag); return k===1?24:k===2?34:44; };
   const STD=new Set(); for(const n of exNodes.values()) if(n.t==="isa"||n.t==="anchor") STD.add(n.id);
-  const maxFlow=Math.max(1,...vis.filter(n=>n!==root).map(n=>n.flow));
+  const maxFlow=Math.max(1,...vis.filter(n=>n!==root).map(n=>n.flow||0));
   const ew=f=>+(1.4+9*Math.sqrt(f/maxFlow)).toFixed(2);
-  // the selection lights its route to the label and what feeds it
-  const sel=exFind(exState.sel), hl=new Set();
-  if(sel){ for(let p=sel;p;p=p.parent) hl.add(p.key); (function d(n){ hl.add(n.key); (n._k||[]).forEach(d); })(sel); }
+  // the selection lights its route to the label and what feeds it; in the neighbourhood, its
+  // route to its own label (exNbLit)
+  const sel=exFind(exState.sel), hl=new Set(), band=!!sel&&(!!sel.band||exBandKey(sel.key));
+  if(sel){ for(let p=sel;p&&(!band||p.band);p=p.parent) hl.add(p.key); (function d(n){ hl.add(n.key); (n._k||[]).forEach(d); })(sel);
+    if(band) exNbLit(sel,hl); }
   const dim=k=>sel&&!hl.has(k)?" dim":"";
+  Object.assign(L,{ew,dim,hl,sel});
+  const nb=exNbDraw(L), xOf=L.xOf, relOn=exState.rel;
   let s="";
   const hdr=c=>c===0?"SOURCE CODE (as recorded)":c===maxD+1?(root.hpo?"HPO PHENOTYPE":"MONDO LABEL")
     :vis.some(n=>n.col===c&&n.t==="anchor")?(root.hpo?"CONCEPT HPO MAPS TO":"CONCEPT MONDO MAPS TO"):"SNOMED CONCEPT";
@@ -1951,6 +2319,13 @@ function exDraw(){
   // is at the code or concept. Width follows diagnoses; the head grows with it.
   const head=(x,y,dir,sz,c)=>`<polygon points="${x},${y} ${x-dir*sz},${y-sz*.72} ${x-dir*sz},${y+sz*.72}" fill="${c}"/>`;
   for(const n of vis){ if(n===root) continue; const p=n._vp, rel=n.rel, [c,da]=EX_REL[rel]||["var(--muted)",""];
+    if(n.gs){   // the neighbourhood's SNOMED structure: faint, into the upper part of boxes, no count
+      const x1=xOf(n)+exNodeW(n), y1=n.y-6, x2=xOf(p), y2=p.y-(p.t==="anchor"?0:6), m=(x1+x2)/2, steps=n._hops>1?` · ${n._hops} steps`:"";
+      s+=`<g class="ex-e ghost${dim(n.key)}" data-rel="SNOMED Is a" data-k="${esc(n.key)}" data-p="${esc(p.key)}">`+
+        `<path class="ed" d="M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2-8} ${y2}" stroke="${c}" stroke-width="1.3"><title>${esc(`SNOMED Is a${n._hops>1?`, ${n._hops} steps`:""}: no diagnoses reach ${node.label} this way`)}</title></path>`+
+        head(x2,y2,1,8,c)+
+        (relOn||steps?`<text class="rl" x="${m}" y="${(y1+y2)/2-5}" text-anchor="middle" style="fill:${c}">${esc((relOn?"SNOMED Is a":"Is a")+steps)}</text>`:"")+`</g>`;
+      continue; }
     const w=ew(n.flow), sz=7+1.15*w, back=exBack(rel);
     const x1=xOf(n)+exNodeW(n), y1=n.y, x2=xOf(p), y2=p.y;
     const xa=x1+(back?sz*.9:0), xb=x2-(back?0:sz*.9), mx=(xa+xb)/2;
@@ -1966,8 +2341,8 @@ function exDraw(){
   for(const n of vis){
     const x0=xOf(n), w=n===root?EX_W.label:exNodeW(n), h=hOf(n), y0=n.y-h/2;
     const closed=n.t!=="src"&&n.t!=="more"&&n!==root&&n.kids.length&&!n._k.length;
-    const cls=n===root?"label"+(root.hpo?" hpo":""):n.t==="more"?"more":closed?"closed":n.t==="anchor"?"anchor":"";
-    let body="", aria;
+    const cls=n===root?"label"+(root.hpo?" hpo":""):n.t==="more"?"more":n.gs?"ghost":closed?"closed":n.t==="anchor"?"anchor":"";
+    let body="", aria, flg="";
     if(n===root){ const cntT=exRootCount(); aria=`${node.label}, ${cntT} diagnoses`;
       body=`<text x="${x0+12}" y="${y0+23}" class="ttl big">${esc(clip(node.label,22))}</text>`+
         `<text x="${x0+12}" y="${y0+43}" class="cnt" style="font-size:12px">${esc(node.id)} · ${cntT}</text>`; }
@@ -1977,15 +2352,18 @@ function exDraw(){
     else { const sub=exSub(n), name=exCodeName(n), one=h===24; aria=`${name}, ${fmt(n.flow)} diagnoses`;
       const ty=one?n.y+4:y0+15;
       body=`<text x="${x0+12}" y="${ty}" class="code">${esc(clip(name,Math.floor((w-54)/6.9)))}</text>`+
-        `<text x="${x0+w-8}" y="${ty}" class="cnt" text-anchor="end">${exCnt(n.flow)}</text>`+
+        `<text x="${x0+w-8}" y="${ty}" class="cnt" text-anchor="end">${n.gs&&!n.flow?"":exCnt(n.flow)}</text>`+
         (sub?`<text x="${x0+10}" y="${y0+28}" class="sub">${esc(clip(sub,Math.floor((w-16)/5.6)))}</text>`:"");
-      if(n.t==="anchor"&&n.flag){ const fy=sub?y0+40:y0+28;
-        body+=`<g class="flg" data-id="${esc(String(n.id))}"><rect x="${x0+4}" y="${fy-11}" width="${w-8}" height="14" fill="transparent"/>`+
-          `<text x="${x0+12}" y="${fy}" class="flagt" style="fill:var(--flag-declared);opacity:${n.flag.level==="near"?.55:1}" text-decoration="underline">⚑ ${fmt(n.flag.n)} filed elsewhere · ${exState.nb?"hide":"show"}</text></g>`; }
-      if(n.t==="isa"||n.t==="anchor"||(n.t==="src"&&(n.rel==="same concept"||STD.has(n.id))))
+      // the ⚑ line: its own control (Enter / Space), drawn over the box
+      if(n.t==="anchor"&&n.flag){ const fy=sub?y0+40:y0+28, on=exState.nb&&String(exNbAt)===String(n.id);
+        flg=`<g class="flg${dim(n.key)}" data-id="${esc(String(n.id))}" tabindex="0" role="button" aria-pressed="${on}" `+
+          `aria-label="${esc(`${on?"Hide":"Show"} the flag neighborhood: ${fmt(n.flag.n)} Mondo labels filed elsewhere`)}">`+
+          `<rect x="${x0+4}" y="${fy-11}" width="${w-8}" height="14" fill="transparent"/>`+
+          `<text x="${x0+12}" y="${fy}" class="flagt" style="fill:var(--flag-declared);opacity:${n.flag.level==="near"?.55:1}" text-decoration="underline">⚑ ${fmt(n.flag.n)} filed elsewhere · ${on?"hide":"show"}</text></g>`; }
+      if(n.t==="isa"||n.t==="anchor"||n.t==="g"||(n.t==="src"&&(n.rel==="same concept"||STD.has(n.id))))
         body+=`<g class="std"><title>OHDSI standard concept</title><circle cx="${x0}" cy="${y0}" r="6.5"/><text x="${x0}" y="${y0+3}" text-anchor="middle">S</text></g>`; }
     s+=`<g class="nd${dim(n.key)}" data-k="${esc(n.key)}" data-t="${n.t}" data-f="${n.flow}"${n.t==="more"&&n.allSrc?' data-src="1"':""} tabindex="0" role="button" aria-label="${esc(aria)}">`+
-      `<rect class="bx ${cls}" x="${x0}" y="${y0}" width="${w}" height="${h}" rx="6"/>${body}</g>`;
+      `<rect class="bx ${cls}" x="${x0}" y="${y0}" width="${w}" height="${h}" rx="6"/>${body}</g>${flg}`;
   }
   if(nb&&nb.over) s+=nb.over;
   const W=Math.max(L.width,nb&&nb.w||0), H=Math.max(L.height,nb&&nb.h||0);
@@ -1997,9 +2375,11 @@ function exDraw(){
   exKeep=null;
   // a box that had keyboard focus keeps it across the redraw
   const ae=document.activeElement, fk=ae&&ae.closest&&ae.closest("#ex-vp .nd")?ae.dataset.k:null;
+  const ff=ae&&ae.closest&&ae.closest("#ex-vp .flg")?ae.dataset.id:null;
   $("#ex-vp").innerHTML=s;
   $("#ex-svg").setAttribute("aria-label",`How source codes reach ${node.label}`);
   if(fk){ const g=$(`#ex-vp .nd[data-k="${CSS.escape(fk)}"]`); if(g) g.focus({preventScroll:true}); }
+  if(ff){ const g=$(`#ex-vp .flg[data-id="${CSS.escape(ff)}"]`); if(g) g.focus({preventScroll:true}); }
   exNames(vis);
 }
 // ICD-10-CM, ICD-9-CM and HCPCS names, live from NIH Clinical Tables, for the boxes drawn:
@@ -2032,6 +2412,7 @@ function exNameRedraw(){
 // was on screen); any other box toggles the selection.
 function exClick(key){
   const n=exFind(key); if(!n) return;
+  if(n.t==="nbmore"){ if(n.k==="u") exState.uAll=true; else exState.aAll=true; exDraw(); exCard(); exApplyVT(); return; }
   if(n.t==="more"){ exState.showAll.add(n.parent.key); exState.sel=n.parent.key; exKeep={key:n.parent.key,at:exPos.get(n.parent.key)}; }
   else if(n.t!=="src"&&n.t!=="label"&&n.kids.length&&!(n._k||[]).length){
     exState.expanded.add(n.key); exState.showAll.add(n.key); exState.sel=n.key; exKeep={key,at:exPos.get(key)}; }
@@ -2056,19 +2437,24 @@ function exChip(rel,extra=""){ const c=(EX_REL[rel]||["var(--muted)"])[0], t=esc
 // The card: only while something is selected. It spells out the chain to the label, every
 // step of a folded run included.
 function exCard(){
-  const card=$("#ex-card"), n=exFind(exState.sel); card.hidden=!n;
-  if(!n){ card.innerHTML=""; return; }
+  const card=$("#ex-card"), n=exFind(exState.sel), note=exNbNoteText(); card.hidden=!n&&!note;
+  if(!n){ card.innerHTML=note?`<p>${esc(note)}</p>`:""; return; }
+  const tail=note?`<p class="mut">${esc(note)}</p>`:"";
   const node=byId.get(exState.id), x=`<button type="button" class="ex-x" id="ex-card-x" aria-label="Clear the selection">×</button>`;
-  if(n.t==="label"){ card.innerHTML=x+`<h3>${esc(node.label)}</h3><p>${exHop(n)}</p><p>${exRootCount()} diagnoses. Everything to the left feeds this count.</p>`; return; }
+  if(n.t==="label"){ card.innerHTML=x+`<h3>${esc(node.label)}</h3><p>${exHop(n)}</p><p>${exRootCount()} diagnoses. Everything to the left feeds this count.</p>`+tail; return; }
+  if(exNbM&&(n.band||exBandKey(n.key))){ card.innerHTML=x+exNbCard(n)+tail; return; }
   const parts=[]; for(let p=n;p.parent;p=p.parent) parts.push(exHop(p)+exChip(p.rel,p.unrec?" · steps not recorded":""));
   parts.push(exHop(exRoot));
   const what=n.t==="src"?`A source code as recorded: ${exCnt(n.n)} diagnoses.`
     :`${fmt(n.nsrc)} source code${n.nsrc>1?"s reach":" reaches"} the label through this concept: ${fmt(n.flow)} diagnoses.`;
   const unrec=n.unrec||(n.parent&&n.parent.unrec);
   const step=(n.t==="src"?EX_STEP[n.step]||"":"")+(unrec?(n.t==="src"?" ":"")+EX_UNREC:"");
-  const flag=n.t==="anchor"&&n.flag?`<p><span style="color:var(--flag-declared);opacity:${n.flag.level==="near"?.55:1}">⚑</span> SNOMED files ${fmt(n.flag.n)} Mondo labels beneath this concept that Mondo files elsewhere.</p>`:"";
+  // the test's count can exceed the labels the file lists (said once, here)
+  const M=exNbM&&String(exNbM.anchor.id)===String(n.id)?exNbM:null;
+  const fewer=M&&M.U.length<M.f.n?` ${fmt(M.f.n)} labels behind the flag; ${fmt(M.U.length)} of them have a concept Mondo maps to in this release and are drawn.`:"";
+  const flag=n.t==="anchor"&&n.flag?`<p><span style="color:var(--flag-declared);opacity:${n.flag.level==="near"?.55:1}">⚑</span> SNOMED files ${fmt(n.flag.n)} Mondo labels beneath this concept that Mondo files elsewhere.${fewer}</p>`:"";
   card.innerHTML=x+`<h3>${esc(exCodeName(n))}</h3><span>${what}</span>${step?` <span class="mut">${step}</span>`:""}
-    <div class="chain">${parts.join(" ")}</div>${flag}`;
+    <div class="chain">${parts.join(" ")}</div>${flag}${tail}`;
 }
 function exSelect(key){ exState.sel=key; exDraw(); exCard(); exApplyVT(); }
 function exApplyVT(){ const v=exState.vt;
@@ -2127,11 +2513,12 @@ addEventListener("keydown",e=>{
     if(exMoved){ exState.vt.x=drag.vx+dx; exState.vt.y=drag.vy+dy; exApplyVT(); } });
   st.addEventListener("pointerup",end); st.addEventListener("pointercancel",end);
   svg.addEventListener("click",e=>{ if(exMoved) return;
-    if(e.target.closest(".flg")){ exToggleNeighbourhood(); return; }
+    const fl=e.target.closest(".flg"); if(fl){ exToggleNeighbourhood(fl.dataset.id); return; }
     const box=e.target.closest(".nd");
     if(box) exClick(box.dataset.k); else if(exState.sel) exSelect(null); });
-  svg.addEventListener("keydown",e=>{ const box=e.target.closest(".nd");
-    if(box&&(e.key==="Enter"||e.key===" ")){ e.preventDefault(); exClick(box.dataset.k); } });
+  svg.addEventListener("keydown",e=>{ if(e.key!=="Enter"&&e.key!==" ") return;
+    const fl=e.target.closest(".flg"); if(fl){ e.preventDefault(); exToggleNeighbourhood(fl.dataset.id); return; }
+    const box=e.target.closest(".nd"); if(box){ e.preventDefault(); exClick(box.dataset.k); } });
   $("#ex-card").addEventListener("click",e=>{ if(e.target.closest("#ex-card-x")) exSelect(null); });
   const mid=()=>[st.clientWidth/2,st.clientHeight/2];
   $("#ex-zin").onclick=()=>exZoomAt(1.3,...mid());
@@ -2143,6 +2530,8 @@ addEventListener("keydown",e=>{
   $("#ex-custom").onclick=()=>{ exState.hideCustom=!exState.hideCustom; exHidden=exApplyHide(exRoot);
     exState.sel=null; exSummary(); exHeader(); exButtons(); exDraw(); exCard(); exFit("open"); };
   $("#ex-nb").onclick=()=>exToggleNeighbourhood();
+  $("#ex-hflag").onclick=()=>exToggleNeighbourhood();
+  $("#ex-ag").onclick=()=>{ exState.ag=!exState.ag; exState.aAll=false; if(exBandKey(exState.sel)) exState.sel=null; exNbZoom=true; exNbRender(); };
   $("#ex-rel").onclick=()=>{ exState.rel=!exState.rel; exButtons(); exDraw(); exApplyVT(); };
 })();
 // The ⚑ in the drawer (header and code list): one colour, fainter at level "near".
