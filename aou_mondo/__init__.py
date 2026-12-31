@@ -20,7 +20,8 @@ What lives here (pure Python, flat layout, shippable on Spark `--py-files`):
   * `review`       the link-review queue: term flags, link impact, its tripwire.
   * `sssom`        the release mapping as SSSOM files: climb chains, rows, metadata.
   * `flag_neighbourhood` the SNOMED concepts beneath each flagged concept (labelled ones,
-                   the paths between, Is a edges): the provenance view's flag view.
+                   the paths between, Is a edges), and with the Mondo side added, the
+                   mapping explorer's file.
   * `labels`       label sizing for a DAG-gated model: per-person labels and node
                    support under several rung settings, in one query.
 

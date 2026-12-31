@@ -13,8 +13,15 @@ looked at, so the dashboard can draw both hierarchies side by side:
 
 Vocabulary structure only: concept ids, their vocabulary and code, Mondo ids. No concept
 names (SNOMED CT text is licensed) and no counts, so nothing here is disclosure-sensitive.
+
+`dashboard_file` turns that into the file the dashboard's mapping explorer reads, adding the
+Mondo side, built locally from the pinned Mondo release: for each flagged label, where Mondo
+files the labels behind the flag, and the agreeing labels (those Mondo files under it). The
+names it carries are Mondo labels.
 """
 from __future__ import annotations
+
+from collections import deque
 
 
 def flag_neighbourhoods(build, vocab) -> dict:
@@ -73,6 +80,91 @@ def flag_neighbourhoods(build, vocab) -> dict:
     concepts = {str(int(c)): [str(v), str(k)] for c, v, k in zip(
         idf["concept_id"], idf["vocabulary_id"], idf["concept_code"])}
     return {"concepts": concepts, "edges": [list(x) for x in edges], "flags": out_flags}
+
+
+def _up(x: str, parent_adj) -> tuple[dict, dict]:
+    """Shortest Mondo is_a distances from x to itself and each ancestor, and for each
+    ancestor the child on that path (so a path can be walked back down to x)."""
+    dist, child, q = {x: 0}, {}, deque([x])
+    while q:
+        a = q.popleft()
+        for p in sorted(parent_adj.get(a, ())):
+            if p not in dist:
+                dist[p], child[p] = dist[a] + 1, a
+                q.append(p)
+    return dist, child
+
+
+def _down(top: str, bottom: str, child: dict, name) -> list:
+    """`[[id, label], ...]` from `top`'s child down to `bottom` (included); `child` is
+    `_up(bottom, ...)[1]`."""
+    path, a = [], top
+    while a != bottom:
+        a = child[a]
+        path.append([a, name(a)])
+    return path
+
+
+def _label_view(label: str, behind: set, parent_adj, name) -> dict:
+    """One flagged Mondo label under one flagged concept: `behind` is every Mondo id with a
+    concept beneath it. Those Mondo files under `label` are the agreeing labels; the others
+    are the labels behind the flag, grouped by the ancestor they share with `label`."""
+    dist_l, child_l = _up(label, parent_adj)
+    groups: dict[str, dict] = {}
+    agree = []
+    for m in sorted(behind - {label}):
+        dist_m, child_m = _up(m, parent_adj)
+        if label in dist_m:
+            agree.append({"id": m, "label": name(m), "path": _down(label, m, child_m, name)})
+            continue
+        common = dist_m.keys() & dist_l.keys()
+        if not common:
+            continue
+        lca = min(common, key=lambda a: (dist_l[a] + dist_m[a], dist_l[a], a))
+        g = groups.setdefault(lca, {"lca": lca, "lca_label": name(lca), "up": dist_l[lca],
+                                    "lpath": _down(lca, label, child_l, name),
+                                    "toppath": [], "u": []})
+        g["u"].append({"id": m, "label": name(m), "path": _down(lca, m, child_m, name)})
+
+    top = None
+    if groups:
+        ups = {a: _up(a, parent_adj) for a in groups}
+        common = set.intersection(*[set(d) for d, _ in ups.values()])
+        if common:
+            top = min(common, key=lambda a: (sum(d[a] for d, _ in ups.values()), a))
+            for a, g in groups.items():
+                g["toppath"] = _down(top, a, ups[a][1], name)
+    return {"top": [top, name(top)] if top else None,
+            "groups": sorted(groups.values(),
+                             key=lambda g: (-len(g["u"]), g["up"], g["lca"])),
+            "agree": agree}
+
+
+def dashboard_file(nb: dict, mondo) -> dict:
+    """`nb` is `flag_neighbourhoods`'s result, with the `identity` the workbench export
+    carries; `mondo` an `ontology.MondoRelease` of the same Mondo version. Returns
+    `{"identity", "concepts": {id: SNOMED code}, "edges", "flags": {concept id: {"nodes",
+    "labelled", "labels": {flagged Mondo id: {"level", "n", "top", "groups", "agree"}}}}}`.
+
+    In a group, `lpath` runs from the shared ancestor's child down to the flagged label, and
+    each `u` entry's `path` from that child down to its label; `toppath` runs from the
+    child of `top` (the common ancestor of the shared ancestors) down to the shared
+    ancestor, and is empty when they are the same. An agreeing label's `path` runs from the
+    flagged label's child down to it. `n` is the hierarchy test's count, from the build."""
+    def name(x):
+        return mondo.label_of.get(x, x)
+
+    flags = {}
+    for f in nb["flags"]:
+        behind = {m for ms in f["labelled"].values() for m in ms}
+        labels = {m: {"level": level, "n": n,
+                      **_label_view(m, behind, mondo.parent_adj, name)}
+                  for m, level, n in f["links"]}
+        flags[str(f["concept"])] = {"nodes": f["nodes"], "labelled": f["labelled"],
+                                    "labels": labels}
+    return {"identity": nb.get("identity", {}),
+            "concepts": {c: code for c, (_vocabulary, code) in nb["concepts"].items()},
+            "edges": nb["edges"], "flags": flags}
 
 
 def size_report(nb: dict) -> dict:

@@ -7,7 +7,8 @@ import pandas as pd
 
 import synthetic as W
 from aou_mondo.build import Guards, build_mapping
-from aou_mondo.flag_neighbourhood import flag_neighbourhoods
+from aou_mondo.flag_neighbourhood import dashboard_file, flag_neighbourhoods
+from aou_mondo.ontology import mondo_from_frames
 from aou_mondo.vocab import FrameVocab
 
 
@@ -63,3 +64,70 @@ def test_the_concepts_between_are_kept_and_nothing_outside_the_paths():
     assert f["labelled"] == {str(C1): ["MONDO:A"], str(C2): ["MONDO:B"]}
     assert {tuple(e) for e in nb["edges"]} == {(MID, T), (C1, MID), (C2, T)}
     assert set(nb["concepts"]) == {str(x) for x in (T, MID, C1, C2)}
+
+
+def _tularemia_file():
+    b = build_mapping(W.mondo(), W.vocab(), guards=Guards(hierarchy_min_unrelated=3))
+    nb = flag_neighbourhoods(b, W.vocab())
+    nb = {"identity": {**b.identity.as_dict(), "key": b.identity.key()}, **nb}
+    return dashboard_file(nb, W.mondo())
+
+
+def test_dashboard_file_groups_the_labels_behind_the_flag():
+    out = _tularemia_file()
+    assert out["concepts"][str(W.C_GI)] == "s5000"
+    lab = out["flags"][str(W.C_GI)]["labels"][W.TUL]
+    assert (lab["level"], lab["n"], lab["agree"]) == ("flag", 3, [])
+    assert lab["top"] == [W.ROOT, "human disease"]
+    (g,) = lab["groups"]
+    assert (g["lca"], g["lca_label"], g["up"]) == (W.ROOT, "human disease", 1)
+    assert g["lpath"] == [[W.TUL, "tularemia"]] and g["toppath"] == []
+    assert {u["id"] for u in g["u"]} == {W.G1, W.G2, W.G3}
+    for u in g["u"]:
+        assert u["path"] == [[u["id"], u["label"]]]
+
+
+def _mondo(names, is_a):
+    nodes = pd.DataFrame([(i, "biolink:Disease", n, None, None) for i, n in names.items()],
+                         columns=["id", "category", "name", "same_as", "subsets"])
+    edges = pd.DataFrame([(c, p, "biolink:subclass_of") for c, p in is_a],
+                         columns=["subject", "object", "predicate"])
+    return mondo_from_frames(nodes, edges)
+
+
+def _nb(link, labelled):
+    """One flagged concept, 1, with the given labelled concepts beneath it."""
+    nodes = [1] + [int(c) for c in labelled]
+    return {"concepts": {str(c): ["SNOMED", f"s{c}"] for c in nodes},
+            "edges": [[c, 1] for c in nodes[1:]],
+            "flags": [{"concept": 1, "links": [link], "nodes": nodes, "labelled": labelled}]}
+
+
+def test_dashboard_file_lists_agreeing_labels_with_their_path():
+    mondo = _mondo({"MONDO:R": "root", "MONDO:L": "l", "MONDO:A": "a"},
+                   [("MONDO:L", "MONDO:R"), ("MONDO:A", "MONDO:L")])
+    out = dashboard_file(_nb(["MONDO:L", "near", 0], {"2": ["MONDO:A", "MONDO:L"]}), mondo)
+    lab = out["flags"]["1"]["labels"]["MONDO:L"]
+    assert lab["agree"] == [{"id": "MONDO:A", "label": "a", "path": [["MONDO:A", "a"]]}]
+    assert lab["groups"] == [] and lab["top"] is None
+
+
+def test_dashboard_file_connects_the_shared_ancestors_to_their_common_top():
+    # root > top > (x > (l, u1), u2); u1's shared ancestor with l is x, u2's is top
+    ids = {f"MONDO:{n}": n for n in ("root", "top", "x", "l", "u1", "u2")}
+    mondo = _mondo(ids, [(f"MONDO:{c}", f"MONDO:{p}") for c, p in (
+        ("top", "root"), ("x", "top"), ("l", "x"), ("u1", "x"), ("u2", "top"))])
+    out = dashboard_file(_nb(["MONDO:l", "flag", 2], {"2": ["MONDO:u1"], "3": ["MONDO:u2"]}),
+                         mondo)
+    lab = out["flags"]["1"]["labels"]["MONDO:l"]
+    assert lab["top"] == ["MONDO:top", "top"]
+    got = {g["lca_label"]: (g["up"], g["lpath"], g["toppath"]) for g in lab["groups"]}
+    assert got == {
+        "x": (1, [["MONDO:l", "l"]], [["MONDO:x", "x"]]),
+        "top": (2, [["MONDO:x", "x"], ["MONDO:l", "l"]], [])}
+
+
+def test_dashboard_file_has_no_names_and_carries_the_identity():
+    out = _tularemia_file()
+    assert "concept 5000" not in repr(out)
+    assert out["identity"]["key"]
