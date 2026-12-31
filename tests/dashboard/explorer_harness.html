@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<!-- Drives dashboard/index.html (same origin, in iframes) through the mapping explorer's
+     checks: the dialog, zoom and pan, the Key, the card, the Esc order, narrow windows.
+     Writes JSON into <pre id="result">. Test-only: never copied into dashboard/. -->
+<html><body>
+<iframe id="a" src="index.html" style="width:1400px;height:900px"></iframe>
+<iframe id="n" src="index.html" style="width:520px;height:700px"></iframe>
+<pre id="result">pending</pre>
+<script>
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const ev=(fr,s)=>fr.contentWindow.eval(s);
+async function ready(fr){
+  for(let i=0;i<150;i++){ try{ if(ev(fr,`typeof byId!=="undefined" && byId.size>100 && !!gLayer`)) return true; }catch(e){} await sleep(100); }
+  return false;
+}
+const FLAGGED="MONDO:0000437";
+const q=(fr,s)=>fr.contentDocument.querySelector(s);
+const rect=(fr,s)=>{const r=q(fr,s).getBoundingClientRect(); return {l:r.left,t:r.top,r:r.right,b:r.bottom,w:r.width,h:r.height};};
+const open=(fr,id,opts)=>ev(fr,`openExplorer(${JSON.stringify(id)},${JSON.stringify(opts||{})})`);
+const isOpen=fr=>ev(fr,`!!document.querySelector("#explorer[open]")`);
+const click=async(fr,s)=>{ q(fr,s).dispatchEvent(new fr.contentWindow.MouseEvent("click",{bubbles:true})); await sleep(60); };
+const esc=async fr=>{ const d=fr.contentDocument; (d.activeElement||d.body).dispatchEvent(
+    new fr.contentWindow.KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true})); await sleep(60); };
+const shown=(fr,s)=>ev(fr,`(()=>{const e=document.querySelector(${JSON.stringify(s)}); return !!e && e.getClientRects().length>0;})()`);
+const vt=fr=>{ const m=/translate\((\S+) (\S+)\) scale\((\S+)\)/.exec(q(fr,"#ex-vp").getAttribute("transform")||"");
+    return m?{x:+m[1],y:+m[2],k:+m[3]}:null; };
+const pointer=(fr,target,type,x,y)=>target.dispatchEvent(new fr.contentWindow.PointerEvent(type,
+    {bubbles:true,pointerId:7,button:0,buttons:type==="pointerup"?0:1,clientX:x,clientY:y}));
+async function drag(fr,target,x,y,dx,dy){
+  pointer(fr,target,"pointerdown",x,y); pointer(fr,target,"pointermove",x+dx/2,y+dy/2);
+  pointer(fr,target,"pointermove",x+dx,y+dy); pointer(fr,target,"pointerup",x+dx,y+dy); await sleep(60);
+}
+// a click as the page sees it: pointerdown, pointerup, click
+async function tap(fr,target,x,y){
+  pointer(fr,target,"pointerdown",x,y); pointer(fr,target,"pointerup",x,y);
+  target.dispatchEvent(new fr.contentWindow.MouseEvent("click",{bubbles:true,clientX:x,clientY:y})); await sleep(60);
+}
+// the label box's centre relative to the frame's centre
+const offCentre=fr=>{ const s=rect(fr,"#ex-stage"), b=rect(fr,'#ex-vp [data-k="label"] rect');
+  return [(b.l+b.r)/2-(s.l+s.r)/2,(b.t+b.b)/2-(s.t+s.b)/2]; };
+const within=(a,b)=>a.l>=b.l-.5&&a.t>=b.t-.5&&a.r<=b.r+.5&&a.b<=b.b+.5;
+
+async function run(){
+  const A=document.getElementById("a"), N=document.getElementById("n");
+  await ready(A); await ready(N); await sleep(800);
+  const out={};
+  // --- open, header, toolbar ----------------------------------------------------------
+  ev(A,`select(${JSON.stringify(FLAGGED)})`); await sleep(100);
+  out.closed_at_start=!isOpen(A);
+  await click(A,"#drawer-inner [data-explore]");
+  out.opened=isOpen(A);
+  out.modal=ev(A,`document.getElementById("explorer").matches(":modal")`);
+  out.head=q(A,"#explorer header").textContent.replace(/\s+/g," ").trim();
+  out.node=JSON.parse(ev(A,`(()=>{const n=byId.get(${JSON.stringify(FLAGGED)});
+      return JSON.stringify({label:n.label,diagnoses:ownText(n),codes:n.n_source_codes});})()`));
+  const tools=()=>Object.fromEntries(["ex-all","ex-reset","ex-rel","ex-custom","ex-nb","ex-ag","ex-key-btn",
+    "ex-zin","ex-zout","ex-fit"].map(id=>{const b=q(A,"#"+id);
+      return [id,b?{shown:shown(A,"#"+id),disabled:b.disabled,text:b.textContent.trim()}:null];}));
+  out.tools=tools();
+  out.state_keys=ev(A,`Object.keys(exState).sort()`);
+  out.card_hidden_at_open=!shown(A,"#ex-card");
+  out.open_vt=vt(A); out.open_off=offCentre(A);
+  // --- close: ×, Esc, the dialog's own cancel -------------------------------------------
+  await click(A,"#ex-close"); out.x_closes=!isOpen(A);
+  open(A,FLAGGED); await esc(A); out.esc_closes=!isOpen(A);
+  out.drawer_kept=ev(A,`selected`);
+  open(A,FLAGGED);
+  const cancel=new A.contentWindow.Event("cancel",{cancelable:true});
+  q(A,"#explorer").dispatchEvent(cancel); await sleep(60); out.cancel_closes=!isOpen(A);
+  // --- wheel, drag, buttons, Fit ------------------------------------------------------
+  open(A,FLAGGED);
+  const stage=q(A,"#ex-stage"), svg=q(A,"#ex-svg"), s=rect(A,"#ex-stage");
+  const px=s.l+s.w*.3, py=s.t+s.h*.4, before=vt(A);
+  svg.dispatchEvent(new A.contentWindow.WheelEvent("wheel",{bubbles:true,cancelable:true,deltaY:-300,clientX:px,clientY:py}));
+  await sleep(60); const zoomed=vt(A);
+  out.wheel={before,after:zoomed,
+    // the drawing point under the pointer stays under it
+    drift:[(px-s.l-before.x)/before.k-(px-s.l-zoomed.x)/zoomed.k,(py-s.t-before.y)/before.k-(py-s.t-zoomed.y)/zoomed.k]};
+  await drag(A,svg,px,py,80,-40);
+  const dragged=vt(A); out.drag=[dragged.x-zoomed.x,dragged.y-zoomed.y,dragged.k-zoomed.k];
+  await drag(A,q(A,"#ex-zin"),px,py,80,40);
+  out.toolbar_drag=[vt(A).x-dragged.x,vt(A).y-dragged.y];
+  await click(A,"#ex-zin"); out.zin=vt(A).k/dragged.k;
+  await click(A,"#ex-zout"); out.zout=vt(A).k/dragged.k;
+  await drag(A,svg,px,py,4000,3000);
+  out.lost=!within(rect(A,"#ex-vp"),rect(A,"#ex-stage"));
+  await click(A,"#ex-fit"); out.fit_inside=within(rect(A,"#ex-vp"),rect(A,"#ex-stage")); out.fit_k=vt(A).k;
+  // --- card and selection ---------------------------------------------------------------
+  const box=()=>q(A,'#ex-vp [data-k="label"]');
+  const at=()=>{const r=rect(A,'#ex-vp [data-k="label"] rect'); return [(r.l+r.r)/2,(r.t+r.b)/2];};
+  await tap(A,box(),...at());
+  out.card_on_select=shown(A,"#ex-card")&&q(A,"#ex-card").textContent.includes(out.node.label);
+  out.sel=ev(A,`exState.sel`);
+  await drag(A,svg,s.l+20,s.t+s.h/2,30,0); out.drag_keeps_sel=shown(A,"#ex-card");
+  await tap(A,svg,s.l+20,s.t+s.h/2); out.empty_click_clears=!shown(A,"#ex-card")&&ev(A,`exState.sel`)===null;
+  await tap(A,box(),...at()); await click(A,"#ex-card-x"); out.card_x_clears=!shown(A,"#ex-card")&&isOpen(A);
+  // --- Key, and the Esc order -----------------------------------------------------------
+  out.key_hidden_at_open=!shown(A,"#ex-key");
+  await tap(A,box(),...at());
+  await click(A,"#ex-key-btn");
+  out.key_opens=shown(A,"#ex-key")&&q(A,"#ex-key-btn").getAttribute("aria-expanded")==="true";
+  out.key_text=q(A,"#ex-key").textContent.replace(/\s+/g," ");
+  const state=()=>({key:shown(A,"#ex-key"),card:shown(A,"#ex-card"),dialog:isOpen(A)});
+  out.esc=[]; for(let i=0;i<3;i++){ await esc(A); out.esc.push(state()); }
+  out.key_expanded_after=q(A,"#ex-key-btn").getAttribute("aria-expanded");
+  out.drawer_after_esc=ev(A,`selected`);
+  open(A,FLAGGED); out.reopened_clean={key:shown(A,"#ex-key"),card:shown(A,"#ex-card")};
+  out.text=q(A,"#explorer").textContent+[...q(A,"#explorer").querySelectorAll("[title],[aria-label]")]
+    .map(e=>(e.getAttribute("title")||"")+" "+(e.getAttribute("aria-label")||"")).join(" ");
+  // --- Reset view -----------------------------------------------------------------------
+  await tap(A,box(),...at()); await drag(A,svg,s.l+20,s.t+s.h/2,200,100);
+  await click(A,"#ex-reset"); out.reset={off:offCentre(A),card:shown(A,"#ex-card")};
+  // --- an unflagged label, the neighbourhood option, --ok in both themes ----------------
+  const plain=ev(A,`DATA.nodes.find(n=>n.kind!=="root"&&!n.flag&&(n.source_codes||[]).length).id`);
+  open(A,plain,{neighbourhood:true});
+  out.plain={nb:shown(A,"#ex-nb"),ag:shown(A,"#ex-ag"),state:ev(A,`exState.nb`)};
+  open(A,FLAGGED,{neighbourhood:true});
+  out.nb_open={ag:shown(A,"#ex-ag"),state:ev(A,`exState.nb`)};
+  const ok=theme=>ev(A,`(document.documentElement.setAttribute("data-theme","${theme}"),
+      getComputedStyle(document.documentElement).getPropertyValue("--ok").trim())`);
+  out.ok={light:ok("light"),dark:ok("dark")};
+  ev(A,`document.documentElement.removeAttribute("data-theme"); closeExplorer();`);
+  // --- narrow and short window ----------------------------------------------------------
+  ev(N,`openExplorer(${JSON.stringify(FLAGGED)},{neighbourhood:true})`); await sleep(100);
+  const win={l:0,t:0,r:N.contentWindow.innerWidth,b:N.contentWindow.innerHeight};
+  const nbox=q(N,'#ex-vp [data-k="label"]');
+  out.n_off=offCentre(N);
+  await tap(N,nbox,260,350);
+  const ids=["#explorer","#ex-close","#ex-stage","#ex-all","#ex-reset","#ex-rel","#ex-custom","#ex-nb","#ex-ag",
+    "#ex-key-btn","#ex-zin","#ex-zout","#ex-fit","#ex-card"];
+  out.narrow_outside=ids.filter(i=>!shown(N,i)||!within(rect(N,i),win));
+  const hit=(a,b)=>a.l<b.r&&b.l<a.r&&a.t<b.b&&b.t<a.b;
+  out.narrow_overlap=ids.slice(3,10).filter(i=>["#ex-zin","#ex-zout","#ex-fit","#ex-card"].some(z=>hit(rect(N,i),rect(N,z))));
+  await click(N,"#ex-key-btn");
+  out.narrow_key_inside=within(rect(N,"#ex-key"),rect(N,"#ex-stage"));
+  return out;
+}
+run().then(o=>{document.getElementById("result").textContent=JSON.stringify(o);})
+     .catch(e=>{document.getElementById("result").textContent=JSON.stringify({error:String(e&&e.stack||e)});});
+</script>
+</body></html>
