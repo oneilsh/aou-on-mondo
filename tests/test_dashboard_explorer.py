@@ -32,7 +32,9 @@ def test_the_toolbar(r):
     assert all(t.values()), t
     for i in ("ex-reset", "ex-rel", "ex-key-btn", "ex-zin", "ex-zout", "ex-fit"):
         assert t[i]["shown"] and not t[i]["disabled"], i
-    assert t["ex-custom"]["text"] == "Hide custom concepts" and t["ex-custom"]["disabled"]
+    for i in ("ex-all", "ex-custom"):
+        assert t[i]["shown"] and not t[i]["disabled"], i
+    assert t["ex-custom"]["text"] == "Hide custom concepts"
     assert t["ex-nb"]["text"] == "⚑ Flag neighborhood" and t["ex-nb"]["disabled"]
     assert t["ex-nb"]["shown"] and not t["ex-ag"]["shown"]
     assert t["ex-ag"]["text"] == "✓ Agreeing labels"
@@ -99,3 +101,128 @@ def test_the_agreeing_marker_colour_follows_the_theme(r):
 def test_a_narrow_short_window_keeps_dialog_toolbar_and_card_inside(r):
     assert r["narrow_outside"] == [] and r["narrow_overlap"] == []
     assert r["narrow_key_inside"]
+
+
+# --- the provenance drawing (Task 5) ------------------------------------------------------
+
+def ok(x):
+    assert isinstance(x, dict) and "error" not in x, x
+    return x
+
+
+def test_opening_view_hides_nothing_larger_than_it_shows(r):
+    o = ok(r["p_open"])
+    for mid, k in (("MONDO:0000190", 7), ("MONDO:0000437", 11), ("MONDO:0005178", 31)):
+        v = o[mid]
+        assert v["shown"] == k, (mid, v)
+        assert v["maxHidden"] is None or v["maxHidden"] <= v["minShown"], (mid, v)
+    assert o["MONDO:0000190"]["more"] == 0 and o["MONDO:0000190"]["all"] == 7
+    assert o["MONDO:0005178"]["more"] > 0
+
+
+def test_edges_point_the_way_relations_are_stated(r):
+    e = ok(r["p_edges"])
+    assert e["n"] > 10 and e["bad"] == []
+    assert {"Mondo same_as", "OMOP Maps to", "SNOMED Is a"} <= set(e["rels"])
+    # SNOMED 230227009 is its own standard concept: a dashed Maps to
+    assert e["self"] and all(x["rel"] == "OMOP Maps to" and x["dash"] for x in e["self"])
+    assert e["mono"], "edge width follows diagnoses"
+    # arrowheads grow with the width: 7 + 1.15 * width
+    for w, length in e["heads"]:
+        assert length == pytest.approx(7 + 1.15 * w, abs=0.15)
+
+
+def test_relation_names_are_all_on_or_all_off(r):
+    e = ok(r["p_edges"])
+    assert e["rl_on"]["labelled"] == e["rl_on"]["edges"] == e["n"]
+    assert all(t.split(" · ")[0] in ("Mondo same_as", "OMOP Maps to", "SNOMED Is a")
+               for t in e["rl_on"]["texts"])
+    # off: only a folded run still reads "Is a · n steps"
+    import re
+    assert all(re.fullmatch(r"Is a · \d+ steps", t) for t in e["rl_off"]), e["rl_off"]
+
+
+def test_a_straight_is_a_run_folds_to_one_edge_and_the_card_lists_every_step(r):
+    f = ok(r["p_fold"])
+    assert f["found"] and f["text"] == "SNOMED Is a · 2 steps"
+    assert f["sel"] == f["k"]
+    for code in ("SNOMED 300992002", f"SNOMED {f['mid']}", "SNOMED 85102008", "cerebellar ataxia"):
+        assert code in f["card"], code
+    assert f["chips"] == ["SNOMED Is a →", "SNOMED Is a →", "← Mondo same_as"]
+
+
+def test_the_card_chain_for_a_climbed_code(r):
+    c = ok(r["p_chain"])
+    assert c["found"] and c["sel"].endswith("/s725296")
+    assert c["hops"] == 4
+    assert c["chips"] == ["OMOP Maps to →", "SNOMED Is a →", "← Mondo same_as"]
+    assert "ICD10CM G11.10" in c["card"] and "—" not in c["card"]
+    assert "step 4" in c["card"]
+
+
+def test_hide_custom_concepts(r):
+    c = ok(r["p_custom"])
+    assert c["button"] == {"disabled": False, "text": "Hide custom concepts"}
+    assert c["before"] > 0 and c["drawn"] == 0 and c["pressed"] == "true"
+    assert "184 custom concepts hidden (2,760)" in c["head"]
+    assert c["unbalanced"] == []
+    assert c["rootCount"].endswith(f" · {c['count'] - 2760:,}")
+    assert "hidden" not in c["head_after"] and c["drawn_after"] == c["before"]
+
+
+def test_the_label_opens_centred(r):
+    for mid, off in ok(r["p_centre"]).items():
+        assert all(abs(d) <= 10 for d in off), (mid, off)
+    for mid, v in ok(r["p_open"]).items():
+        assert all(abs(d) <= 10 for d in v["off"]), (mid, v["off"])
+
+
+def test_opening_with_a_code_selects_it(r):
+    c = ok(r["p_code"])
+    assert c["sel"].endswith("/s725296") and c["drawn"] and c["inView"]
+    assert c["routeLit"] and c["someDim"]
+    assert "ICD10CM G11.10" in c["card"]
+    assert c["chips"] == ["OMOP Maps to →", "SNOMED Is a →", "← Mondo same_as"]
+
+
+def test_an_hpo_phenotype_and_a_source_exact_label_draw_without_the_flag_switch(r):
+    o = ok(r["p_rf3"])
+    h, x = o["hpo"], o["exact"]
+    assert h["boxes"] > 2 and h["src"] == h["codes"] and "hpo" in h["rootCls"]
+    assert "HPO cross-reference" in h["rels"]
+    assert "HPO cross-reference (via the SNOMED concept)" in h["card"]
+    assert x["src"] == x["codes"] >= 2 and x["rels"] == ["Mondo same_as"]
+    for v in (h, x):
+        assert v["nb"] is False and v["flg"] == 0
+
+
+def test_a_capped_payload_list_says_so_in_the_header(r):
+    c = ok(r["p_rf4"])
+    assert "503 source codes (400 in this view)" in c["capped"]
+    assert f"{c['diag']} diagnoses" in c["capped"]
+    assert "in this view" not in c["full"]
+
+
+def test_the_flagged_concept_carries_its_flag_line_and_icd_names_show(r):
+    f = ok(r["p_flagline"])
+    assert f["text"] == ["⚑ 18 filed elsewhere · show"]
+    assert f["opacity"] == ["1"] and f["fill"] == ["var(--flag-declared)"]
+    assert "NIH name of G32.81" in f["icd"]
+    assert {"anchor", "isa", "src"} <= set(f["std"])
+
+
+def test_focus_survives_a_redraw_and_a_release_outside_ends_the_drag(r):
+    assert ok(r["p_focus"]) == {"sel": "label", "focus": "label"}
+    d = ok(r["p_dragend"])
+    assert d["moved"] == 0 and d["panning"] is False
+
+
+def test_opening_a_folded_box_keeps_it_in_place(r):
+    k = ok(r["p_keep"])
+    assert k["found"] is True and k["opened"]
+    assert abs(k["dx"]) < 1 and abs(k["dy"]) < 1
+
+
+def test_expand_all_and_reset_view(r):
+    c = ok(r["p_reset"])
+    assert c["n1"] > c["n0"] and c["n2"] == c["n0"] and not c["all"]["disabled"]

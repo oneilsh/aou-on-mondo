@@ -411,8 +411,32 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
 .ex-card .ex-x{float:right;width:32px;height:32px;font-size:16px;margin-left:8px}
 .ex-stage svg text{fill:var(--ink);font-family:var(--sans)}
 .ex-stage .nd{cursor:pointer}
+.ex-stage .bx{fill:var(--surface-2);stroke:var(--border-strong);stroke-width:1}
+.ex-stage .bx.anchor{stroke:var(--accent);stroke-width:1.8}
+.ex-stage .bx.more,.ex-stage .bx.closed{stroke-dasharray:4 3;fill:var(--surface)}
 .ex-stage .bx.label{fill:color-mix(in srgb,var(--axis-mondo) 30%,var(--surface));stroke:var(--axis-mondo);stroke-width:4}
+.ex-stage .bx.label.hpo{fill:color-mix(in srgb,var(--axis-hpo) 30%,var(--surface));stroke:var(--axis-hpo)}
 .ex-stage .ttl.big{font-size:17px;font-weight:700}
+.ex-stage .code{font:600 11.5px var(--mono)}
+.ex-stage .sub{font-size:10.5px;fill:var(--ink-2)}
+.ex-stage .cnt{font:11px var(--mono);fill:var(--ink-2)}
+.ex-stage .hdr{font-size:10.5px;font-weight:600;fill:var(--muted)}
+.ex-stage .rl{font-size:9.5px;paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+.ex-stage .flagt{font-size:10.5px;font-weight:600}
+.ex-stage .flg{cursor:pointer}
+.ex-stage .std circle{fill:var(--surface);stroke:var(--ink-2);stroke-width:1.2}
+.ex-stage .std text{font:600 9px var(--mono);fill:var(--ink-2)}
+.ex-stage .ed{fill:none;stroke-linecap:round}
+.ex-stage .dim{opacity:.22}
+.ex-stage .nd:focus{outline:none}
+.ex-stage .nd:focus-visible .bx:not(.label){stroke:var(--ink);stroke-width:2.4}
+.ex-stage .nd:focus-visible .bx.label{stroke-dasharray:6 3}
+.ex-card .chain{font:12.5px/1.7 var(--mono);margin:8px 0;padding:8px 10px;background:var(--surface-2);
+  border-radius:8px;overflow-wrap:anywhere}
+.ex-card .rel{display:inline-block;font:11.5px var(--sans);border:1px solid;border-radius:999px;padding:0 7px;
+  line-height:18px;margin:0 2px;white-space:nowrap}
+.ex-card .chain em{font-style:normal;color:var(--ink-2);font-family:var(--sans);font-size:12px}
+.ex-card .mut{color:var(--muted);font-size:12.5px}
 </style>
 </head>
 <body data-palette="#009e93,#c9760a,#6a55d6,#9aa4b0">
@@ -487,10 +511,10 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
   <div class="ex-stage" id="ex-stage">
     <svg id="ex-svg"><g id="ex-vp"></g></svg>
     <div class="ex-ovl ex-bar" id="ex-bar">
-      <button type="button" id="ex-all" title="Open every folded box" disabled>Expand all</button>
+      <button type="button" id="ex-all" title="Open every folded box">Expand all</button>
       <button type="button" id="ex-reset" title="Fold back to the opening view">Reset view</button>
       <button type="button" id="ex-rel" aria-pressed="false">Relation names</button>
-      <button type="button" id="ex-custom" aria-pressed="false" disabled>Hide custom concepts</button>
+      <button type="button" id="ex-custom" aria-pressed="false" title="Hide source concepts outside the OHDSI vocabularies">Hide custom concepts</button>
       <button type="button" id="ex-nb" aria-pressed="false" disabled>⚑ Flag neighborhood</button>
       <button type="button" id="ex-ag" aria-pressed="false" disabled>✓ Agreeing labels</button>
       <button type="button" id="ex-key-btn" aria-expanded="false" aria-controls="ex-key">Key</button>
@@ -1711,35 +1735,314 @@ function openExplorer(id,opts={}){
   const n=byId.get(id); if(!n) return;
   Object.assign(exState,{id,sel:null,nb:!!(opts.neighbourhood&&n.flag),ag:false,uAll:false,aAll:false,
     hideCustom:false,rel:false,expanded:new Set(),showAll:new Set()});
-  const dlg=$("#explorer"), all=n._all?{...n,...n._all}:n;   // every count, whatever the Count mode
-  const codes=n.n_source_codes||(n.source_codes||[]).length;
-  $("#ex-title").innerHTML=`<b>${esc(n.label)}</b> · ${esc(n.id)} · ${ownText(all)} diagnoses · ${fmt(codes)} source code${codes===1?"":"s"}`;
+  exRoot=exTree(n); exNodes=new Map(); exPrep(exRoot); exHidden=exApplyHide(exRoot);
+  exState.rel=exSummary()<=EX_ALLC;            // relation names on by default for small labels
+  const target=opts.code!=null?exReveal(opts.code):null;
+  const dlg=$("#explorer");
   $("#ex-nb").hidden=!n.flag;
-  exKey(false); exButtons();
+  exHeader(); exKey(false); exButtons();
   if(!dlg.open) dlg.showModal();
   exDraw(); exCard(); exFit("open");
+  if(target) exCentre(target);
 }
 function closeExplorer(){ const dlg=$("#explorer"); if(dlg.open) dlg.close(); }
 function exButtons(){
   $("#ex-rel").setAttribute("aria-pressed",String(exState.rel));
+  $("#ex-custom").setAttribute("aria-pressed",String(exState.hideCustom));
   $("#ex-nb").setAttribute("aria-pressed",String(exState.nb));
   $("#ex-ag").setAttribute("aria-pressed",String(exState.ag));
   $("#ex-ag").hidden=!exState.nb;
 }
-// A placeholder drawing: the label's box alone.
-function exDraw(){
-  const n=byId.get(exState.id), W=224, H=42;
-  exBounds={w:W,h:H,label:{x:0,y:0,w:W,h:H}};
-  $("#ex-vp").innerHTML=`<g class="nd" data-k="label" tabindex="0" role="button" aria-label="${esc(n.label)}">
-    <rect class="bx label" width="${W}" height="${H}" rx="8"/>
-    <text class="ttl big" x="${W/2}" y="${H/2+6}" text-anchor="middle">${esc(clip(n.label,24))}</text></g>`;
+// every count of the label, whatever the dashboard's Count mode
+const exAll=n=>n._all?{...n,...n._all}:n;
+// Header: label, id, diagnoses, source codes; "(N in this view)" when the payload caps the
+// list; the custom concepts hidden, when they are.
+function exHeader(){
+  const n=byId.get(exState.id), codes=n.n_source_codes||(n.source_codes||[]).length;
+  const carried=(n.source_codes||[]).length, h=exHidden;
+  $("#ex-title").innerHTML=`<b>${esc(n.label)}</b> · ${esc(n.id)} · ${ownText(exAll(n))} diagnoses · ${fmt(codes)} source code${codes===1?"":"s"}`+
+    (carried&&carried<codes?` (${fmt(carried)} in this view)`:"")+
+    (exState.hideCustom&&h.codes?` · <span title="Source concepts outside the OHDSI vocabularies">${fmt(h.codes)} custom concept${h.codes===1?"":"s"} hidden (${fmt(h.n)})</span>`:"");
 }
-// The card: only while something is selected.
+
+/* ---- the provenance drawing ---- */
+// Columns: source codes | SNOMED concepts (Is a steps, by depth) | the concept Mondo maps to |
+// the label. A tree node is {t: "label"|"anchor"|"isa"|"src"|"more", key, id, vocab, code, n,
+// step, rel, kids, parent, flow, nsrc, flag?}: flow is the diagnoses of the source codes
+// beneath it, nsrc their number. Keys are paths from "label" ("label/a<id>/i<id>/s<id>"),
+// so they stay put whatever is opened or hidden.
+const EX_W={src:228,isa:206,anchor:212,label:224,more:176};
+const EX_RH=42, EX_GAP=64, EX_TOP=50;
+// The opening view: the source codes that cover 80% of the diagnoses (at least 8, at most
+// 40; all of them for a label with 12 or fewer).
+const EX_COVER=.8, EX_MINC=8, EX_MAXC=40, EX_ALLC=12;
+// relation -> [colour, dash]. "same concept": a standard concept Maps to itself in OMOP.
+const EX_REL={"Mondo same_as":["var(--accent)",""],"HPO cross-reference":["var(--axis-hpo)",""],
+  "OMOP Maps to":["var(--step1)",""],"same concept":["var(--step1)","3 4"],"SNOMED Is a":["var(--cat-used-branch)",""]};
+const exRelName=r=>r==="same concept"?"OMOP Maps to":r;
+const exBack=r=>r==="Mondo same_as"||r==="HPO cross-reference";   // stated from the label
+const EX_STEP={1:"Placed by step 1: Mondo lists this source code (same_as).",
+  2:"Placed by step 2: its OHDSI standard concept is one Mondo maps to.",
+  3:"Placed by step 3: HPO cross-reference (via the SNOMED concept).",
+  4:"Placed by step 4: it climbed SNOMED to the nearest concept Mondo maps to."};
+let exRoot=null;                 // the label's tree (exTree), for exState.id
+let exNodes=new Map();           // key -> tree node
+let exHidden={codes:0,n:0};      // custom concepts hidden: codes and their diagnoses
+let exLast=null;                 // the last layout (exLayout), with byKey
+let exPos=new Map();             // key -> [x, y] of each drawn box, in drawing coordinates
+let exKeep=null;                 // {key, at}: keep this box where it was on screen at the next draw
+const exNamesPending=new Set();
+
+// The label's tree from the payload node: step 1 codes hang from the label (Mondo same_as);
+// step 2 and 3 codes from the concept Mondo (or HPO) maps to; step 4 codes from the SNOMED
+// concept they map to, up its Is a path to that concept. Only routes a diagnosis takes.
+function exTree(node){
+  const hpo=node.axis==="hpo", C=(DATA&&DATA.concepts)||{}, labelRel=hpo?"HPO cross-reference":"Mondo same_as";
+  const concept=id=>{ const c=C[String(id)]; return {id,vocab:c?c[0]:"SNOMED",code:String(c?c[1]:id)}; };
+  const root={t:"label",key:"label",id:node.id,label:node.label,hpo,kids:[],parent:null}, at=new Map();
+  const child=(p,part,make)=>{ const key=p.key+"/"+part; let k=at.get(key);
+    if(!k){ k={...make(),key,kids:[],parent:p}; at.set(key,k); p.kids.push(k); } return k; };
+  const anchor=id=>child(root,"a"+id,()=>({t:"anchor",...concept(id),rel:labelRel}));
+  for(const c of node.source_codes||[]){
+    let p, a=null, rel;
+    if(c.step===1){ p=root; rel=labelRel; }
+    else if((c.step===2||c.step===3)&&c.std!=null){ p=a=anchor(c.std); rel=c.id===c.std?"same concept":"OMOP Maps to"; }
+    else if(c.step===4&&c.path&&c.path.length){
+      p=a=anchor(c.path[c.path.length-1]);
+      for(const pid of c.path.slice(0,-1).reverse()) p=child(p,"i"+pid,()=>({t:"isa",...concept(pid),rel:"SNOMED Is a"}));
+      p.std=true; rel=c.id===c.path[0]?"same concept":"OMOP Maps to";
+    } else continue;
+    if(a&&c.flag&&!a.flag) a.flag={n:c.flag[0],level:c.flag[1]};   // the test's level; never the review
+    child(p,"s"+(c.id!=null?c.id:c.vocab+":"+c.code),()=>({t:"src",id:c.id,vocab:c.vocab,code:String(c.code),
+      n:c.n||0,step:c.step,rel,custom:c.vocab==="?"}));
+  }
+  return root;
+}
+function exSum(n){
+  n.flow=n.t==="src"?n.n:n.kids.reduce((s,k)=>s+k.flow,0);
+  n.nsrc=n.t==="src"?1:n.kids.reduce((s,k)=>s+k.nsrc,0);
+  n.kids.sort((a,b)=>b.flow-a.flow||b.nsrc-a.nsrc);
+}
+function exPrep(n){ exNodes.set(n.key,n); n.allKids=n.kids.slice(); n.kids.forEach(exPrep); exSum(n); }
+// "Hide custom concepts": drop source concepts outside the OHDSI vocabularies, and any branch
+// only they feed; the boxes then add up what is still shown.
+function exApplyHide(root){
+  const hid={codes:0,n:0}, on=exState.hideCustom;
+  (function w(n){
+    n.kids=n.allKids.filter(k=>{ const drop=on&&k.t==="src"&&k.custom; if(drop){ hid.codes++; hid.n+=k.n; } return !drop; });
+    n.kids.forEach(w); n.kids=n.kids.filter(k=>k.t==="src"||k.nsrc>0); exSum(n);
+  })(root);
+  return hid;
+}
+// Marks the opening view's codes and every node on a route to them as hot; returns how many.
+function exPick(root){
+  const srcs=[]; (function w(n){ if(n.t==="src") srcs.push(n); n.kids.forEach(w); })(root);
+  srcs.sort((a,b)=>b.n-a.n);
+  const tot=srcs.reduce((s,c)=>s+c.n,0); let k=0, c=0;
+  if(srcs.length<=EX_ALLC) k=srcs.length;
+  else while(k<srcs.length&&(c<EX_COVER*tot||k<EX_MINC)&&k<EX_MAXC){ c+=srcs[k].n; k++; }
+  const keep=new Set(srcs.slice(0,k));
+  (function mark(n){ n.hot=n.t==="src"?keep.has(n):n.kids.map(mark).some(Boolean); return n.hot; })(root);
+  return k;
+}
+// The opening view: every route to the picked codes open; returns the number picked.
+function exSummary(){
+  exState.expanded=new Set(); exState.showAll=new Set();
+  const k=exPick(exRoot);
+  (function w(n){ if(n.hot&&n.kids.length){ exState.expanded.add(n.key); n.kids.forEach(w); } })(exRoot);
+  return k;
+}
+function exOpenAll(){
+  (function w(n){ if(n.kids.length){ exState.expanded.add(n.key); exState.showAll.add(n.key); } n.kids.forEach(w); })(exRoot);
+}
+// Opens the route to a source code (by concept id) and selects it; returns its key.
+function exReveal(codeId){
+  let src=null; for(const n of exNodes.values()) if(n.t==="src"&&String(n.id)===String(codeId)){ src=n; break; }
+  if(!src) return null;
+  for(let c=src; c.parent; c=c.parent){ exState.expanded.add(c.parent.key); if(!c.hot) exState.showAll.add(c.parent.key); }
+  exState.sel=src.key; return src.key;
+}
+// A box's children as drawn: none while folded; the hot ones and a "+ N more" box for the rest.
+function exVisKids(n){
+  if(n.t==="src"||n.t==="more"||!exState.expanded.has(n.key)) return [];
+  if(exState.showAll.has(n.key)) return n.kids;
+  const shown=n.kids.filter(k=>k.hot), hid=n.kids.filter(k=>!k.hot);
+  if(!hid.length) return shown;
+  if(!shown.length) return n.kids;
+  const rels=new Set(hid.map(k=>exRelName(k.rel)));
+  return [...shown,{t:"more",key:n.key+"/more",parent:n,hidden:hid,kids:[],
+    flow:hid.reduce((s,k)=>s+k.flow,0),nsrc:hid.reduce((s,k)=>s+k.nsrc,0),
+    allSrc:hid.every(k=>k.t==="src"),rel:rels.size===1?[...rels][0]:exRelName(hid[0].rel)}];
+}
+const exNodeW=n=>n.t==="more"?(n.allSrc?EX_W.src:EX_W.more):EX_W[n.t]||EX_W.anchor;
+const exCnt=n=>n===10?"10*":fmt(n);
+const exCodeName=n=>n.custom?`custom concept ${n.code}`:`${n.vocab} ${n.code}`;
+const exIcd=n=>n.t==="src"&&nihCache[n.vocab+":"+n.code]||"";
+// a box's second line, only where it adds something: an ICD name, or what a folded box holds
+function exSub(n){
+  if(n.t==="src") return exIcd(n);
+  if(n.t!=="more"&&n.t!=="label"&&n.kids.length&&!(n._k||[]).length) return `▸ ${n.nsrc} code${n.nsrc>1?"s":""} beneath · click to open`;
+  return "";
+}
+// Seams for the flag neighbourhood (Task 6). exNbBand places extra tree nodes in a band below
+// this label's rows (push them onto vis with _vp, vdepth, _k and row set; return the next row).
+// exNbDraw may set L.rootX (the label box's x) and returns {under, over, w, h}: SVG drawn
+// before and after the main nodes, and the extent it needs. exToggleNeighbourhood opens and
+// closes it (the ⚑ line, the toolbar switch).
+function exNbBand(root,vis,row){ return row; }
+function exNbDraw(L){ return null; }
+function exToggleNeighbourhood(){}
+// Rows and columns. A straight run of SNOMED parents (one child each, no code entering) folds
+// into one edge: the drawn box carries _hops, the steps it stands for.
+function exLayout(root){
+  const vis=[], E=exState.expanded; let row=0;
+  const skip=k=>{ let h=1;
+    while(k.t==="isa"&&!k.std&&k.kids.length===1&&k.kids[0].t==="isa"&&E.has(k.key)){ k=k.kids[0]; h++; }
+    k._hops=h; return k; };
+  root._vp=null; root.vdepth=0; root._hops=1;
+  (function place(n){ n._k=exVisKids(n).map(skip); vis.push(n);
+    for(const k of n._k){ k._vp=n; k.vdepth=n.vdepth+1; }
+    if(!n._k.length) n.row=row++; else { n._k.forEach(place); n.row=(n._k[0].row+n._k[n._k.length-1].row)/2; } })(root);
+  row=exNbBand(root,vis,row);
+  const left=n=>n.t==="src"||(n.t==="more"&&n.allSrc);
+  let maxD=0; for(const n of vis) if(n!==root&&!left(n)) maxD=Math.max(maxD,n.vdepth);
+  for(const n of vis) n.col=n===root?maxD+1:left(n)?0:maxD-n.vdepth+1;
+  const ncol=maxD+2, colW=Array(ncol).fill(0);
+  for(const n of vis) colW[n.col]=Math.max(colW[n.col],exNodeW(n));
+  // the gap before the label column fits the relation name ("HPO cross-reference" is longer)
+  const gap=c=>Math.max(c===0?88:EX_GAP,c===maxD&&root.hpo?120:0);
+  const X=[]; let x=16; for(let c=0;c<ncol;c++){ X[c]=x; x+=colW[c]+gap(c); }
+  for(const n of vis) n.y=EX_TOP+n.row*EX_RH;
+  const L={vis,X,rows:row,maxD,ncol,colW,root,rootX:null,byKey:new Map(vis.map(n=>[n.key,n])),
+    width:X[maxD+1]+EX_W.label+20,height:EX_TOP+Math.max(0,row-1)*EX_RH+60};
+  L.xOf=n=>n===root&&L.rootX!=null?L.rootX:X[n.col];
+  return L;
+}
+const exFind=key=>key==null?null:(exLast&&exLast.byKey.get(key))||exNodes.get(key)||null;
+function exRootCount(){
+  const n=byId.get(exState.id), h=exHidden;
+  return exState.hideCustom&&h.n&&n.count!=null?fmt(exAll(n).count-h.n):ownText(exAll(n));
+}
+function exDraw(){
+  const node=byId.get(exState.id), root=exRoot, L=exLayout(root), {vis,X,maxD}=L;
+  const nb=exNbDraw(L), xOf=L.xOf, relOn=exState.rel;
+  exLast=L;
+  const hOf=n=>{ if(n===root) return 56; const k=(n.t==="more"?2:1+!!exSub(n))+!!(n.t==="anchor"&&n.flag); return k===1?24:k===2?34:44; };
+  const STD=new Set(); for(const n of exNodes.values()) if(n.t==="isa"||n.t==="anchor") STD.add(n.id);
+  const maxFlow=Math.max(1,...vis.filter(n=>n!==root).map(n=>n.flow));
+  const ew=f=>+(1.4+9*Math.sqrt(f/maxFlow)).toFixed(2);
+  // the selection lights its route to the label and what feeds it
+  const sel=exFind(exState.sel), hl=new Set();
+  if(sel){ for(let p=sel;p;p=p.parent) hl.add(p.key); (function d(n){ hl.add(n.key); (n._k||[]).forEach(d); })(sel); }
+  const dim=k=>sel&&!hl.has(k)?" dim":"";
+  let s="";
+  const hdr=c=>c===0?"SOURCE CODE (as recorded)":c===maxD+1?(root.hpo?"HPO PHENOTYPE":"MONDO LABEL")
+    :vis.some(n=>n.col===c&&n.t==="anchor")?(root.hpo?"CONCEPT HPO MAPS TO":"CONCEPT MONDO MAPS TO"):"SNOMED CONCEPT";
+  for(let c=0;c<L.ncol;c++) if(L.colW[c]) s+=`<text x="${c===maxD+1?xOf(root):X[c]}" y="18" class="hdr">${hdr(c)}</text>`;
+  if(nb&&nb.under) s+=nb.under;
+  // Edges, pointed the way each relation is stated: a code Maps to its concept and a concept
+  // Is a its parent (heads at the parent); Mondo states same_as from the label, so that head
+  // is at the code or concept. Width follows diagnoses; the head grows with it.
+  const head=(x,y,dir,sz,c)=>`<polygon points="${x},${y} ${x-dir*sz},${y-sz*.72} ${x-dir*sz},${y+sz*.72}" fill="${c}"/>`;
+  for(const n of vis){ if(n===root) continue; const p=n._vp, rel=n.rel, [c,da]=EX_REL[rel]||["var(--muted)",""];
+    const w=ew(n.flow), sz=7+1.15*w, back=exBack(rel);
+    const x1=xOf(n)+exNodeW(n), y1=n.y, x2=xOf(p), y2=p.y;
+    const xa=x1+(back?sz*.9:0), xb=x2-(back?0:sz*.9), mx=(xa+xb)/2, steps=n._hops>1?` · ${n._hops} steps`:"";
+    const title=rel==="same concept"?"OMOP Maps to: the source code is itself a standard concept":exRelName(rel)+(n._hops>1?`, ${n._hops} steps`:"");
+    s+=`<g class="ex-e${dim(n.key)}" data-rel="${exRelName(rel)}" data-k="${esc(n.key)}" data-p="${esc(p.key)}" data-f="${n.flow}"${rel==="same concept"?' data-self="1"':""}>`+
+      `<path class="ed" d="M${xa} ${y1}C${mx} ${y1} ${mx} ${y2} ${xb} ${y2}" stroke="${c}" stroke-width="${w}"${da?` stroke-dasharray="${da}"`:""}><title>${esc(title)}: ${fmt(n.flow)} diagnoses</title></path>`+
+      (back?head(x1,y1,-1,sz,c):head(x2,y2,1,sz,c))+
+      (relOn||steps?`<text class="rl" x="${x1+(back?sz+6:8)}" y="${y1-5-(back?w/2:0)}" style="fill:${c}">${esc((relOn?exRelName(rel):"Is a")+steps)}</text>`:"")+`</g>`;
+  }
+  // Boxes. The S badge marks every OHDSI standard concept.
+  for(const n of vis){
+    const x0=xOf(n), w=n===root?EX_W.label:exNodeW(n), h=hOf(n), y0=n.y-h/2;
+    const closed=n.t!=="src"&&n.t!=="more"&&n!==root&&n.kids.length&&!n._k.length;
+    const cls=n===root?"label"+(root.hpo?" hpo":""):n.t==="more"?"more":closed?"closed":n.t==="anchor"?"anchor":"";
+    let body="", aria;
+    if(n===root){ const cntT=exRootCount(); aria=`${node.label}, ${cntT} diagnoses`;
+      body=`<text x="${x0+12}" y="${y0+23}" class="ttl big">${esc(clip(node.label,22))}</text>`+
+        `<text x="${x0+12}" y="${y0+43}" class="cnt" style="font-size:12px">${esc(node.id)} · ${cntT}</text>`; }
+    else if(n.t==="more"){ aria=`${n.hidden.length} more, ${fmt(n.flow)} diagnoses`;
+      body=`<text x="${x0+10}" y="${y0+15}" class="code">+ ${n.hidden.length} more</text>`+
+        `<text x="${x0+10}" y="${y0+28}" class="sub">${n.nsrc} code${n.nsrc>1?"s":""} · ${fmt(n.flow)} · click to show</text>`; }
+    else { const sub=exSub(n), name=exCodeName(n), one=h===24; aria=`${name}, ${fmt(n.flow)} diagnoses`;
+      const ty=one?n.y+4:y0+15;
+      body=`<text x="${x0+12}" y="${ty}" class="code">${esc(clip(name,Math.floor((w-54)/6.9)))}</text>`+
+        `<text x="${x0+w-8}" y="${ty}" class="cnt" text-anchor="end">${exCnt(n.flow)}</text>`+
+        (sub?`<text x="${x0+10}" y="${y0+28}" class="sub">${esc(clip(sub,Math.floor((w-16)/5.6)))}</text>`:"");
+      if(n.t==="anchor"&&n.flag){ const fy=sub?y0+40:y0+28;
+        body+=`<g class="flg" data-id="${esc(String(n.id))}"><rect x="${x0+4}" y="${fy-11}" width="${w-8}" height="14" fill="transparent"/>`+
+          `<text x="${x0+12}" y="${fy}" class="flagt" style="fill:var(--flag-declared);opacity:${n.flag.level==="near"?.55:1}" text-decoration="underline">⚑ ${fmt(n.flag.n)} filed elsewhere · ${exState.nb?"hide":"show"}</text></g>`; }
+      if(n.t==="isa"||n.t==="anchor"||(n.t==="src"&&(n.rel==="same concept"||STD.has(n.id))))
+        body+=`<g class="std"><title>OHDSI standard concept</title><circle cx="${x0}" cy="${y0}" r="6.5"/><text x="${x0}" y="${y0+3}" text-anchor="middle">S</text></g>`; }
+    s+=`<g class="nd${dim(n.key)}" data-k="${esc(n.key)}" data-t="${n.t}" data-f="${n.flow}"${n.t==="more"&&n.allSrc?' data-src="1"':""} tabindex="0" role="button" aria-label="${esc(aria)}">`+
+      `<rect class="bx ${cls}" x="${x0}" y="${y0}" width="${w}" height="${h}" rx="6"/>${body}</g>`;
+  }
+  if(nb&&nb.over) s+=nb.over;
+  const W=Math.max(L.width,nb&&nb.w||0), H=Math.max(L.height,nb&&nb.h||0);
+  exBounds={w:W,h:H,label:{x:xOf(root),y:root.y-28,w:EX_W.label,h:56}};
+  exPos=new Map(vis.map(n=>[n.key,[xOf(n),n.y]]));
+  // keep the box that was clicked where it was on screen
+  if(exKeep&&exKeep.at){ const p=exPos.get(exKeep.key), v=exState.vt;
+    if(p){ v.x+=v.k*(exKeep.at[0]-p[0]); v.y+=v.k*(exKeep.at[1]-p[1]); } }
+  exKeep=null;
+  // a box that had keyboard focus keeps it across the redraw
+  const ae=document.activeElement, fk=ae&&ae.closest&&ae.closest("#ex-vp .nd")?ae.dataset.k:null;
+  $("#ex-vp").innerHTML=s;
+  $("#ex-svg").setAttribute("aria-label",`How source codes reach ${node.label}`);
+  if(fk){ const g=$(`#ex-vp .nd[data-k="${CSS.escape(fk)}"]`); if(g) g.focus({preventScroll:true}); }
+  exNames(vis);
+}
+// ICD-10-CM, ICD-9-CM and HCPCS names, live from NIH Clinical Tables; one redraw when they come.
+function exNames(vis){
+  const want=vis.filter(n=>n.t==="src"&&NIH_EP[n.vocab]&&!((n.vocab+":"+n.code) in nihCache)&&!exNamesPending.has(n.vocab+":"+n.code));
+  if(!want.length) return;
+  const id=exState.id;
+  for(const n of want) exNamesPending.add(n.vocab+":"+n.code);
+  Promise.all(want.map(n=>nihName(n.vocab,n.code).finally(()=>exNamesPending.delete(n.vocab+":"+n.code)))).then(names=>{
+    if(names.some(Boolean)&&exState.id===id&&$("#explorer").open){ exDraw(); exCard(); exApplyVT(); } });
+}
+// A click on a box: a "+ N more" box shows the rest; a folded box opens (and stays where it
+// was on screen); any other box toggles the selection.
+function exClick(key){
+  const n=exFind(key); if(!n) return;
+  if(n.t==="more"){ exState.showAll.add(n.parent.key); exState.sel=n.parent.key; exKeep={key:n.parent.key,at:exPos.get(n.parent.key)}; }
+  else if(n.t!=="src"&&n.t!=="label"&&n.kids.length&&!(n._k||[]).length){
+    exState.expanded.add(n.key); exState.showAll.add(n.key); exState.sel=n.key; exKeep={key,at:exPos.get(key)}; }
+  else exState.sel=exState.sel===key?null:key;
+  exDraw(); exCard(); exApplyVT();
+}
+// Centres a drawn box in the frame, between the toolbar and the card.
+function exCentre(key){
+  const p=exPos.get(key), n=exFind(key); if(!p||!n) return;
+  const r=$("#ex-stage").getBoundingClientRect(), bar=$("#ex-bar"), top=bar.offsetTop+bar.offsetHeight+8;
+  const card=$("#ex-card"), bot=card.hidden?10:card.offsetHeight+18, v=exState.vt;
+  v.x=r.width/2-(p[0]+exNodeW(n)/2)*v.k; v.y=top+(r.height-top-bot)/2-p[1]*v.k; exApplyVT();
+}
+// one step of the card's chain: Athena for concepts, Monarch for the label
+function exHop(n){
+  if(n.t==="label") return `<span class="hop"><a href="https://monarchinitiative.org/${esc(n.id)}" target="_blank" rel="noopener">${esc(n.id)}</a> ${esc(n.label)}</span>`;
+  const name=exCodeName(n), nm=exIcd(n);
+  return `<span class="hop">${n.id!=null&&!n.custom?`<a href="${athena(n.id)}" target="_blank" rel="noopener">${esc(name)}</a>`:esc(name)}${nm?` <em>${esc(nm)}</em>`:""}</span>`;
+}
+function exChip(rel){ const c=(EX_REL[rel]||["var(--muted)"])[0], t=esc(exRelName(rel));
+  return ` <span class="rel" style="color:${c};border-color:${c}">${exBack(rel)?"← "+t:t+" →"}</span> `; }
+// The card: only while something is selected. It spells out the chain to the label, every
+// step of a folded run included.
 function exCard(){
-  const card=$("#ex-card"); card.hidden=!exState.sel; if(!exState.sel) return;
-  const n=byId.get(exState.id);
-  card.innerHTML=`<button type="button" class="ex-x" id="ex-card-x" aria-label="Clear the selection">×</button>
-    <h3>${esc(n.label)}</h3><p>${esc(n.id)}</p>`;
+  const card=$("#ex-card"), n=exFind(exState.sel); card.hidden=!n;
+  if(!n){ card.innerHTML=""; return; }
+  const node=byId.get(exState.id), x=`<button type="button" class="ex-x" id="ex-card-x" aria-label="Clear the selection">×</button>`;
+  if(n.t==="label"){ card.innerHTML=x+`<h3>${esc(node.label)}</h3><p>${exHop(n)}</p><p>${exRootCount()} diagnoses. Everything to the left feeds this count.</p>`; return; }
+  const parts=[]; for(let p=n;p.parent;p=p.parent) parts.push(exHop(p)+exChip(p.rel));
+  parts.push(exHop(exRoot));
+  const what=n.t==="src"?`A source code as recorded: ${exCnt(n.n)} diagnoses.`
+    :`${fmt(n.nsrc)} source code${n.nsrc>1?"s reach":" reaches"} the label through this concept: ${fmt(n.flow)} diagnoses.`;
+  const step=n.t==="src"?EX_STEP[n.step]||"":"";
+  const flag=n.t==="anchor"&&n.flag?`<p><span style="color:var(--flag-declared);opacity:${n.flag.level==="near"?.55:1}">⚑</span> SNOMED files ${fmt(n.flag.n)} Mondo labels beneath this concept that Mondo files elsewhere.</p>`:"";
+  card.innerHTML=x+`<h3>${esc(exCodeName(n))}</h3><span>${what}</span>${step?` <span class="mut">${step}</span>`:""}
+    <div class="chain">${parts.join(" ")}</div>${flag}`;
 }
 function exSelect(key){ exState.sel=key; exDraw(); exCard(); exApplyVT(); }
 function exApplyVT(){ const v=exState.vt;
@@ -1787,28 +2090,33 @@ addEventListener("keydown",e=>{
     if(e.target.closest(".ex-key,.ex-card")) return;   // those scroll
     e.preventDefault(); const r=st.getBoundingClientRect();
     exZoomAt(Math.exp(-e.deltaY*(e.ctrlKey?0.01:0.0015)),e.clientX-r.left,e.clientY-r.top); },{passive:false});
+  const end=()=>{ drag=null; st.classList.remove("panning"); setTimeout(()=>{exMoved=false;},0); };
   st.addEventListener("pointerdown",e=>{ if(e.button||e.target.closest(".ex-ovl")) return;
     drag={x:e.clientX,y:e.clientY,vx:exState.vt.x,vy:exState.vt.y,id:e.pointerId}; exMoved=false; });
   st.addEventListener("pointermove",e=>{ if(!drag||e.pointerId!==drag.id) return;
+    if(!e.buttons){ end(); return; }   // released outside the stage: the drag is over
     const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
     if(!exMoved&&Math.hypot(dx,dy)>4){ exMoved=true; st.classList.add("panning");
       try{st.setPointerCapture(e.pointerId);}catch(_){} }
     if(exMoved){ exState.vt.x=drag.vx+dx; exState.vt.y=drag.vy+dy; exApplyVT(); } });
-  const end=()=>{ drag=null; st.classList.remove("panning"); setTimeout(()=>{exMoved=false;},0); };
   st.addEventListener("pointerup",end); st.addEventListener("pointercancel",end);
   svg.addEventListener("click",e=>{ if(exMoved) return;
+    if(e.target.closest(".flg")){ exToggleNeighbourhood(); return; }
     const box=e.target.closest(".nd");
-    if(box) exSelect(box.dataset.k); else if(exState.sel) exSelect(null); });
+    if(box) exClick(box.dataset.k); else if(exState.sel) exSelect(null); });
   svg.addEventListener("keydown",e=>{ const box=e.target.closest(".nd");
-    if(box&&(e.key==="Enter"||e.key===" ")){ e.preventDefault(); exSelect(box.dataset.k); } });
+    if(box&&(e.key==="Enter"||e.key===" ")){ e.preventDefault(); exClick(box.dataset.k); } });
   $("#ex-card").addEventListener("click",e=>{ if(e.target.closest("#ex-card-x")) exSelect(null); });
   const mid=()=>[st.clientWidth/2,st.clientHeight/2];
   $("#ex-zin").onclick=()=>exZoomAt(1.3,...mid());
   $("#ex-zout").onclick=()=>exZoomAt(1/1.3,...mid());
   $("#ex-fit").onclick=()=>exFit("all");
   $("#ex-key-btn").onclick=()=>exKey($("#ex-key").hidden);
-  $("#ex-reset").onclick=()=>{ exState.sel=null; exState.expanded.clear(); exState.showAll.clear();
-    exDraw(); exCard(); exFit("open"); };
+  $("#ex-all").onclick=()=>{ exOpenAll(); exDraw(); exCard(); exFit("open"); };
+  $("#ex-reset").onclick=()=>{ exState.sel=null; exSummary(); exDraw(); exCard(); exFit("open"); };
+  $("#ex-custom").onclick=()=>{ exState.hideCustom=!exState.hideCustom; exHidden=exApplyHide(exRoot);
+    exState.sel=null; exSummary(); exHeader(); exButtons(); exDraw(); exCard(); exFit("open"); };
+  $("#ex-nb").onclick=()=>exToggleNeighbourhood();
   $("#ex-rel").onclick=()=>{ exState.rel=!exState.rel; exButtons(); exDraw(); exApplyVT(); };
 })();
 // The ⚑ in the drawer (header and code list): one colour, fainter at level "near".
