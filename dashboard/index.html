@@ -25,9 +25,14 @@
 }
 /* the explorer's drawing: by day, white boxes with crisp borders on a cool grey stage, and a
    light tint on the label; by night, as the page */
-:root{--ex-stage:#eaeef2;--ex-box:#ffffff;--ex-line:#b9c3cb;--ex-more:#9aa6b0;--ex-lab:13%;--ex-lab-w:3}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ex-stage:#111417;--ex-box:#20262c;--ex-line:#3a444d;--ex-more:#3a444d;--ex-lab:30%;--ex-lab-w:4}}
-:root[data-theme="dark"]{--ex-stage:#111417;--ex-box:#20262c;--ex-line:#3a444d;--ex-more:#3a444d;--ex-lab:30%;--ex-lab-w:4}
+/* the relations' colours: by day a calm blue, a sage teal and a dusty indigo at like
+   saturation; by night the page's accent, step and category colours */
+:root{--ex-stage:#eaeef2;--ex-box:#ffffff;--ex-line:#b9c3cb;--ex-more:#9aa6b0;--ex-lab:13%;--ex-lab-w:3;
+  --rel-same:#3f8a80;--rel-maps:#3572c0;--rel-isa:#6f6aa8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ex-stage:#111417;--ex-box:#20262c;--ex-line:#3a444d;--ex-more:#3a444d;--ex-lab:30%;--ex-lab-w:4;
+  --rel-same:#2bb5aa;--rel-maps:#3987e5;--rel-isa:#9483ea}}
+:root[data-theme="dark"]{--ex-stage:#111417;--ex-box:#20262c;--ex-line:#3a444d;--ex-more:#3a444d;--ex-lab:30%;--ex-lab-w:4;
+  --rel-same:#2bb5aa;--rel-maps:#3987e5;--rel-isa:#9483ea}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#111417; --surface:#191d22; --surface-2:#20262c; --surface-3:#272e35;
   --border:#2c343c; --border-strong:#3a444d;
@@ -431,7 +436,7 @@ span.flagmk{cursor:default}
 .ex-stage svg text{fill:var(--ink);font-family:var(--sans)}
 .ex-stage .nd{cursor:pointer}
 .ex-stage .bx{fill:var(--ex-box);stroke:var(--ex-line);stroke-width:1}
-.ex-stage .bx.anchor{stroke:var(--accent);stroke-width:1.8}
+.ex-stage .bx.anchor{stroke:var(--rel-same);stroke-width:1.8}
 .ex-stage .bx.more,.ex-stage .bx.closed{stroke-dasharray:4 3;stroke:var(--ex-more)}
 .ex-stage .bx.more{fill:var(--ex-stage)}
 .ex-stage .bx.label{fill:color-mix(in srgb,var(--axis-mondo) var(--ex-lab),var(--ex-box));stroke:var(--axis-mondo);stroke-width:var(--ex-lab-w)}
@@ -560,9 +565,9 @@ span.flagmk{cursor:default}
     <div class="ex-ovl ex-zoom"><button type="button" id="ex-zin" aria-label="Zoom in">+</button><button type="button" id="ex-zout" aria-label="Zoom out">−</button><button type="button" id="ex-fit">Fit</button></div>
     <div class="ex-ovl ex-key" id="ex-key" hidden>
       <div class="ex-legend">
-          <span><i style="border-color:var(--accent)"></i>Mondo same_as</span>
-          <span><i style="border-color:var(--step1)"></i>OMOP Maps to</span>
-          <span><i style="border-color:var(--cat-used-branch)"></i>SNOMED Is a</span>
+          <span><i style="border-color:var(--rel-same)"></i>Mondo same_as</span>
+          <span><i style="border-color:var(--rel-maps)"></i>OMOP Maps to</span>
+          <span><i style="border-color:var(--rel-isa)"></i>SNOMED Is a</span>
           <span><i style="border-color:var(--axis-mondo)"></i>Mondo is_a</span>
           <span><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="var(--surface)" stroke="var(--ink-2)"/><text x="8" y="11" text-anchor="middle" font-size="9" fill="var(--ink-2)">S</text></svg>OHDSI standard concept</span>
           <span><i style="border-color:var(--ink-2);border-top-style:dashed"></i>dashed edge: carries no diagnoses to this label</span>
@@ -1854,8 +1859,8 @@ const EX_COVER=.8, EX_MINC=8, EX_MAXC=40, EX_ALLC=12;
 // relation -> [colour, dash]. "same concept": a standard concept Maps to itself in OMOP, drawn as
 // any Maps to. Dashes mean an edge carries no diagnoses to the label (EX_NONE); a climb whose
 // steps are not recorded is dotted.
-const EX_REL={"Mondo same_as":["var(--accent)",""],"HPO cross-reference":["var(--axis-hpo)",""],
-  "OMOP Maps to":["var(--step1)",""],"same concept":["var(--step1)",""],"SNOMED Is a":["var(--cat-used-branch)",""]};
+const EX_REL={"Mondo same_as":["var(--rel-same)",""],"HPO cross-reference":["var(--axis-hpo)",""],
+  "OMOP Maps to":["var(--rel-maps)",""],"same concept":["var(--rel-maps)",""],"SNOMED Is a":["var(--rel-isa)",""]};
 const exRelName=r=>r==="same concept"?"OMOP Maps to":r;
 const EX_NONE="5 4";
 // A folded chain's steps, in a pill at the middle of its edge, in the edge's colour.
@@ -2287,7 +2292,7 @@ function exNbDraw(L){
   const lit=(...ks)=>!sel||ks.every(k=>hl.has(k));
   const head=(x,y,dir,sz,c)=>`<polygon points="${x},${y} ${x-dir*sz},${y-sz*.72} ${x-dir*sz},${y+sz*.72}" fill="${c}"/>`;
   const curve=(x1,y1,x2,y2)=>{ const m=(x1+x2)/2; return `M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}`; };
-  const ISA="var(--cat-used-branch)", SAME="var(--accent)", MONDO="var(--axis-mondo)";
+  const ISA="var(--rel-isa)", SAME="var(--rel-same)", MONDO="var(--axis-mondo)";
   let E="", B="";
   // SNOMED Is a cross links: a concept's other parents (faint, no diagnoses)
   for(const [n,P,e] of M.cross){ if(n.y==null||P.y==null||!vis.includes(P)) continue;
@@ -2521,8 +2526,8 @@ function exTipHtml(g){
 }
 // The hover card for an edge: the relation in its colour, the boxes it joins in the direction
 // it is stated, and what it carries (diagnoses, steps, the labels a folded run stands for).
-const EX_TIPCOL={"Mondo same_as":"var(--accent)","HPO cross-reference":"var(--axis-hpo)","OMOP Maps to":"var(--step1)",
-  "SNOMED Is a":"var(--cat-used-branch)","Mondo is_a":"var(--axis-mondo)"};
+const EX_TIPCOL={"Mondo same_as":"var(--rel-same)","HPO cross-reference":"var(--axis-hpo)","OMOP Maps to":"var(--rel-maps)",
+  "SNOMED Is a":"var(--rel-isa)","Mondo is_a":"var(--axis-mondo)"};
 function exNameOf(n){ return !n?"":n===exRoot?byId.get(exState.id).label:n.t==="nblab"?n.nb.label:n.t==="nbmondo"?n.m.label:exCodeName(n); }
 function exEdgeTipHtml(e){
   const rel=e.dataset.rel, a=exFind(e.dataset.k), b=exFind(e.dataset.p), [from,to]=exBack(rel)?[b,a]:[a,b];
