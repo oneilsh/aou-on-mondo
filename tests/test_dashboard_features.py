@@ -85,6 +85,11 @@ def test_methods_popup_opens_on_click_and_stays_inside_the_window(r):
     assert r["methods_open"] and r["methods_visible"] and left >= 0 and right <= width
 
 
+def test_methods_popup_points_to_the_mapping_explorer(r):
+    assert "clicking a code opens the mapping explorer on it" in r["methods_text"]
+    assert "mapping path" not in r["methods_text"]
+
+
 def test_a_link_restores_the_search_expansions_selection_and_zoom(r):
     assert r["hash"].startswith("#v1=") and r["copy_btn"]
     assert all(r["link_same"].values()), {k: v for k, v in r["link_same"].items() if not v}

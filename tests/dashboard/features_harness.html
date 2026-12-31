@@ -83,6 +83,7 @@ async function run(){
   ev(N,`(()=>{const m=document.querySelector(".mtip"); m.querySelector(".tip").style.transition="none"; m.click();})()`); await sleep(400);
   out.methods_open=ev(N,`document.querySelector(".mtip").classList.contains("open")`);
   out.methods_visible=ev(N,`(()=>{const t=getComputedStyle(document.querySelector(".mtip .tip")); return t.visibility==="visible" && +t.opacity>0.5;})()`);
+  out.methods_text=ev(N,`document.querySelector(".mtip .tip").textContent`);
   out.methods_rect=ev(N,`(()=>{const r=document.querySelector(".mtip .tip").getBoundingClientRect(); return [Math.round(r.left),Math.round(r.right),innerWidth];})()`);
   // --- 4. deep links -------------------------------------------------------------------
   const pick=ev(A,`(()=>{const ok=n=>n.kind!=="root"&&couldShowGraph(n.id)&&(n.depth||0)>=4
