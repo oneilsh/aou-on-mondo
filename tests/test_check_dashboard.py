@@ -7,6 +7,9 @@ from pathlib import Path
 
 import pytest
 
+import synthetic as W
+from aou_mondo.build import Guards, build_mapping
+from aou_mondo.flag_neighbourhood import dashboard_file, flag_neighbourhoods
 from test_build_usage import _script as _usage_script
 
 
@@ -100,3 +103,62 @@ def test_trial_payloads_are_refused(payloads):
     data["meta"]["sample_pct"] = 5
     p.write_text(json.dumps(data))
     assert _check().main([str(payloads)]) == 1
+
+
+def _neighbourhood() -> dict:
+    """The explorer's neighbourhood file, as `dashboard_file` builds it from the synthetic
+    world."""
+    build = build_mapping(W.mondo(), W.vocab(), guards=Guards(hierarchy_min_unrelated=3))
+    nb = flag_neighbourhoods(build, W.vocab())
+    nb = {"identity": {**build.identity.as_dict(), "key": build.identity.key()}, **nb}
+    return dashboard_file(nb, W.mondo())
+
+
+def _write_neighbourhood(folder: Path, data: dict) -> None:
+    (folder / "flag_neighbourhood.json").write_text(json.dumps(data))
+
+
+def _checked(out: str) -> int:
+    return int(out.split("checked ")[1].split()[0])
+
+
+def test_neighbourhood_file_passes_and_counts(payloads, capsys):
+    assert _check().main([str(payloads)]) == 0
+    before = _checked(capsys.readouterr().out)
+    _write_neighbourhood(payloads, _neighbourhood())
+    assert _check().main([str(payloads), "--expect", str(before + 1)]) == 0
+    out = capsys.readouterr().out
+    assert _checked(out) == before + 1
+    assert "flag_neighbourhood.json" in out
+
+
+def _label(d: dict) -> dict:
+    return next(v for f in d["flags"].values() for v in f["labels"].values() if v["groups"])
+
+
+@pytest.mark.parametrize("spoil", [
+    lambda d: d.update(concept_name="x"),
+    lambda d: d.update(standard_concept_name="x"),
+    lambda d: _label(d)["groups"][0].update(source_concept_name="x"),
+    lambda d: d["identity"].update(local_only=True),
+    lambda d: d.update(count=40),
+    lambda d: d.update(n=40),
+    lambda d: next(iter(d["flags"].values())).update(diagnoses=40),
+    lambda d: _label(d)["groups"][0].update(persons=40),
+    lambda d: _label(d)["groups"][0].update(n=40),
+    lambda d: d["concepts"].update({"1": "a concept name, not a code"}),
+    lambda d: d["mondo"].update({"40": "x"}),
+    lambda d: d["identity"].pop("key"),
+    lambda d: d.pop("identity"),
+], ids=["concept_name", "standard_concept_name", "source_concept_name", "local_only",
+        "count", "top-level n", "diagnoses", "persons", "n in a group",
+        "a name as a code", "not a Mondo id", "no identity.key", "no identity"])
+def test_neighbourhood_file_with_a_name_or_a_count_fails(payloads, capsys, spoil):
+    data = _neighbourhood()
+    spoil(data)
+    _write_neighbourhood(payloads, data)
+    assert _check().main([str(payloads)]) == 1
+    out = capsys.readouterr().out
+    assert any(line.startswith("FAIL: ") and "flag_neighbourhood.json" in line
+               for line in out.splitlines())
+    assert "a concept name, not a code" not in out
