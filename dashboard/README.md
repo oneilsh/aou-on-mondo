@@ -96,7 +96,8 @@ their widths follow diagnoses. Design:
   (green stripe). More than 12 labels of a kind shows 8 and "+ N more".
 - **SNOMED concepts show their codes only**: SNOMED CT text is licensed.
 - **Deep links**: while the explorer is open, the link also holds its label, whether the
-  neighbourhood and agreeing labels are open, and the selected box.
+  neighbourhood and agreeing labels are open, whether "+ N more labels" was opened, and the
+  selected box.
 
 ## The neighbourhood file
 

@@ -1757,15 +1757,17 @@ function openExplorer(id,opts={}){
   if(opts.neighbourhood&&flagged.length) exNbOpen(flagged[0].id);   // zooms to it once drawn
   if(target) exCentre(target);
 }
-// Opens the explorer as a deep link recorded it: x = {id, nb, ag, sel}, and at, the flagged
-// concept, when it is not the one with the largest flag. A selected box that is not there
+// Opens the explorer as a deep link recorded it: x = {id, nb, ag, sel}, and, only when set,
+// at (the flagged concept, when not the one with the largest flag) and ua / aa (every ⚑ / ✓
+// label listed: "+ N more labels · show"). A selected box that is not there
 // after the opening view is skipped.
 async function exRestore(x){
   openExplorer(x.id);
   const as=exFlagAnchors();
   if(x.nb&&as.length){
     exNbOpen((as.find(a=>String(a.id)===String(x.at))||as[0]).id);
-    if(x.ag){ exState.ag=true; exNbZoom=true; exNbRender(); }
+    if(x.ag||x.ua||x.aa){ Object.assign(exState,{ag:!!x.ag,uAll:!!x.ua,aAll:!!x.aa});
+      exNbZoom=true; exNbRender(); }
     await exNeighbourhood();   // exNbOpen's redraw runs first
   }
   // meanwhile the reader may have closed the dialog or selected something else
@@ -2991,6 +2993,8 @@ function captureLinkState(){
     x={id:exState.id, nb:exState.nb, ag:exState.ag, sel:exState.sel};
     const a=exFlagAnchors()[0];
     if(exState.nb&&a&&String(a.id)!==String(exNbAt)) x.at=exNbAt;
+    if(exState.uAll) x.ua=1;                      // every label behind the flag listed
+    if(exState.aAll) x.aa=1;                      // every agreeing label listed
   }
   return {x, g:(DATA.meta||{}).generated_utc||"", q:state.q, sel:selected, ms:[...gSel], f:gFocus,
     oa:[...graphOpen].filter(x=>!base.has(x)), or:[...base].filter(x=>!graphOpen.has(x)),

@@ -123,6 +123,13 @@ def test_a_link_reselects_a_mondo_label_in_the_neighbourhood(r):
     assert r["mondo_key"] and r["ex_mondo"]["drawn"] and r["ex_mondo_back"] == r["ex_mondo"]
 
 
+@pytest.mark.parametrize("which", ["late_label", "late_code"])
+def test_a_link_restores_a_selection_behind_more_labels(r, which):
+    was, back = r[f"ex_{which}"], r[f"ex_{which}_back"]
+    assert r[which] and was["sel"] == r[which] and was["drawn"]
+    assert back == was
+
+
 def test_applying_a_link_without_the_explorer_closes_it(r):
     assert r["hash_closes"]
 

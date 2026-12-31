@@ -150,6 +150,22 @@ async function run(){
   out.mondo_key=ev(E,`(()=>{const k=[...exLast.byKey.keys()].find(k=>k.startsWith("nbl/")); exSelect(k); return k;})()`);
   await inBar(E); out.ex_mondo=ex(E);
   const K=await reopen(); out.ex_mondo_back=ex(K);
+  // selections that only "+ N more labels · show" draws: an agreeing label past the first 8,
+  // and a source code under a label behind the flag past the first 8
+  const fresh=async id=>{ ev(E,`closeExplorer(); openExplorer("${id}",{neighbourhood:true})`);
+    await until(E,`!!exNbM`); ev(E,`document.getElementById("ex-ag").click()`); await sleep(200); };
+  await fresh("MONDO:0000437");
+  out.late_label=ev(E,`(()=>{ exClick("nbmore/a"); const k="nbl/"+exNbM.A[exNbM.A.length-1].id; exSelect(k); return k; })()`);
+  await inBar(E); out.ex_late_label=ex(E);
+  const L=await reopen(); out.ex_late_label_back=ex(L);
+  await fresh("MONDO:0005178");   // osteoarthritis: some of its later labels have codes in the band
+  out.late_code=ev(E,`(()=>{ exClick("nbmore/u"); const early=new Set(exNbM.U.slice(0,8).map(l=>l.id));
+      let found=null; const w=n=>{ if(!found&&n.t==="src"&&n.labs.every(l=>l.kind==="u"&&!early.has(l.id))) found=n; n.kids.forEach(w); };
+      exNbM.roots.forEach(w); if(!found) return null;
+      for(let c=found;c.parent&&c.band;c=c.parent){ exState.expanded.add(c.parent.key); exState.showAll.add(c.parent.key); }
+      exSelect(found.key); return found.key; })()`);
+  await inBar(E); out.ex_late_code=ex(E);
+  const Q=await reopen(); out.ex_late_code_back=ex(Q);
   // closing: no explorer state in the bar; applying such a link closes an open explorer
   ev(E,`closeExplorer()`); out.bar_closed=await inBar(E);
   F.contentWindow.location.hash=ev(E,`location.hash`); await sleep(1500);
