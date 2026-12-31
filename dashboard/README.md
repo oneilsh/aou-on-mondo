@@ -16,7 +16,7 @@ midpoints, every aggregate a sum of published cells) and the mapping provenance.
   publishing.
 - **Changes since the copy** (phase 2, plan
   `docs/superpowers/plans/2026-12-14-usage-dashboard-phase-2.md`): link flags (a ⚑ on
-  flagged terms in the graph; a ⚑ icon in the drawer, on the Mondo label and on each code
+  flagged Mondo labels in the graph; a ⚑ icon in the drawer, on the Mondo label and on each code
   in its list that resolves through a flagged link), and the **review queue** (the ⚑ Review button; since issue #10 on the workbench copy only): the flagged links from `review.json`
   with their impact, filters, a decision and reason per link kept in the browser, and a
   TSV export, the review record that becomes `aou_mondo/guards.py` entries. Each score
@@ -43,11 +43,12 @@ midpoints, every aggregate a sum of published cells) and the mapping provenance.
   elsewhere) or `near` (at least 3, `HIERARCHY_NEAR_FLOOR`; `FLAG_MIN` and `FLAG_NEAR` in
   the page). In the drawer a flag is an icon only, in the explorer's flag colour (fainter
   for `near`), with the hover text "Explore the mapping neighborhood for detail on flagged
-  sources"; a click opens the explorer with the flag neighbourhood open. The graph tooltip
+  sources"; a click opens the explorer with the flag neighbourhood open. A flagged label with no
+  source codes has no explorer: its drawer ⚑ is a mark only, with the flag's words on hover. The graph tooltip
   carries a short line ("May be too broad: its SNOMED concept also covers 53 Mondo
   diseases filed elsewhere in Mondo.").
 - **The drawer**: an **Explore mapping neighborhood** button above the source-code list
-  opens the mapping explorer, and clicking a code opens it on that code (cmd or ctrl-click
+  opens the mapping explorer (only for a label with source codes), and clicking a code opens it on that code (cmd or ctrl-click
   still opens Athena). Below the list, a one-line key to the step marks and the counts.
   The subtree roll-up has no "Used terms" row, and there is no "Shares diagnoses with"
   list (the explorer shows which codes reach several Mondo labels).
@@ -71,6 +72,10 @@ midpoints, every aggregate a sum of published cells) and the mapping provenance.
   `tests/test_dashboard_search.py` and `tests/test_dashboard_features.py` (headless
   Chrome; skipped without it).
 - View locally: `python3 -m http.server` in this folder, then http://localhost:8000/.
+
+Published from the default branch by `.github/workflows/pages.yml`. Design and the work still to come
+(flags and review, strategies, comparison):
+`docs/superpowers/specs/2026-12-14-usage-dashboard-strategies-and-review-design.md`.
 
 ## The mapping explorer
 
@@ -106,7 +111,10 @@ ids, codes and Mondo labels only (no patient or diagnosis counts, no SNOMED CT t
 flagged concept: the SNOMED concepts beneath it that a Mondo label maps to, the concepts
 on the paths between and their Is a edges, and the Mondo paths to those labels. It is
 about 9.4 MB raw and 1.7 MB gzipped, and the page fetches it only when a neighbourhood is
-first opened. It is drawn only if its mapping identity is the payload's.
+first opened. It is drawn only if its mapping identity is the payload's. The file lists 790
+(flagged concept, label) pairs, 81 of which the page cannot open (no code of that label
+carries the flag in the payload); trimming them would need the payload at build time (left
+for later).
 
 It is built locally, from the workbench export of experiment
 `2026-12-30-1959-flag-neighbourhood` (`flag_neighbourhood.json.gz`, the SNOMED side) and
@@ -117,7 +125,3 @@ python scripts/flag_neighbourhood_payload.py --export <the workbench export> --o
 ```
 
 Rebuild it whenever the payloads are rebuilt, so that their identities match.
-
-Published from the default branch by `.github/workflows/pages.yml`. Design and the work still to come
-(flags and review, strategies, comparison):
-`docs/superpowers/specs/2026-12-14-usage-dashboard-strategies-and-review-design.md`.

@@ -3,7 +3,7 @@
      checks: the dialog, zoom and pan, the Key, the card, the Esc order, narrow windows; and
      (frame P) the provenance drawing: opening view, edges, folding, the card's chain, custom
      concepts, opening on a code; and the flag neighbourhood. NIH name lookups are stubbed in
-     frame P. When flag_neighbourhood.json is missing, or is the tests' wrong-identity file
+     every frame, so no request leaves the test. When flag_neighbourhood.json is missing, or is the tests' wrong-identity file
      (key "_harness"), only frame P loads and only the variant checks run.
      Writes JSON into <pre id="result">. Test-only: never copied into dashboard/. -->
 <html><head><meta charset="utf-8"></head><body>
@@ -45,6 +45,13 @@ const offCentre=fr=>{ const s=rect(fr,"#ex-stage"), b=rect(fr,'#ex-vp .nd[data-k
   return [(b.l+b.r)/2-(s.l+s.r)/2,(b.t+b.b)/2-(s.t+s.b)/2]; };
 const within=(a,b)=>a.l>=b.l-.5&&a.t>=b.t-.5&&a.r<=b.r+.5&&a.b<=b.b+.5;
 
+// NIH names, stubbed: the names are this text, and no request leaves the test
+function stubNih(fr){
+  ev(fr,`(()=>{const f=window.fetch; window.fetch=(u,...a)=>{ if(!String(u).includes("clinicaltables")) return f(u,...a);
+      const c=decodeURIComponent((/terms=([^&]+)/.exec(u)||[])[1]||"");
+      return Promise.resolve({json:()=>Promise.resolve([1,[c],null,[[c,"NIH name of "+c]]])}); };})()`);
+}
+
 // which file is served: "full" (the release file), "missing" or "wrong" (identity)
 async function variant(){
   try{ const r=await fetch("flag_neighbourhood.json"); if(!r.ok) return "missing";
@@ -54,9 +61,9 @@ async function run(){
   const mode=await variant();
   const A=document.getElementById("a"), N=document.getElementById("n"), P0=document.getElementById("p");
   P0.src="index.html";
-  if(mode!=="full"){ await ready(P0); await sleep(300); return await nbVariant(P0,mode); }
+  if(mode!=="full"){ await ready(P0); stubNih(P0); await sleep(300); return await nbVariant(P0,mode); }
   A.src=N.src="index.html";
-  await ready(A); await ready(N); await sleep(800);
+  await ready(A); stubNih(A); await ready(N); stubNih(N); await sleep(800);
   const out={};
   // --- open, header, toolbar ----------------------------------------------------------
   ev(A,`select(${JSON.stringify(FLAGGED)})`); await sleep(100);
@@ -152,7 +159,7 @@ async function run(){
   await click(N,"#ex-key-btn");
   out.narrow_key_inside=within(rect(N,"#ex-key"),rect(N,"#ex-stage"));
   // --- the provenance drawing (frame P) --------------------------------------------------
-  const P=document.getElementById("p"); await ready(P); await sleep(300);
+  const P=document.getElementById("p"); await ready(P); stubNih(P); await sleep(300);
   catchErrors(P);
   await provenance(P,out);
   await neighbourhood(P,out);
@@ -171,10 +178,6 @@ const cardChips=fr=>[...fr.contentDocument.querySelectorAll("#ex-card .rel")].ma
 const ids=fr=>JSON.parse(ev(fr,`JSON.stringify({hpo:DATA.nodes.find(n=>n.axis==="hpo"&&(n.source_codes||[]).length>2&&!n.flag).id,
     exact:DATA.nodes.find(n=>n.axis!=="hpo"&&(n.source_codes||[]).length>=2&&n.source_codes.every(c=>c.step===1)).id})`));
 async function provenance(P,out){
-  // NIH names, stubbed: the names are this text, and no request leaves the test
-  ev(P,`(()=>{const f=window.fetch; window.fetch=(u,...a)=>{ if(!String(u).includes("clinicaltables")) return f(u,...a);
-      const c=decodeURIComponent((/terms=([^&]+)/.exec(u)||[])[1]||"");
-      return Promise.resolve({json:()=>Promise.resolve([1,[c],null,[[c,"NIH name of "+c]]])}); };})()`);
   const s=rect(P,"#ex-stage");
   // opening view: the largest codes, at the 8 / 40 / 12 bounds; nothing hidden is larger
   await sect(out,"p_open",async()=>{ const o={};
@@ -484,7 +487,7 @@ async function neighbourhood(P,out){
       const edges=[[X,A],[A,t],[X,B1],[B1,B2],[B2,M],[M,t],[Y,X],[Y,D],[D,X]];
       const par=new Map(exNbFile.par); for(const [c,p] of edges){ par.set(c,[...(par.get(c)||[]).filter(q=>q!==p),p]); }
       const v={level:"flag",n:2,top:T,agree:[],groups:[
-        {lca:G1,up:2,lpath:["MONDO:9900011",me],toppath:[G1],u:[{id:U1,path:["MONDO:9900021","MONDO:9900022",U1]},{id:U2,path:[U2]}]},
+        {lca:G1,up:2,lpath:["MONDO:9900011",me],toppath:["MONDO:9900041",G1],u:[{id:U1,path:["MONDO:9900021","MONDO:9900022",U1]},{id:U2,path:[U2]}]},
         {lca:G2,up:1,lpath:[me],toppath:[G2],u:[{id:U1,path:["MONDO:9900031",U1]}]}]};
       const f={nodes:[t,X,A,M,B1,B2,Y,D],labelled:{[Y]:[U1],[M]:[U2]},labels:{[me]:v}};
       exNbFile={state:"ok",p:exNbFile.p,par,data:{...F,flags:{...F.flags,"80180":f}}};
@@ -499,6 +502,39 @@ async function neighbourhood(P,out){
     await tapBox(P,box(P,"nbm/MONDO:9900001")); o.g1card=cardText(P);
     ev(P,`exNbFile=window.__nbKeep`);
     return o; });
+  // Reset view and Hide custom concepts keep the open neighbourhood, also when its flagged
+  // concept is not in the opening view
+  await sect(out,"n_keep",async()=>{ await nbLoad(P); const o={};
+    for(const [id,anchor] of [["MONDO:0001292",444214],["MONDO:0001864",4191001]]){
+      open(P,id); await sleep(60); const r=o[id]={};
+      r.folded=ev(P,`!exFlagAnchors().find(a=>a.id===${anchor}).hot`);
+      ev(P,`exToggleNeighbourhood(${anchor})`); await nbLoad(P);
+      const see=()=>({g:nds(P).filter(g=>g.dataset.k.startsWith("nb")).length,
+        anchor:!!box(P,"label/a"+anchor),card:cardText(P),nb:ev(P,`exState.nb`)});
+      r.open=see();
+      await click(P,"#ex-reset"); r.reset=see();
+      await click(P,"#ex-custom"); r.hidden=see();
+      await click(P,"#ex-custom"); r.shown=see(); }
+    return o; });
+  // relation names on: none on the neighbourhood's faint Is a edges
+  await sect(out,"n_rel",async()=>{ open(P,FLAGGED,{neighbourhood:true}); await nbLoad(P);
+    if(ev(P,`exState.rel`)===false) await click(P,"#ex-rel");
+    const es=edgesOf(P,".ghost");
+    return {rel:ev(P,`exState.rel`),n:es.length,
+      texts:es.map(e=>({hops:+e.dataset.hops,text:(e.querySelector(".rl")||{}).textContent||"",
+        title:!!e.querySelector("title")})),
+      others:edgesOf(P).filter(e=>!e.classList.contains("ghost")&&/SNOMED Is a/.test((e.querySelector(".rl")||{}).textContent||"")).length}; });
+  // a label card's "routes not drawn" names hidden custom concepts only while they are hidden
+  await sect(out,"n_hidcard",async()=>{ open(P,OA,{neighbourhood:true}); await nbLoad(P);
+    const find=async()=>{ for(const k of labBoxes(P).map(g=>g.dataset.k)){ await tapBox(P,box(P,k));
+        const c=cardText(P); if(c.includes("routes not drawn")) return c; } return ""; };
+    const o={shown:await find()};
+    await click(P,"#ex-custom"); await sleep(60); o.hidden=await find(); return o; });
+  // a label without source codes has no explorer
+  await sect(out,"n_nocode",async()=>{ const id=ev(P,`DATA.nodes.find(n=>n.kind!=="root"&&!(n.source_codes||[]).length).id`);
+    ev(P,`closeExplorer()`); open(P,id); await sleep(30); const o={opened:isOpen(P)};
+    open(P,"MONDO:0000437"); await ev(P,`exRestore({id:${JSON.stringify(id)},nb:false,ag:false,sel:null})`);
+    o.afterLink=isOpen(P); return o; });
   // a flagged concept the file does not record: a notice, nothing drawn
   await sect(out,"n_absent",async()=>{ await nbLoad(P);
     const x=JSON.parse(ev(P,`(()=>{ const F=exNbFile.data, via=${VIA};

@@ -90,9 +90,9 @@ _SHAPE = {
 
 
 def _walk(x, spec, at: str, problems: list) -> None:
-    """Append to `problems` where `x` departs from `spec`. Messages give places and key
-    names, never values: a value out of place may be a concept name, and the log of the
-    Pages workflow is public."""
+    """Append to `problems` where `x` departs from `spec`. Messages name places and keys,
+    never values: a value out of place may be a concept name, and the log of the Pages
+    workflow is public."""
     if callable(spec):
         if not spec(x):
             problems.append(f"{at}: unexpected value")

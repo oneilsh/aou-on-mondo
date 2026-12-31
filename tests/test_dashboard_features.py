@@ -141,3 +141,14 @@ def test_a_link_reopens_the_neighbourhood_of_the_same_flagged_concept(r):
 def test_a_link_skips_an_explorer_label_or_box_that_is_not_there(r):
     assert r["gone_open"] is False and "not found" in r["gone_notice"]
     assert r["ex_nobox"]["open"] and r["ex_nobox"]["sel"] is None
+
+
+def test_a_label_without_source_codes_offers_no_explorer(r):
+    u = r["unused"]
+    assert u["row"] and u["explore"] == 0 and u["button"] == 0, u
+
+
+def test_a_flagged_label_without_source_codes_shows_a_flag_that_is_not_a_button(r):
+    f = r["flagged_bare"]
+    assert f["explore"] == 0 and f["button"] == 0, f
+    assert f["flag"] == "⚑" and f["flagTag"] == "SPAN" and f["title"] == r["flagged_bare_words"]

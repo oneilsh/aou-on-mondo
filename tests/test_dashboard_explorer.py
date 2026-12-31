@@ -107,6 +107,7 @@ def test_the_key_and_the_dialog_text(r):
     k = r["key_text"]
     for s in ("Mondo same_as", "OMOP Maps to", "SNOMED Is a", "Mondo is_a",
               "OHDSI standard concept", "custom concept", "dashed box", "10* means 1 to 20",
+              "mostly ids of 2,000,000,000 and above",
               "neighborhood"):
         assert s in k, s
     text = r["text"].lower()
@@ -464,3 +465,37 @@ def test_folded_runs_keep_their_steps_per_edge_on_both_sides(r):
 
 def test_the_key_draws_mondo_is_a_solid_as_the_drawing_does(r):
     assert "dashed" not in r["key_isa_style"]
+
+
+@pytest.mark.parametrize("mid", ["MONDO:0001292", "MONDO:0001864"])
+def test_reset_and_hide_custom_keep_the_open_neighbourhood(r, mid):
+    x = ok(r["n_keep"])[mid]
+    assert x["folded"], "the flagged concept is outside the opening view"
+    for step in ("open", "reset", "hidden", "shown"):
+        v = x[step]
+        assert v["nb"] and v["anchor"] and v["g"] > 0, (step, v)
+        assert "No flag neighborhood is recorded" not in v["card"], (step, v)
+
+
+def test_no_relation_names_on_the_neighbourhoods_faint_edges(r):
+    x = ok(r["n_rel"])
+    assert x["rel"] is True and x["n"] > 0 and x["others"] > 0
+    assert any(e["hops"] > 1 for e in x["texts"])
+    for e in x["texts"]:
+        assert e["text"] == (f"Is a · {e['hops']} steps" if e["hops"] > 1 else ""), e
+        assert e["title"]
+
+
+def test_a_label_card_names_hidden_custom_concepts_only_while_hidden(r):
+    x = ok(r["n_hidcard"])
+    assert "routes not drawn" in x["shown"] and "you have hidden" not in x["shown"]
+    assert "and the custom concepts you have hidden" in x["hidden"]
+
+
+def test_a_label_without_source_codes_has_no_explorer(r):
+    assert ok(r["n_nocode"]) == {"opened": False, "afterLink": False}
+
+
+def test_a_mondo_connector_card_names_the_folded_is_a_run(r):
+    d = ok(r["n_diamond"])
+    assert "Mondo is_a: MONDO:9900000, via MONDO:9900041." in d["g1card"], d["g1card"]

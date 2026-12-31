@@ -123,6 +123,10 @@ review in `docs/reports/`.
   (payload assembly, ported from CHARMPheno's driver) and `usage_run` (one run). `labels`
   sizes what a rung setting does to a DAG-gated model's labels (`scripts/label_sizing.py`).
   `sssom` writes a build as SSSOM files (issue #2; columns in `docs/sssom.md`).
+  `flag_neighbourhood` holds the SNOMED neighbourhood of each flagged concept, and
+  `dashboard_file`, the explorer's file; `scripts/flag_neighbourhood_payload.py` builds
+  `dashboard/flag_neighbourhood.json` locally from the workbench export and the pinned Mondo
+  release.
 - `scripts/`: runnable entry points (thin). `scripts/build_mapping.py` builds the ladder on
   the workbench (with `--sssom`, also the SSSOM files, which stay in the run folder);
   `scripts/build_usage.py` counts and writes the dashboard payloads;

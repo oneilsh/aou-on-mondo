@@ -59,6 +59,17 @@ async function run(){
     out.no_dialogs=ev(A,`!document.getElementById("flag-help") && !document.getElementById("pathdlg")`);
     out.key=ev(A,`(document.querySelector("#drawer-inner .codekey")||{}).textContent||""`);
   }
+  // labels without source codes: no explore control, and a flag that is not a button
+  const bare=sel=>ev(A,`(DATA.nodes.find(n=>n.kind!=="root"&&!(n.source_codes||[]).length&&${sel})||{}).id||null`);
+  const unused=bare("!n.flag"), flaggedBare=bare("n.flag");
+  const bareDrawer=async id=>{ await show(id); return ev(A,`(()=>{const d=document.getElementById("drawer-inner");
+      const f=d.querySelector(".body > .flagmk");
+      return {row:/Codes|Std concepts/.test(d.textContent),explore:d.querySelectorAll("[data-explore]").length,
+        flag:f?f.textContent.trim():null,flagTag:f?f.tagName:null,
+        button:d.querySelectorAll("[data-explore-flag]").length,title:f?f.title:null};})()`); };
+  if(unused) out.unused=await bareDrawer(unused);
+  if(flaggedBare){ out.flagged_bare=await bareDrawer(flaggedBare);
+    out.flagged_bare_words=ev(A,`flagWords(byId.get(${JSON.stringify(flaggedBare)}).flag)`); }
   const near=ev(A,`(DATA.nodes.find(n=>n.flag&&n.flag.level==="near"&&couldShowGraph(n.id))||{}).id||null`);
   if(near){ await show(near);
     out.near_opacity=ev(A,`(()=>{const e=document.querySelector("#drawer-inner .body > .flagmk"); return e?+getComputedStyle(e).opacity:null;})()`); }

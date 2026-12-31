@@ -149,7 +149,8 @@ def dashboard_file(nb: dict, mondo) -> dict:
     the label of every Mondo id in the file.
 
     In a group, `lpath` runs from the shared ancestor's child down to the flagged label, and
-    each `u` entry's `path` from that child down to its label; `toppath` runs from the
+    each `u` entry's `path` from that child down to its label (empty when the label behind the
+    flag is itself the shared ancestor, `lca`); `toppath` runs from the
     child of `top` (the common ancestor of the shared ancestors) down to the shared
     ancestor, and is empty when they are the same. An agreeing label's `path` runs from the
     flagged label's child down to it. `n` is the hierarchy test's count, from the build."""

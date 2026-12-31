@@ -245,6 +245,7 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
 .gflag{font-weight:700;paint-order:stroke;stroke:var(--surface);stroke-width:2.6px;pointer-events:none}
 .flagmk{font:inherit;font-size:12px;line-height:1;color:var(--flag-declared);background:none;border:0;
   padding:0 1px;margin-left:3px;cursor:pointer}
+span.flagmk{cursor:default}
 .flagmk.near{opacity:.55}
 .body>.flagmk{font-size:16px;vertical-align:middle}
 .explore{display:block;max-width:100%;margin:0 0 7px;font-family:var(--sans);white-space:normal;text-align:left}
@@ -363,9 +364,6 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
   font-size:12px;font-weight:600;font-family:var(--sans)}
 .section-t{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);
   font-weight:600;margin:4px 0 8px}
-.chiplist{display:flex;flex-wrap:wrap;gap:6px}
-.chiplist a,.chiplist span{font-family:var(--mono);font-size:11.5px;background:var(--surface-2);
-  border:1px solid var(--border);border-radius:6px;padding:3px 7px;text-decoration:none;color:var(--ink-2)}
 .warn{background:var(--cat-used-small-soft);border:1px solid var(--cat-used-small);border-radius:9px;
   padding:10px 12px;font-size:12.5px;color:var(--ink);margin-bottom:14px;line-height:1.45}
 .tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;
@@ -544,7 +542,7 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
       </div>
       <p>Edge width follows diagnoses. Arrows point the way each relation is stated: a source code Maps to its concept, a concept Is a its parent, and Mondo states same_as from the label, so those arrows point back toward the source code.</p>
       <p>Counts are diagnoses (a participant with a given source code, counted once), each source code shown as the middle of its 20-wide range, so 10* means 1 to 20; a box adds up the source codes beneath it. The view opens on the largest source codes (those covering 80% of the diagnoses) with every route to them open.</p>
-      <p>SNOMED CT names are licensed, so SNOMED concepts show their code and link to Athena; ICD names come from NIH Clinical Tables. A custom concept is a source concept outside the OHDSI vocabularies (id above 2,000,000,000).</p>
+      <p>SNOMED CT names are licensed, so SNOMED concepts show their code and link to Athena; ICD names come from NIH Clinical Tables. A custom concept is a source concept outside the OHDSI vocabularies (mostly ids of 2,000,000,000 and above).</p>
       <p><b>Flag neighborhood.</b> <span style="color:var(--flag-declared)">⚑</span> and an orange stripe mark a Mondo label behind the flag: SNOMED files its concept beneath this label's concept, but Mondo files it elsewhere. <span style="color:var(--ok)">✓</span> and a green stripe mark an agreeing label: both file it beneath this one. Below this label's codes, dashed boxes are the SNOMED concepts other Mondo labels map to and the steps between them; their faint Is a edges carry no diagnoses to this label. Those labels' own source codes flow into their concepts and on to them (codes Mondo lists for them directly are not drawn). On the right is one Mondo hierarchy: its top at the far right, deeper labels further left, and this label in its place among them.</p>
       <p>Scroll or pinch to zoom, drag to move; click empty space or press Esc to clear a selection.</p>
     </div>
@@ -1742,10 +1740,10 @@ const exState={id:null,sel:null,nb:false,ag:false,uAll:false,aAll:false,hideCust
 let exBounds={w:1,h:1,label:{x:0,y:0,w:1,h:1}};
 let exMoved=false;   // the pointer was dragged, so its click selects nothing
 function openExplorer(id,opts={}){
-  const n=byId.get(id); if(!n) return;
-  Object.assign(exState,{id,sel:null,nb:!!(opts.neighbourhood&&n.flag),ag:false,uAll:false,aAll:false,
+  const n=byId.get(id); if(!n||!(n.source_codes||[]).length) return;   // nothing to draw
+  Object.assign(exState,{id,sel:null,nb:false,ag:false,uAll:false,aAll:false,
     hideCustom:false,rel:false,expanded:new Set(),showAll:new Set()});
-  exNbAt=null; exNbM=null; exNbZoom=false; exState.nb=false;
+  exNbAt=null; exNbM=null; exNbZoom=false;
   exRoot=exTree(n); exNodes=new Map(); exPrep(exRoot); exHidden=exApplyHide(exRoot);
   exState.rel=exSummary()<=EX_ALLC;            // relation names on by default for small labels
   const target=opts.code!=null?exReveal(opts.code):null;
@@ -1762,6 +1760,7 @@ function openExplorer(id,opts={}){
 // label listed: "+ N more labels · show"). A selected box that is not there
 // after the opening view is skipped.
 async function exRestore(x){
+  if(!(byId.get(x.id).source_codes||[]).length){ closeExplorer(); return; }
   openExplorer(x.id);
   const as=exFlagAnchors();
   if(x.nb&&as.length){
@@ -1983,12 +1982,19 @@ function exToggleNeighbourhood(cid){
   const a=cid!=null?as.find(x=>String(x.id)===String(cid)):as[0]; if(!a) return;
   if(exState.nb&&(cid==null||String(exNbAt)===String(a.id))) exNbClose(); else exNbOpen(a.id);
 }
+// the open neighbourhood's flagged concept must be drawn: the label open, and the anchor out
+// of any "+ N more"
+function exNbShowAnchor(){
+  const a=exFlagAnchors().find(x=>String(x.id)===String(exNbAt)); if(!a) return;
+  exState.expanded.add(exRoot.key); if(!a.hot) exState.showAll.add(exRoot.key);
+}
+// back to the opening view; an open neighbourhood stays open
+function exRefold(){ exSummary(); if(exState.nb) exNbShowAnchor(); }
 function exNbOpen(cid){
   const a=exFlagAnchors().find(x=>String(x.id)===String(cid)); if(!a) return;
   if(String(exNbAt)!==String(a.id)) exState.ag=false;
   Object.assign(exState,{nb:true,uAll:false,aAll:false}); exNbAt=a.id; exNbZoom=true;
-  // the flagged concept must be drawn: the label open, and the anchor out of any "+ N more"
-  exState.expanded.add(exRoot.key); if(!a.hot) exState.showAll.add(exRoot.key);
+  exNbShowAnchor();
   if(exBandKey(exState.sel)) exState.sel=null;
   const st=exNbFile?exNbFile.state:null;
   if(st!=="ok"&&st!=="identity"){ const id=exState.id;
@@ -2228,7 +2234,7 @@ function exNbDraw(L){
     const x1=xOf(n)+exNodeW(n), y1=n.y-6, x2=xOf(P), y2=P.y-(P.t==="anchor"?0:6), steps=e.hops>1?` · ${e.hops} steps`:"";
     E+=`<g class="ex-e ghost${dim(n.key)}" data-rel="SNOMED Is a" data-k="${esc(n.key)}" data-p="${esc(P.key)}" data-cross="1" data-hops="${e.hops}">`+
       `<path class="ed" d="${curve(x1,y1,x2-8,y2)}" stroke="${ISA}" stroke-width="1.2"><title>${esc(`SNOMED Is a (another parent)${e.hops>1?`, ${e.hops} steps`:""}: no diagnoses reach ${node.label} this way`)}</title></path>${head(x2,y2,1,8,ISA)}`+
-      (relOn||steps?`<text class="rl" x="${(x1+x2)/2}" y="${(y1+y2)/2-5}" text-anchor="middle" style="fill:${ISA}">${esc((relOn?"SNOMED Is a":"Is a")+steps)}</text>`:"")+`</g>`; }
+      (steps?`<text class="rl" x="${(x1+x2)/2}" y="${(y1+y2)/2-5}" text-anchor="middle" style="fill:${ISA}">${esc("Is a"+steps)}</text>`:"")+`</g>`; }
   // Mondo same_as, from each label to its concepts, into the lower part of the box; a concept
   // with codes beneath carries their diagnoses on to the label
   for(const l of labs) for(const c of l.cs){ const C=M.T.get(c); if(!C||C.y==null) continue;
@@ -2283,12 +2289,12 @@ function exNbCard(n){
   const names=ls=>ls.map(l=>esc(l.label)).join(", ");
   if(n.t==="nblab"){ const l=n.nb, u=l.kind==="u", via=l.path.slice(0,-1).map(p=>esc(M.F.mondo[p]||p));
     return `<h3>${esc(l.label)}</h3><p>${mon(l.id,"")}${l.count!=null?` ${exCnt(l.count)} diagnoses under this label.`:""}`+
-      (l.notDrawn?` ${fmt(l.notDrawn)} diagnoses reach it by routes not drawn here (source codes Mondo lists for it directly, climbs whose steps are not recorded, and concepts outside this neighborhood).`:"")+`</p>`+
+      (l.notDrawn?` ${fmt(l.notDrawn)} diagnoses reach it by routes not drawn here (source codes Mondo lists for it directly, climbs whose steps are not recorded, and concepts outside this neighborhood${exState.hideCustom?", and the custom concepts you have hidden":""}).`:"")+`</p>`+
       `<p>${u?`SNOMED files its concept beneath ${esc(tc)}, which ${esc(node.label)} maps to; Mondo files it elsewhere (its Mondo path is on the right). One of the ${fmt(M.U.length)} labels behind the ⚑.`
         :`Mondo files it under ${esc(node.label)}${via.length?` (via ${via.join(" › ")})`:""}, and SNOMED files its concept beneath ${esc(tc)} too: the two agree.`}</p>`; }
   if(n.t==="nbmondo"){ const m=n.m;
-    const ups=[...m.par].filter(([,v])=>v.length).map(([p,v])=>`is_a ${esc(M.F.mondo[p]||p)} via ${v.map(esc).join(" › ")}`);
-    return `<h3>${esc(m.label)}</h3><p>${mon(m.id,"")} ${m.lca?`A shared ancestor: the nearest Mondo label ${esc(node.label)} shares with some of the labels behind the flag.`:"A Mondo label on the way between them."}${ups.length?` ${ups.join("; ")}.`:""}</p>`; }
+    const ups=[...m.par].filter(([,v])=>v.length).map(([p,v])=>`${esc(M.F.mondo[p]||p)}, via ${v.map(esc).join(" › ")}`);
+    return `<h3>${esc(m.label)}</h3><p>${mon(m.id,"")} ${m.lca?`A shared ancestor: the nearest Mondo label ${esc(node.label)} shares with some of the labels behind the flag.`:"A Mondo label on the way between them."}${ups.length?` Mondo is_a: ${ups.join("; ")}.`:""}</p>`; }
   const parts=[]; let ls=[], top=null;
   for(let p=n;p;p=p.parent){
     if(!p.band){ top=p; break; }
@@ -2369,7 +2375,8 @@ function exDraw(){
       s+=`<g class="ex-e ghost${dim(n.key)}" data-rel="SNOMED Is a" data-k="${esc(n.key)}" data-p="${esc(p.key)}" data-hops="${n._hops}">`+
         `<path class="ed" d="M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2-8} ${y2}" stroke="${c}" stroke-width="1.3"><title>${esc(`SNOMED Is a${n._hops>1?`, ${n._hops} steps`:""}: no diagnoses reach ${node.label} this way`)}</title></path>`+
         head(x2,y2,1,8,c)+
-        (relOn||steps?`<text class="rl" x="${m}" y="${(y1+y2)/2-5}" text-anchor="middle" style="fill:${c}">${esc((relOn?"SNOMED Is a":"Is a")+steps)}</text>`:"")+`</g>`;
+        // no relation name here (they stack beside the flagged concept): only a folded run's steps
+        (steps?`<text class="rl" x="${m}" y="${(y1+y2)/2-5}" text-anchor="middle" style="fill:${c}">${esc("Is a"+steps)}</text>`:"")+`</g>`;
       continue; }
     const w=ew(n.flow), sz=7+1.15*w, back=exBack(rel);
     const x1=xOf(n)+exNodeW(n), y1=n.y, x2=xOf(p), y2=p.y;
@@ -2573,9 +2580,9 @@ addEventListener("keydown",e=>{
   $("#ex-fit").onclick=()=>exFit("all");
   $("#ex-key-btn").onclick=()=>exKey($("#ex-key").hidden);
   $("#ex-all").onclick=()=>{ exOpenAll(); exDraw(); exCard(); exFit("open"); };
-  $("#ex-reset").onclick=()=>{ exState.sel=null; exSummary(); exDraw(); exCard(); exFit("open"); };
+  $("#ex-reset").onclick=()=>{ exState.sel=null; exRefold(); exDraw(); exCard(); exFit("open"); };
   $("#ex-custom").onclick=()=>{ exState.hideCustom=!exState.hideCustom; exHidden=exApplyHide(exRoot);
-    exState.sel=null; exSummary(); exHeader(); exButtons(); exDraw(); exCard(); exFit("open"); };
+    exState.sel=null; exRefold(); exHeader(); exButtons(); exDraw(); exCard(); exFit("open"); };
   $("#ex-nb").onclick=()=>exToggleNeighbourhood();
   $("#ex-hflag").onclick=()=>exToggleNeighbourhood();
   $("#ex-ag").onclick=()=>{ exState.ag=!exState.ag; exState.aAll=false; if(exBandKey(exState.sel)) exState.sel=null; exNbZoom=true; exNbRender(); };
@@ -2617,7 +2624,9 @@ function select(id,quiet){
       <button class="close" id="dfocus" title="Focus this node in the graph" aria-label="Focus in graph" style="font-size:15px">⌖</button>
       <button class="close" aria-label="Close">×</button></div></div><div class="body">`;
   html+=`<span class="pill" style="color:${cat.color};background:color-mix(in srgb,${cat.color} 15%,transparent)">${cat.label}</span>`;
-  if(n.flag) html+=flagIcon(n.flag.level);
+  // without source codes there is no explorer to open: the flag is a mark, with its words
+  if(n.flag) html+=(n.source_codes||[]).length?flagIcon(n.flag.level)
+    :`<span class="flagmk${n.flag.level==="flag"?"":" near"}" title="${esc(flagWords(n.flag))}" role="img" aria-label="${esc(flagWords(n.flag))}">⚑</span>`;
   if(n.rare) html+=` <span class="pill" style="color:var(--rare);background:color-mix(in srgb,var(--rare) 15%,transparent)" title="Mondo rare-disease designation">✦ rare · ${(n.rare_src||["Mondo"]).join(", ")}</span>`;
   html+=`<dl class="kv" style="margin-top:14px">
     <dt>${CELLS?"Diagnoses":"Patients"}${partLbl}</dt><dd style="font-size:15px;color:${n.state==="reported"?cat.color:"var(--ink)"}">${disp}${withheldWhy}${CELLS&&n.imputed?`<div style="font-size:11.5px;color:var(--muted);margin-top:2px">* includes ${fmt(n.imputed)} code${n.imputed===1?"":"s"} with 1–20 diagnoses, each shown as 10</div>`:""}</dd>
@@ -2642,7 +2651,6 @@ function select(id,quiet){
   inner.innerHTML=html;
   inner.querySelector(".close[aria-label='Close']").onclick=closeDrawer;
   const df=inner.querySelector("#dfocus"); if(df) df.onclick=()=>focusNode(id);
-  inner.querySelectorAll("[data-goto]").forEach(a=>a.onclick=()=>{const t=a.getAttribute("data-goto");select(t);});
   renderGraph();
   // (pan-to-center on select intentionally disabled — the view stays put)
   if(!quiet && matchMedia("(max-width:900px)").matches) $("#drawer").scrollIntoView({behavior:"smooth",block:"nearest"});
@@ -2660,11 +2668,11 @@ function codesRow(n){
     const list=n.codes.slice(0,24).map(c=>{const t=`${c.vocab} ${esc(String(c.code))}`;
       const href=c.id?athena(c.id):athenaSearch(c.code);
       return `<a href="${href}" target="_blank" rel="noopener" title="${c.vocab}${cname(c.id)?" · "+esc(cname(c.id)):""}${c.id?"":" — search Athena for this code"}">${t}</a>${NAMES&&cname(c.id)?` <span style="color:var(--muted)">${esc(cname(c.id))}</span>`:""}`;}).join(NAMES?"<br>":", ");
-    return `<dt>Codes (${n.n_codes||n.codes.length})</dt><dd>${EXPLORE_BTN}${list}${n.codes.length>24?` +${n.codes.length-24}`:""}`+
+    return `<dt>Codes (${n.n_codes||n.codes.length})</dt><dd>${list}${n.codes.length>24?` +${n.codes.length-24}`:""}`+
       (byv?`<div style="color:var(--muted);margin-top:3px">${byv}</div>`:"")+`</dd>`;
   }
   const std=(n.std_concepts||[]);                   // standard-space fallback
-  return `<dt>Std concepts</dt><dd>${EXPLORE_BTN}${std.map(c=>`<a href="${athena(c)}" target="_blank" rel="noopener">${c}</a>${cname(c)?` <span style="color:var(--muted)">${esc(cname(c))}</span>`:""}`).join(NAMES?"<br>":", ")||"—"}</dd>`;
+  return `<dt>Std concepts</dt><dd>${std.map(c=>`<a href="${athena(c)}" target="_blank" rel="noopener">${c}</a>${cname(c)?` <span style="color:var(--muted)">${esc(cname(c))}</span>`:""}`).join(NAMES?"<br>":", ")||"—"}</dd>`;
 }
 // Human-readable names for PUBLIC-DOMAIN source vocabularies, resolved live from NIH
 // Clinical Tables (clinicaltables.nlm.nih.gov — CORS-enabled, no key, US-government
