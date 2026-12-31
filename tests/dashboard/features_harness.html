@@ -40,7 +40,7 @@ async function run(){
     out.drawer_text=drawerText();
     out.explore=ev(A,`(()=>{const b=document.querySelector("#drawer-inner button[data-explore]"); if(!b) return null;
         const code=document.querySelector("#drawer-inner a[data-ci]");
-        return {text:b.textContent.trim(), row:b.closest("dd").previousElementSibling.textContent,
+        return {text:b.querySelector("span").textContent.trim(), sm:b.classList.contains("sm"), icon:!!b.querySelector("svg"), row:b.closest("dd").previousElementSibling.textContent,
                 above:!!(b.compareDocumentPosition(code)&Node.DOCUMENT_POSITION_FOLLOWING)};})()`);
     await click("#drawer-inner [data-explore]"); out.explore_calls=calls();
     const icons=sel=>ev(A,`(()=>{const probe=document.createElement("span"); probe.style.color="var(--flag-declared)";

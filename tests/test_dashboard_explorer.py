@@ -55,7 +55,7 @@ def test_the_toolbar(r):
         assert t[i]["shown"] and not t[i]["disabled"], i
     for i in ("ex-all", "ex-custom"):
         assert t[i]["shown"] and not t[i]["disabled"], i
-    assert t["ex-custom"]["text"] == "Hide custom concepts"
+    assert t["ex-custom"]["text"] == "Collapse custom concepts"
     assert t["ex-nb"]["text"] == "⚑ Flag neighborhood" and not t["ex-nb"]["disabled"]
     assert t["ex-nb"]["shown"] and not t["ex-ag"]["shown"]
     assert t["ex-ag"]["text"] == "✓ Agreeing labels"
@@ -64,7 +64,7 @@ def test_the_toolbar(r):
 
 
 def test_the_state_object(r):
-    assert r["state_keys"] == sorted(["id", "sel", "nb", "ag", "uAll", "aAll", "hideCustom",
+    assert r["state_keys"] == sorted(["id", "sel", "nb", "ag", "uAll", "aAll", "collapseCustom",
                                       "rel", "expanded", "showAll", "vt"])
 
 
@@ -106,7 +106,7 @@ def test_escape_closes_the_key_then_the_selection_then_the_dialog(r):
 def test_the_key_and_the_dialog_text(r):
     k = r["key_text"]
     for s in ("Mondo same_as", "OMOP Maps to", "SNOMED Is a", "Mondo is_a",
-              "OHDSI standard concept", "custom concept", "dashed box", "10* means 1 to 20",
+              "OHDSI standard concept", "custom concept", "dashed box", "≤20 means 1 to 20",
               "mostly ids of 2,000,000,000 and above",
               "neighborhood"):
         assert s in k, s
@@ -146,8 +146,8 @@ def test_edges_point_the_way_relations_are_stated(r):
     e = ok(r["p_edges"])
     assert e["n"] > 10 and e["bad"] == []
     assert {"Mondo same_as", "OMOP Maps to", "SNOMED Is a"} <= set(e["rels"])
-    # SNOMED 230227009 is its own standard concept: a dashed Maps to
-    assert e["self"] and all(x["rel"] == "OMOP Maps to" and x["dash"] for x in e["self"])
+    # SNOMED 230227009 is its own standard concept: a plain Maps to (dashes mean no diagnoses)
+    assert e["self"] and all(x["rel"] == "OMOP Maps to" and not x["dash"] for x in e["self"])
     assert e["mono"], "edge width follows diagnoses"
     # arrowheads grow with the width: 7 + 1.15 * width
     for w, length in e["heads"]:
@@ -182,14 +182,14 @@ def test_the_card_chain_for_a_climbed_code(r):
     assert "step 4" in c["card"]
 
 
-def test_hide_custom_concepts(r):
+def test_collapse_custom_concepts(r):
     c = ok(r["p_custom"])
-    assert c["button"] == {"disabled": False, "text": "Hide custom concepts"}
-    assert c["before"] > 0 and c["drawn"] == 0 and c["pressed"] == "true"
-    assert "184 custom concepts hidden (2,760)" in c["head"]
+    assert c["button"] == {"disabled": False, "text": "Collapse custom concepts"}
+    assert c["before"] > 0 and c["beforeMax"] > 1, "some box is reached by several custom concepts"
+    assert c["pressed"] == "true" and c["afterMax"] == 1 and c["bundles"] > 0 and c["drawn"] < c["before"]
     assert c["unbalanced"] == []
-    assert c["rootCount"].endswith(f" · {c['count'] - 2760:,}")
-    assert "hidden" not in c["head_after"] and c["drawn_after"] == c["before"]
+    assert c["rootCount"] == c["rootBefore"], "collapsing changes no count"
+    assert "hidden" not in c["head"] and c["drawn_after"] == c["before"]
 
 
 def test_the_label_opens_centred(r):
@@ -253,7 +253,7 @@ def test_expand_all_and_reset_view(r):
 def test_a_climbed_code_without_recorded_steps_still_reaches_the_label(r):
     c = ok(r["p_nullpath"])
     assert c["top"] == c["count"]            # no diagnosis missing from the boxes
-    assert c["unrec"] > 0 and c["unrecRel"] == ["SNOMED Is a"] and c["unrecDash"]
+    assert c["unrec"] > 0 and c["unrecRel"] == ["SNOMED Is a"] and c["unrecDash"]   # dotted
     assert c["unrecParent"] == ["label"]
     assert c["unrecText"] == ["SNOMED Is a · steps not recorded"]
     assert c["sel"] and c["sel"].endswith(f"/s{c['code']}") and c["drawn"] and c["inView"]
@@ -307,7 +307,7 @@ def test_the_label_keeps_its_central_box_in_its_mondo_position(r):
     root = o["root"]
     assert "label" in root["cls"].split()
     assert root["rootX"] is not None and root["x"] == root["rootX"] >= root["col"]
-    assert root["hdr"] == [root["x"]]
+    assert root["hdr"] == 0                       # no column headers: the hover card names the role
     assert o["rootIsA"] >= 1                      # Mondo is_a from the label to its parent
     assert root["x"] > o["bandX"]
 
@@ -468,7 +468,7 @@ def test_the_key_draws_mondo_is_a_solid_as_the_drawing_does(r):
 
 
 @pytest.mark.parametrize("mid", ["MONDO:0001292", "MONDO:0001864"])
-def test_reset_and_hide_custom_keep_the_open_neighbourhood(r, mid):
+def test_reset_and_collapse_custom_keep_the_open_neighbourhood(r, mid):
     x = ok(r["n_keep"])[mid]
     assert x["folded"], "the flagged concept is outside the opening view"
     for step in ("open", "reset", "hidden", "shown"):
@@ -486,12 +486,6 @@ def test_no_relation_names_on_the_neighbourhoods_faint_edges(r):
         assert e["title"]
 
 
-def test_a_label_card_names_hidden_custom_concepts_only_while_hidden(r):
-    x = ok(r["n_hidcard"])
-    assert "routes not drawn" in x["shown"] and "you have hidden" not in x["shown"]
-    assert "and the custom concepts you have hidden" in x["hidden"]
-
-
 def test_a_label_without_source_codes_has_no_explorer(r):
     assert ok(r["n_nocode"]) == {"opened": False, "afterLink": False}
 
@@ -499,3 +493,80 @@ def test_a_label_without_source_codes_has_no_explorer(r):
 def test_a_mondo_connector_card_names_the_folded_is_a_run(r):
     d = ok(r["n_diamond"])
     assert "Mondo is_a: MONDO:9900000, via MONDO:9900041." in d["g1card"], d["g1card"]
+
+
+# The hover card: a box's details at reading size, whatever the zoom (it names the role the
+# column headers used to give).
+def test_hovering_a_box_shows_its_details_in_a_card(r):
+    o = ok(r["n_hover"])
+    assert o["start"] is False
+    for k in ("label", "anchor", "nblab", "nbmondo", "ghost", "src"):
+        if k in o:
+            assert o[k]["shown"] and o[k]["in"], (k, o[k])
+    assert "nblab" in o, "a label behind the flag is on screen"
+    assert o["label"]["text"].startswith(o["nodeLabel"]) and "Mondo label" in o["label"]["text"]
+    a = o["anchor"]["text"]
+    assert a.startswith(o["anchorName"]) and "Concept Mondo maps to" in a and "⚑ 19 Mondo labels filed elsewhere" in a
+    assert "Behind the flag" in o["nblab"]["text"]
+    assert "Source code, as recorded" in o["src"]["text"] or "Custom concept" in o["src"]["text"]
+    if "nbmondo" in o:
+        assert "Mondo label" in o["nbmondo"]["text"]
+    if "ghost" in o:
+        assert "SNOMED concept in the flag neighborhood" in o["ghost"]["text"]
+
+
+def test_the_hover_card_hides_on_leave_press_and_touch(r):
+    o = ok(r["n_hover"])
+    assert o["left"] is False and o["touch"] is False and o["pressed"] is False
+
+
+def test_hovering_an_edge_shows_its_relation_ends_and_load(r):
+    o = ok(r["n_hover"])
+    assert o["titles"] == 0, "no native tooltips left in the drawing"
+    for k, rel in (("eMaps", "OMOP Maps to"), ("eSame", "Mondo same_as"), ("eGhost", "SNOMED Is a"),
+                   ("eIsa", "Mondo is_a")):
+        e = o[k]
+        assert e, k
+        assert e["shown"] and e["in"] and e["lit"] and e["hit"], (k, e)
+        # one step reads "A → B"; a folded chain lists its nodes, each but the last ending in "→"
+        assert e["text"].startswith(rel) and "→" in e["text"], (k, e["text"])
+    assert "diagnoses" in o["eMaps"]["text"]
+    # Mondo states same_as from the label: the card reads label → concept
+    assert o["eSame"]["text"].split(" → ")[1].startswith("SNOMED "), o["eSame"]["text"]
+    assert "no diagnoses reach" in o["eGhost"]["text"]
+
+
+def test_one_code_with_1_to_20_diagnoses_reads_le_20_and_totals_keep_the_star(r):
+    f = ok(r["n_hover"])["fmt"]
+    assert f["box"] == "≤20" and f["one"] == "≤20"
+    assert f["total"] == "350*" and f["plain"] == "30"
+    assert f["drawn"] is False
+
+
+def test_dashed_edges_carry_no_diagnoses_and_their_boxes_are_solid(r):
+    o = ok(r["n_open"])
+    assert o["ghost"] and all(e["dash"] for e in o["ghost"])
+    assert all(d for d in o["sameZero"]) and not any(o["sameFlow"])
+    assert o["flowDashed"] == 0, "no edge that carries diagnoses is dashed (a dotted climb aside)"
+    assert o["ghostBoxDash"] and all(d in ("none", "") for d in o["ghostBoxDash"]), o["ghostBoxDash"]
+
+
+def test_a_folded_chain_shows_a_pill_and_its_card_lists_the_chain(r):
+    f = ok(r["n_hover"]).get("fold")
+    assert f, "a folded chain is on screen"
+    assert f["pill"] and f["pillText"].endswith(f"{f['via'] + 1} steps")
+    # a list read top to bottom: an arrow after every node but the last, no up arrows
+    assert f["arrows"] == f["via"] + 1 and not f["ups"], f
+    assert f["text"].startswith(f"{f['rel']} · {f['via'] + 1} steps")
+
+
+def test_connecting_mondo_labels_show_their_id_and_what_is_mapped_to_them(r):
+    o = ok(r["n_hover"])
+    assert o["mondoSubs"] and all(s.startswith("MONDO:") for s in o["mondoSubs"]), o["mondoSubs"]
+    assert o["mondoId"] in o["mondoTip"] and "mapped to this label itself" in o["mondoTip"]
+
+
+def test_a_selection_dims_dashed_and_zero_edges_too(r):
+    o = ok(r["n_hover"])
+    assert o["dimGhost"] > 0
+    assert o["dimmed"] and max(o["dimmed"]) <= 0.25, sorted(set(o["dimmed"]))

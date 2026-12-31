@@ -248,7 +248,13 @@ tr.trow:hover{background:var(--surface-2);cursor:pointer}
 span.flagmk{cursor:default}
 .flagmk.near{opacity:.55}
 .body>.flagmk{font-size:16px;vertical-align:middle}
-.explore{display:block;max-width:100%;margin:0 0 7px;font-family:var(--sans);white-space:normal;text-align:left}
+/* the way into the mapping explorer: the drawer's main action */
+.explore{display:flex;align-items:center;gap:9px;width:100%;margin:2px 0 10px;padding:9px 12px;border-radius:9px;
+  font-family:var(--sans);font-size:13.5px;font-weight:600;text-align:left;white-space:normal;color:var(--ink);
+  background:color-mix(in srgb,var(--accent) 16%,var(--surface));border:1px solid var(--accent)}
+.explore:hover{background:color-mix(in srgb,var(--accent) 28%,var(--surface));border-color:var(--accent)}
+.explore svg{flex:none;color:var(--accent)}
+.explore .go{margin-left:auto;color:var(--accent);font-size:15px}
 .queuedlg details.qhow{padding:0 18px 6px;font-size:12.5px;color:var(--ink-2)}
 .queuedlg details.qhow summary{cursor:pointer;color:var(--desc);font-weight:600}
 .queuedlg .qhow-b{max-height:32vh;overflow:auto;line-height:1.5}
@@ -421,14 +427,28 @@ span.flagmk{cursor:default}
 .ex-stage .code{font:600 11.5px var(--mono)}
 .ex-stage .sub{font-size:10.5px;fill:var(--ink-2)}
 .ex-stage .cnt{font:11px var(--mono);fill:var(--ink-2)}
-.ex-stage .hdr{font-size:10.5px;font-weight:600;fill:var(--muted)}
-.ex-stage .rl{font-size:9.5px;paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+/* the hover card: a box's details at reading size, whatever the zoom */
+.ex-tip{position:absolute;z-index:4;pointer-events:none;max-width:360px;padding:7px 11px;background:var(--surface);
+  border:1px solid var(--border-strong);border-radius:8px;box-shadow:var(--shadow);font-size:13px;line-height:1.45;color:var(--ink-2)}
+.ex-tip b{display:block;color:var(--ink);font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.ex-tip b.code{font-family:var(--mono);font-size:13.5px}
+.ex-tip span.code{font-family:var(--mono);font-size:12.5px}
+.ex-tip .id{color:var(--muted);font-size:12px;margin-left:6px}
+/* a folded chain: its steps in a pill at the middle of the edge */
+.ex-stage .fold rect{fill:var(--bg);stroke-width:1.4}
+.ex-stage .fold text{font-weight:600}
+/* an edge's hover area (wider than the line) and the edge under the pointer */
+.ex-stage .ex-e .hit{fill:none;stroke:transparent;stroke-width:12;pointer-events:stroke}
+.ex-stage .ex-e.hov{opacity:1}
+.ex-stage .ex-e.hov .ed{filter:brightness(1.4) drop-shadow(0 0 2px currentColor)}
+.ex-tip .mut{color:var(--muted);font-size:12.5px}
+.ex-stage .rl{font-size:11px;paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
 .ex-stage .flagt{font-size:10.5px;font-weight:600}
 .ex-stage .flg{cursor:pointer}
 .ex-stage .std circle{fill:var(--surface);stroke:var(--ink-2);stroke-width:1.2}
 .ex-stage .std text{font:600 9px var(--mono);fill:var(--ink-2)}
 .ex-stage .ed{fill:none;stroke-linecap:round}
-.ex-stage .bx.ghost{fill:var(--surface);stroke:var(--ink-2);stroke-width:1.5;stroke-dasharray:5 3}
+.ex-stage .bx.ghost{fill:var(--surface);stroke:var(--ink-2);stroke-width:1.5}
 .ex-stage .ex-e.ghost,.ex-stage .ex-e.faint{opacity:.6}
 .ex-stage .ml{font-size:12px;font-weight:600}
 .ex-stage .bx.mo{fill:var(--surface-2);stroke:var(--axis-mondo);stroke-width:1.2}
@@ -436,6 +456,8 @@ span.flagmk{cursor:default}
 .ex-stage .flg:focus{outline:none}
 .ex-stage .flg:focus-visible text{stroke:var(--ink);stroke-width:.6px}
 .ex-stage .dim{opacity:.22}
+/* a dimmed dashed or zero edge: the rule above loses to .ghost/.faint's 0.6, so say it here */
+.ex-stage .ex-e.ghost.dim,.ex-stage .ex-e.faint.dim{opacity:.13}
 .ex-stage .nd:focus{outline:none}
 .ex-stage .nd:focus-visible .bx:not(.label){stroke:var(--ink);stroke-width:2.4}
 .ex-stage .nd:focus-visible .bx.label{stroke-dasharray:6 3}
@@ -452,7 +474,7 @@ span.flagmk{cursor:default}
   <header class="top">
     <div class="brand">
       <h1 id="brand-h1">Counting Diagnoses: AllOfUs on Mondo</h1>
-      <p>Diagnosis counts from the AllOfUs EHR database mapped to the Mondo disease and HPO phenotype ontologies. Counts are of diagnoses (a participant with a given source code, counted once); each code's count is shown as the middle of its 20-wide range (1&ndash;20 as 10, 21&ndash;40 as 30, &hellip;), and totals add those up. Similar counts may be found at the <a href="https://databrowser.researchallofus.org/" target="_blank" rel="noopener">AllOfUs Public Data Browser</a>. <span id="interim-note" hidden><b>Interim data:</b> some exact counts are temporarily shown as ranges, and the rolled-up view shows a bracket, while a stricter small-cell protection is applied; full detail returns with the next data refresh. </span><span class="mtip" tabindex="0">Methods details<span class="tip" role="tooltip"><span>Each participant's coded conditions in the AllOfUs <em>condition_occurrence</em> table are routed to a single best-home term by a ladder, taking the most specific reachable: (1) the <em>source</em> code (e.g. ICD) is one of a Mondo term's <em>same&nbsp;as</em> cross-references; else (2) its standardized SNOMED concept maps to a Mondo term via OMOP <em>Maps&nbsp;to</em>; else (3) the concept is an exact <b>HPO</b> phenotype term (used when Mondo has no specific term); else (4) it is rolled up the SNOMED hierarchy to the nearest Mondo ancestor. Mondo (diseases) is preferred, so HPO (phenotypes) claims only what Mondo would otherwise over-generalize &mdash; headache, nausea, lab abnormalities, and the like. Each count is of <em>diagnoses</em>: a participant with a given source code, counted once however often it was recorded. A term's count adds up its codes' counts, and its named / climbed-only split adds up the codes of each kind. Each code's count is shown as the middle of its 20-wide range &mdash; 1&ndash;20 as <b>10*</b>, 21&ndash;40 as 30, 41&ndash;60 as 50, and so on, the same ranges the AllOfUs Data Browser uses &mdash; and every total adds those values up.</span><span>The two ontologies are drawn together but <b>unlinked</b>: Mondo diseases grow rightward from the center, HPO phenotypes leftward, their roots meeting in the middle. Both keep their real branch structure &mdash; a grouping term with no code of its own is retained when it is a genuine <em>branch point</em> (two or more children lead to used terms); purely linear pass-through levels are collapsed.</span><span>A single coded condition can legitimately reach several terms in one ontology at once — its SNOMED concept is shared by several terms (OMOP's ICD&rarr;SNOMED <em>Maps&nbsp;to</em> is one-to-many), or it rolled up to several equally-near ancestors in Mondo's poly-hierarchy. So a term's own count answers "how many participants touch this term," and these per-term counts are not meant to be added together. A subtree roll-up adds the diagnoses of every term beneath it, counting each source code once even when it reaches several of those terms.</span><span>Two node-size views are available. <em>Per-term</em> sizes each node by its own count, so a broad classification can look small while its specific children are large. <em>Rolled up</em> sizes each node by its subtree's diagnoses.</span><span>In a term's panel each source code is marked by the ladder step that placed it &mdash; <b style="color:var(--step1)">&equiv;</b>&nbsp;same-as, <b style="color:var(--step2)">&rarr;</b>&nbsp;via SNOMED, <b style="color:var(--step3)">&#9670;</b>&nbsp;HPO, <b style="color:var(--step4)">&uarr;</b>&nbsp;climbed &mdash; and clicking a code opens the mapping explorer on it. The <em>Count</em> toggle splits each term's patients into those with at least one code that names the term (steps 1&ndash;3) and those reached only by climbing (step 4).</span><span>The HPO step's SNOMED cross-references were removed from HPO on 2026-09-01; they come from a pinned file of the Monarch mapping commons, so this step cannot be rerun on a current HPO release. This service uses the Human Phenotype Ontology (hp.obo 2026-06-23; SNOMED cross-references from monarch-mapping-commons hp-snomed-xref.sssom.tsv at 0707f87). Find out more at <a href="https://hpo.jax.org/" target="_blank" rel="noopener">hpo.jax.org</a>.</span><span><b>Note that many Mondo disease entries do not have corresponding codes that would be found in an EHR; others do, but there is no direct mapping between them. Small counts or counts of 0 should thus be interpreted as absence of evidence, rather than evidence of absence.</b></span></span></span></p>
+      <p>Diagnosis counts from the AllOfUs EHR database mapped to the Mondo disease and HPO phenotype ontologies. Counts are of diagnoses (a participant with a given source code, counted once); each code's count is shown as the middle of its 20-wide range (21&ndash;40 as 30, 41&ndash;60 as 50, &hellip;; 1&ndash;20 as &le;20, counted as 10), and totals add those up. Similar counts may be found at the <a href="https://databrowser.researchallofus.org/" target="_blank" rel="noopener">AllOfUs Public Data Browser</a>. <span id="interim-note" hidden><b>Interim data:</b> some exact counts are temporarily shown as ranges, and the rolled-up view shows a bracket, while a stricter small-cell protection is applied; full detail returns with the next data refresh. </span><span class="mtip" tabindex="0">Methods details<span class="tip" role="tooltip"><span>Each participant's coded conditions in the AllOfUs <em>condition_occurrence</em> table are routed to a single best-home term by a ladder, taking the most specific reachable: (1) the <em>source</em> code (e.g. ICD) is one of a Mondo term's <em>same&nbsp;as</em> cross-references; else (2) its standardized SNOMED concept maps to a Mondo term via OMOP <em>Maps&nbsp;to</em>; else (3) the concept is an exact <b>HPO</b> phenotype term (used when Mondo has no specific term); else (4) it is rolled up the SNOMED hierarchy to the nearest Mondo ancestor. Mondo (diseases) is preferred, so HPO (phenotypes) claims only what Mondo would otherwise over-generalize &mdash; headache, nausea, lab abnormalities, and the like. Each count is of <em>diagnoses</em>: a participant with a given source code, counted once however often it was recorded. A term's count adds up its codes' counts, and its named / climbed-only split adds up the codes of each kind. Each code's count is shown as the middle of its 20-wide range &mdash; 21&ndash;40 as 30, 41&ndash;60 as 50, and so on, the same ranges the AllOfUs Data Browser uses; 1&ndash;20 is shown as <b>&le;20</b> &mdash; and every total adds those values up, counting a &le;20 code as 10 and marking the total with a <b>*</b>.</span><span>The two ontologies are drawn together but <b>unlinked</b>: Mondo diseases grow rightward from the center, HPO phenotypes leftward, their roots meeting in the middle. Both keep their real branch structure &mdash; a grouping term with no code of its own is retained when it is a genuine <em>branch point</em> (two or more children lead to used terms); purely linear pass-through levels are collapsed.</span><span>A single coded condition can legitimately reach several terms in one ontology at once — its SNOMED concept is shared by several terms (OMOP's ICD&rarr;SNOMED <em>Maps&nbsp;to</em> is one-to-many), or it rolled up to several equally-near ancestors in Mondo's poly-hierarchy. So a term's own count answers "how many participants touch this term," and these per-term counts are not meant to be added together. A subtree roll-up adds the diagnoses of every term beneath it, counting each source code once even when it reaches several of those terms.</span><span>Two node-size views are available. <em>Per-term</em> sizes each node by its own count, so a broad classification can look small while its specific children are large. <em>Rolled up</em> sizes each node by its subtree's diagnoses.</span><span>In a term's panel each source code is marked by the ladder step that placed it &mdash; <b style="color:var(--step1)">&equiv;</b>&nbsp;same-as, <b style="color:var(--step2)">&rarr;</b>&nbsp;via SNOMED, <b style="color:var(--step3)">&#9670;</b>&nbsp;HPO, <b style="color:var(--step4)">&uarr;</b>&nbsp;climbed &mdash; and clicking a code opens the mapping explorer on it. The <em>Count</em> toggle splits each term's patients into those with at least one code that names the term (steps 1&ndash;3) and those reached only by climbing (step 4).</span><span>The HPO step's SNOMED cross-references were removed from HPO on 2026-09-01; they come from a pinned file of the Monarch mapping commons, so this step cannot be rerun on a current HPO release. This service uses the Human Phenotype Ontology (hp.obo 2026-06-23; SNOMED cross-references from monarch-mapping-commons hp-snomed-xref.sssom.tsv at 0707f87). Find out more at <a href="https://hpo.jax.org/" target="_blank" rel="noopener">hpo.jax.org</a>.</span><span><b>Note that many Mondo disease entries do not have corresponding codes that would be found in an EHR; others do, but there is no direct mapping between them. Small counts or counts of 0 should thus be interpreted as absence of evidence, rather than evidence of absence.</b></span></span></span></p>
     </div>
     <div class="toolbar">
       <button class="btn" id="review-btn" hidden title="Link review queue: standard-exact links the hierarchy test flagged, with what rides on them">⚑ Review <span id="review-n"></span></button>
@@ -522,7 +544,7 @@ span.flagmk{cursor:default}
       <button type="button" id="ex-all" title="Open every folded box">Expand all</button>
       <button type="button" id="ex-reset" title="Fold back to the opening view">Reset view</button>
       <button type="button" id="ex-rel" aria-pressed="false">Relation names</button>
-      <button type="button" id="ex-custom" aria-pressed="false" title="Hide source concepts outside the OHDSI vocabularies">Hide custom concepts</button>
+      <button type="button" id="ex-custom" aria-pressed="false" title="Bundle the custom concepts (outside the OHDSI vocabularies) that reach the same box into one box, their diagnoses added up">Collapse custom concepts</button>
       <button type="button" id="ex-nb" aria-pressed="false">⚑ Flag neighborhood</button>
       <button type="button" id="ex-ag" aria-pressed="false" hidden>✓ Agreeing labels</button>
       <button type="button" id="ex-key-btn" aria-expanded="false" aria-controls="ex-key">Key</button>
@@ -532,21 +554,23 @@ span.flagmk{cursor:default}
       <div class="ex-legend">
           <span><i style="border-color:var(--accent)"></i>Mondo same_as</span>
           <span><i style="border-color:var(--step1)"></i>OMOP Maps to</span>
-          <span><i style="border-color:var(--step1);border-top-style:dashed"></i>OMOP Maps to itself: the code is a standard concept</span>
           <span><i style="border-color:var(--cat-used-branch)"></i>SNOMED Is a</span>
           <span><i style="border-color:var(--axis-mondo)"></i>Mondo is_a</span>
           <span><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="var(--surface)" stroke="var(--ink-2)"/><text x="8" y="11" text-anchor="middle" font-size="9" fill="var(--ink-2)">S</text></svg>OHDSI standard concept</span>
+          <span><i style="border-color:var(--ink-2);border-top-style:dashed"></i>dashed edge: carries no diagnoses to this label</span>
+          <span><i style="border-color:var(--ink-2);border-top-style:dotted;border-top-width:3px"></i>dotted edge: a climb whose steps are not recorded</span>
           <span><i class="box"></i>dashed box: folded, click to open</span>
           <span><b style="color:var(--flag-declared)">⚑</b>behind the flag</span>
           <span><b style="color:var(--ok)">✓</b>agreeing label</span>
       </div>
       <p>Edge width follows diagnoses. Arrows point the way each relation is stated: a source code Maps to its concept, a concept Is a its parent, and Mondo states same_as from the label, so those arrows point back toward the source code.</p>
-      <p>Counts are diagnoses (a participant with a given source code, counted once), each source code shown as the middle of its 20-wide range, so 10* means 1 to 20; a box adds up the source codes beneath it. The view opens on the largest source codes (those covering 80% of the diagnoses) with every route to them open.</p>
+      <p>Counts are diagnoses (a participant with a given source code, counted once), each source code shown as the middle of its 20-wide range, and ≤20 means 1 to 20; a box adds up the source codes beneath it, counting a ≤20 code as 10. The view opens on the largest source codes (those covering 80% of the diagnoses) with every route to them open.</p>
       <p>SNOMED CT names are licensed, so SNOMED concepts show their code and link to Athena; ICD names come from NIH Clinical Tables. A custom concept is a source concept outside the OHDSI vocabularies (mostly ids of 2,000,000,000 and above).</p>
-      <p><b>Flag neighborhood.</b> <span style="color:var(--flag-declared)">⚑</span> and an orange stripe mark a Mondo label behind the flag: SNOMED files its concept beneath this label's concept, but Mondo files it elsewhere. <span style="color:var(--ok)">✓</span> and a green stripe mark an agreeing label: both file it beneath this one. Below this label's codes, dashed boxes are the SNOMED concepts other Mondo labels map to and the steps between them; their faint Is a edges carry no diagnoses to this label. Those labels' own source codes flow into their concepts and on to them (codes Mondo lists for them directly are not drawn). On the right is one Mondo hierarchy: its top at the far right, deeper labels further left, and this label in its place among them.</p>
+      <p><b>Flag neighborhood.</b> <span style="color:var(--flag-declared)">⚑</span> and an orange stripe mark a Mondo label behind the flag: SNOMED files its concept beneath this label's concept, but Mondo files it elsewhere. <span style="color:var(--ok)">✓</span> and a green stripe mark an agreeing label: both file it beneath this one. Below this label's codes are the SNOMED concepts other Mondo labels map to and the steps between them; their dashed Is a edges carry no diagnoses to this label. Those labels' own source codes flow into their concepts and on to them (codes Mondo lists for them directly are not drawn). On the right is one Mondo hierarchy: its top at the far right, deeper labels further left, and this label in its place among them.</p>
       <p>Scroll or pinch to zoom, drag to move; click empty space or press Esc to clear a selection.</p>
     </div>
     <aside class="ex-ovl ex-card" id="ex-card" aria-live="polite" hidden></aside>
+    <div class="ex-tip" id="ex-tip" role="tooltip" hidden></div>
   </div>
 </dialog>
 <script id="mondo-data" type="application/json">null</script>
@@ -570,7 +594,11 @@ const fmtK=n=>{n=Math.round(n);return n<1000?(""+n):n<1e6?((n/1e3).toFixed(n<1e4
 // string in `display` + a [lo,hi] `count_range` (count===null). ownText shows the
 // band; ownNum uses the range midpoint for sizing.
 const ownNum=n=>n.count!=null?n.count:(n.count_range?Math.round((n.count_range[0]+(n.count_range[1]||n.count_range[0]))/2):(DATA.meta.min_cell||20));
-const ownText=n=>n.count!=null?fmt(n.count)+(n.imputed?"*":""):(n.display||("≤"+(DATA.meta.min_cell||20)));
+// A source code with 1-20 diagnoses is published as 10 (the middle of its range) and shown as
+// ≤20; a total that includes such codes adds them as 10 and carries a *. A count of exactly
+// 10 can only be one such code (every other published value is 30 or more).
+const LOW_CELL="≤20";
+const ownText=n=>n.count!=null?(n.count===10&&n.imputed?LOW_CELL:fmt(n.count)+(n.imputed?"*":"")):(n.display||("≤"+(DATA.meta.min_cell||20)));
 
 let DATA=null, byId=new Map(), kids=new Map(), dagKids=new Map(), roots=[], expanded=new Set(), selected=null;
 // Dual-axis (Mondo + HPO) plumbing: MONDO is the primary payload (DATA stays aliased
@@ -1081,8 +1109,9 @@ function graphCountSegs(id){
   const n=byId.get(id), min=DATA.meta.min_cell||20, r=DATA._roll.get(id);
   if(!r||r.nUsed===0) return [];
   const star=n.imputed?"*":"";
-  const direct = n.state==="reported"?(n.count!=null?fmtK(n.count)+star:(n.display||("≤"+min)))
-              : n.state==="used_small"?(n.count!=null?fmtK(n.count)+star:"≤"+min) : "0";
+  const one=n.count===10&&n.imputed?LOW_CELL:null;
+  const direct = n.state==="reported"?(n.count!=null?one||fmtK(n.count)+star:(n.display||("≤"+min)))
+              : n.state==="used_small"?(n.count!=null?one||fmtK(n.count)+star:"≤"+min) : "0";
   const selfUsed = n.state==="reported"||n.state==="used_small";
   const descUsed = r.nUsed - (selfUsed?1:0);
   if(descUsed<=0) return [{t:direct, bold:true}];  // leaf: one number, and it drives size
@@ -1733,7 +1762,7 @@ const numTd=(x)=>{const d=el("td","num");d.textContent=x;return d;};
 // exState is the one record of what the explorer shows. sel: the key of the selected box;
 // nb / ag: flag neighbourhood and agreeing labels open; uAll / aAll: every ⚑ / ✓ label listed;
 // expanded / showAll: keys of the opened boxes; vt: the frame's pan and zoom.
-const exState={id:null,sel:null,nb:false,ag:false,uAll:false,aAll:false,hideCustom:false,rel:false,
+const exState={id:null,sel:null,nb:false,ag:false,uAll:false,aAll:false,collapseCustom:false,rel:false,
   expanded:new Set(),showAll:new Set(),vt:{x:0,y:0,k:1}};
 // The drawing's extent and the box of the label the dialog is for, in drawing coordinates
 // from (0,0). Set by exDraw(), read by exFit().
@@ -1742,9 +1771,9 @@ let exMoved=false;   // the pointer was dragged, so its click selects nothing
 function openExplorer(id,opts={}){
   const n=byId.get(id); if(!n||!(n.source_codes||[]).length) return;   // nothing to draw
   Object.assign(exState,{id,sel:null,nb:false,ag:false,uAll:false,aAll:false,
-    hideCustom:false,rel:false,expanded:new Set(),showAll:new Set()});
+    collapseCustom:false,rel:false,expanded:new Set(),showAll:new Set()});
   exNbAt=null; exNbM=null; exNbZoom=false;
-  exRoot=exTree(n); exNodes=new Map(); exPrep(exRoot); exHidden=exApplyHide(exRoot);
+  exRoot=exTree(n); exNodes=new Map(); exPrep(exRoot); exApplyCollapse(exRoot);
   exState.rel=exSummary()<=EX_ALLC;            // relation names on by default for small labels
   const target=opts.code!=null?exReveal(opts.code):null;
   const dlg=$("#explorer"), flagged=exFlagAnchors();
@@ -1782,7 +1811,7 @@ async function exRestore(x){
 function closeExplorer(){ const dlg=$("#explorer"); if(dlg.open){ dlg.close(); scheduleLinkUpdate(); } }
 function exButtons(){
   $("#ex-rel").setAttribute("aria-pressed",String(exState.rel));
-  $("#ex-custom").setAttribute("aria-pressed",String(exState.hideCustom));
+  $("#ex-custom").setAttribute("aria-pressed",String(exState.collapseCustom));
   $("#ex-nb").setAttribute("aria-pressed",String(exState.nb));
   $("#ex-ag").setAttribute("aria-pressed",String(exState.ag));
   $("#ex-ag").hidden=!exState.nb;
@@ -1794,13 +1823,12 @@ function exButtons(){
 // every count of the label, whatever the dashboard's Count mode
 const exAll=n=>n._all?{...n,...n._all}:n;
 // Header: label, id, diagnoses, source codes; "(N in this view)" when the payload caps the
-// list; the custom concepts hidden, when they are.
+// list.
 function exHeader(){
   const n=byId.get(exState.id), codes=n.n_source_codes||(n.source_codes||[]).length;
-  const carried=(n.source_codes||[]).length, h=exHidden;
+  const carried=(n.source_codes||[]).length;
   $("#ex-title").innerHTML=`<b>${esc(n.label)}</b> · ${esc(n.id)} · ${ownText(exAll(n))} diagnoses · ${fmt(codes)} source code${codes===1?"":"s"}`+
-    (carried&&carried<codes?` (${fmt(carried)} in this view)`:"")+
-    (exState.hideCustom&&h.codes?` · <span title="Source concepts outside the OHDSI vocabularies">${fmt(h.codes)} custom concept${h.codes===1?"":"s"} hidden (${fmt(h.n)})</span>`:"");
+    (carried&&carried<codes?` (${fmt(carried)} in this view)`:"");
 }
 
 /* ---- the provenance drawing ---- */
@@ -1814,10 +1842,22 @@ const EX_RH=42, EX_GAP=64, EX_TOP=50;
 // The opening view: the source codes that cover 80% of the diagnoses (at least 8, at most
 // 40; all of them for a label with 12 or fewer).
 const EX_COVER=.8, EX_MINC=8, EX_MAXC=40, EX_ALLC=12;
-// relation -> [colour, dash]. "same concept": a standard concept Maps to itself in OMOP.
+// relation -> [colour, dash]. "same concept": a standard concept Maps to itself in OMOP, drawn as
+// any Maps to. Dashes mean an edge carries no diagnoses to the label (EX_NONE); a climb whose
+// steps are not recorded is dotted.
 const EX_REL={"Mondo same_as":["var(--accent)",""],"HPO cross-reference":["var(--axis-hpo)",""],
-  "OMOP Maps to":["var(--step1)",""],"same concept":["var(--step1)","3 4"],"SNOMED Is a":["var(--cat-used-branch)",""]};
+  "OMOP Maps to":["var(--step1)",""],"same concept":["var(--step1)",""],"SNOMED Is a":["var(--cat-used-branch)",""]};
 const exRelName=r=>r==="same concept"?"OMOP Maps to":r;
+const EX_NONE="5 4";
+// A folded chain's steps, in a pill at the middle of its edge, in the edge's colour.
+const exPill=(x,y,txt,c)=>{ const w=Math.ceil(txt.length*6.4)+16;
+  return `<g class="fold"><rect x="${(x-w/2).toFixed(1)}" y="${(y-10).toFixed(1)}" width="${w}" height="20" rx="10" style="stroke:${c}"/>`+
+    `<text class="rl" x="${x.toFixed(1)}" y="${(y+4).toFixed(1)}" text-anchor="middle" style="fill:${c}">${esc(txt)}</text></g>`; };
+// the nodes a folded chain stands for, bottom up, as the hover card lists them
+const exViaAttr=list=>list&&list.length?` data-via="${esc(JSON.stringify(list))}"`:"";
+const exMondoName=id=>(exNbFile&&exNbFile.data&&exNbFile.data.mondo[id])||(byId.get(id)||{}).label||id;
+const exSnomedName=id=>{ const F=exNbFile&&exNbFile.data, D=(DATA&&DATA.concepts)||{};
+  return "SNOMED "+((F&&F.concepts[String(id)])||(D[String(id)]||[])[1]||id); };
 const exBack=r=>r==="Mondo same_as"||r==="HPO cross-reference";   // stated from the label
 const EX_STEP={1:"Placed by step 1: Mondo lists this source code (same_as).",
   2:"Placed by step 2: its OHDSI standard concept is one Mondo maps to.",
@@ -1826,7 +1866,6 @@ const EX_STEP={1:"Placed by step 1: Mondo lists this source code (same_as).",
 const EX_UNREC="The climb's steps are not recorded in this release, so the route shows the standard concept and the label only.";
 let exRoot=null;                 // the label's tree (exTree), for exState.id
 let exNodes=new Map();           // key -> tree node
-let exHidden={codes:0,n:0};      // custom concepts hidden: codes and their diagnoses
 let exLast=null;                 // the last layout (exLayout), with byKey
 let exPos=new Map();             // key -> [x, y] of each drawn box, in drawing coordinates
 let exKeep=null;                 // {key, at}: keep this box where it was on screen at the next draw
@@ -1864,19 +1903,25 @@ function exTree(node){
 }
 function exSum(n){
   n.flow=n.t==="src"?n.n:n.kids.reduce((s,k)=>s+k.flow,0);
-  n.nsrc=n.t==="src"?1:n.kids.reduce((s,k)=>s+k.nsrc,0);
+  n.nsrc=n.t==="src"?(n.members?n.members.length:1):n.kids.reduce((s,k)=>s+k.nsrc,0);
   n.kids.sort((a,b)=>b.flow-a.flow||b.nsrc-a.nsrc);
 }
 function exPrep(n){ exNodes.set(n.key,n); n.allKids=n.kids.slice(); n.kids.forEach(exPrep); exSum(n); }
-// "Hide custom concepts": drop source concepts outside the OHDSI vocabularies, and any branch
-// only they feed; the boxes then add up what is still shown.
-function exApplyHide(root){
-  const hid={codes:0,n:0}, on=exState.hideCustom;
-  (function w(n){
-    n.kids=n.allKids.filter(k=>{ const drop=on&&k.t==="src"&&k.custom; if(drop){ hid.codes++; hid.n+=k.n; } return !drop; });
-    n.kids.forEach(w); n.kids=n.kids.filter(k=>k.t==="src"||k.nsrc>0); exSum(n);
-  })(root);
-  return hid;
+// "Collapse custom concepts": the custom concepts (outside the OHDSI vocabularies) that reach
+// the same box become one box, their diagnoses added up; counts do not change.
+function exBundle(p,cc){
+  const rels=new Set(cc.map(k=>k.rel)), steps=new Set(cc.map(k=>k.step)), labs=[...new Set(cc.flatMap(k=>k.labs||[]))];
+  return {t:"src",bundle:true,custom:true,members:cc,key:p.key+"/cc",id:null,vocab:"?",code:"",band:p.band,
+    n:cc.reduce((s,k)=>s+k.n,0),step:steps.size===1?cc[0].step:null,rel:rels.size===1?cc[0].rel:"OMOP Maps to",
+    kids:[],allKids:[],parent:p,...(labs.length?{labs}:{})};
+}
+const exCollapseKids=(p,kids)=>{ const cc=kids.filter(k=>k.t==="src"&&k.custom&&!k.bundle);
+  return cc.length>1?[...kids.filter(k=>!cc.includes(k)),exBundle(p,cc)]:kids; };
+function exApplyCollapse(root){
+  const on=exState.collapseCustom;
+  (function w(n){ n.kids=on?exCollapseKids(n,n.allKids):n.allKids.slice();
+    for(const k of n.kids) if(k.bundle) exNodes.set(k.key,k);
+    n.kids.forEach(w); exSum(n); })(root);
 }
 // Marks the opening view's codes and every node on a route to them as hot; returns how many.
 function exPick(root){
@@ -1923,8 +1968,8 @@ function exVisKids(n){
     allSrc:hid.every(k=>k.t==="src"),rel:rels.size===1?[...rels][0]:exRelName(hid[0].rel)}];
 }
 const exNodeW=n=>n.t==="more"?(n.allSrc?EX_W.src:EX_W.more):EX_W[n.t]||EX_W.anchor;
-const exCnt=n=>n===10?"10*":fmt(n);
-const exCodeName=n=>n.custom?`custom concept ${n.code}`:`${n.vocab} ${n.code}`;
+const exCnt=n=>n===10?LOW_CELL:fmt(n);
+const exCodeName=n=>n.bundle?`${fmt(n.members.length)} custom concepts`:n.custom?`custom concept ${n.code}`:`${n.vocab} ${n.code}`;
 const exIcd=n=>n.t==="src"&&nihCache[n.vocab+":"+n.code]||"";
 // a box's second line, only where it adds something: an ICD name, or what a folded box holds
 function exSub(n){
@@ -2101,9 +2146,8 @@ function exNbModel(anchor,vis){
   for(const n of T.values()) for(const [p,e] of S.get(n.id).par){ const P=T.get(p)||main.get(p);
     if(P&&P!==n.parent&&!ck.has(n.key+"|"+P.key)){ ck.add(n.key+"|"+P.key); cross.push([n,P,e]); } }
   // the codes of each labelled concept's labels (a code two labels share is one box)
-  const placed=new Set(), hide=exState.hideCustom;
+  const placed=new Set();
   for(const c of T.values()) for(const l of c.lab) for(const r of exNbCodesOf(l.id).get(c.id)||[]){
-    if(hide&&r.vocab==="?") continue;
     let cur=c;
     if(r.step===4) for(const pid of r.path.slice(0,-1).reverse()){ const key=cur.key+"/i"+pid; let nx=cur.kids.find(k=>k.key===key);
       if(!nx){ nx={t:"isa",band:true,id:pid,vocab:"SNOMED",code:code(pid),key,kids:[],rel:"SNOMED Is a",parent:cur}; cur.kids.push(nx); }
@@ -2113,9 +2157,10 @@ function exNbModel(anchor,vis){
     if(s){ if(!s.labs.includes(l)) s.labs.push(l); continue; }
     cur.kids.push({t:"src",band:true,id:r.id,vocab:r.vocab,code:String(r.code),n:r.n||0,step:r.step,key,kids:[],parent:cur,
       rel:r.id===(r.step===4?r.path[0]:r.std)?"same concept":"OMOP Maps to",custom:r.vocab==="?",labs:[l]}); }
+  if(exState.collapseCustom) (function cc(n){ n.kids=exCollapseKids(n,n.kids); n.kids.forEach(cc); })({kids:roots,key:"nb"});
   // flows add up the codes beneath (the Is a structure carries none)
   (function sum(n){ n.kids.forEach(sum); const fk=n.kids.filter(k=>!k.gs);
-    n.flow=n.t==="src"?n.n:fk.reduce((s,k)=>s+k.flow,0); n.nsrc=n.t==="src"?1:fk.reduce((s,k)=>s+k.nsrc,0);
+    n.flow=n.t==="src"?n.n:fk.reduce((s,k)=>s+k.flow,0); n.nsrc=n.t==="src"?(n.members?n.members.length:1):fk.reduce((s,k)=>s+k.nsrc,0);
     n.kids.sort((a,b)=>(b.gs?1:0)-(a.gs?1:0)||b.flow-a.flow); })({kids:roots,t:"root"});
   for(const c of T.values()){
     const srcs=[]; (function w(x){ for(const k of x.kids){ if(k.gs) continue; if(k.t==="src") srcs.push(k); else w(k); } })(c);
@@ -2199,7 +2244,7 @@ function exNbDraw(L){
     for(const n of [...N.values()]) if(!isLab(n.id)&&!n.lca&&n.par.size===1&&n.kids.size===1){
       const [pid,up]=[...n.par][0], p=N.get(pid), c=N.get([...n.kids][0]), lo=c.par.get(n.id);
       if(c.par.has(pid)) continue;   // a diamond keeps both routes
-      p.kids.delete(n.id); p.kids.add(c.id); c.par.delete(n.id); c.par.set(pid,[...up,n.label,...lo]); N.delete(n.id); again=true; } }
+      p.kids.delete(n.id); p.kids.add(c.id); c.par.delete(n.id); c.par.set(pid,[...up,n.id,...lo]); N.delete(n.id); again=true; } }
   const D=new Map(), dep=n=>{ if(D.has(n.id)) return D.get(n.id); D.set(n.id,0);
     const v=n.par.size?1+Math.max(...[...n.par.keys()].map(p=>dep(N.get(p)))):0; D.set(n.id,v); return v; };
   for(const n of N.values()) dep(n);
@@ -2232,24 +2277,25 @@ function exNbDraw(L){
   // SNOMED Is a cross links: a concept's other parents (faint, no diagnoses)
   for(const [n,P,e] of M.cross){ if(n.y==null||P.y==null||!vis.includes(P)) continue;
     const x1=xOf(n)+exNodeW(n), y1=n.y-6, x2=xOf(P), y2=P.y-(P.t==="anchor"?0:6), steps=e.hops>1?` · ${e.hops} steps`:"";
-    E+=`<g class="ex-e ghost${dim(n.key)}" data-rel="SNOMED Is a" data-k="${esc(n.key)}" data-p="${esc(P.key)}" data-cross="1" data-hops="${e.hops}">`+
-      `<path class="ed" d="${curve(x1,y1,x2-8,y2)}" stroke="${ISA}" stroke-width="1.2"><title>${esc(`SNOMED Is a (another parent)${e.hops>1?`, ${e.hops} steps`:""}: no diagnoses reach ${node.label} this way`)}</title></path>${head(x2,y2,1,8,ISA)}`+
-      (steps?`<text class="rl" x="${(x1+x2)/2}" y="${(y1+y2)/2-5}" text-anchor="middle" style="fill:${ISA}">${esc("Is a"+steps)}</text>`:"")+`</g>`; }
+    E+=`<g class="ex-e ghost${dim(n.key)}" data-rel="SNOMED Is a" data-k="${esc(n.key)}" data-p="${esc(P.key)}" data-cross="1" data-hops="${e.hops}"${exViaAttr((e.via||[]).map(exSnomedName))} data-tip="${esc(`SNOMED Is a (another parent)${e.hops>1?`, ${e.hops} steps`:""}: no diagnoses reach ${node.label} this way`)}">`+
+      `<path class="ed" d="${curve(x1,y1,x2-8,y2)}" stroke="${ISA}" stroke-width="1.2" stroke-dasharray="${EX_NONE}"></path><path class="hit" d="${curve(x1,y1,x2-8,y2)}"/>${head(x2,y2,1,8,ISA)}`+
+      (steps?exPill((x1+x2)/2,(y1+y2)/2,"Is a"+steps,ISA):"")+`</g>`; }
   // Mondo same_as, from each label to its concepts, into the lower part of the box; a concept
   // with codes beneath carries their diagnoses on to the label
   for(const l of labs) for(const c of l.cs){ const C=M.T.get(c); if(!C||C.y==null) continue;
     const flow=C.to.get(l.id)||0, lk="nbl/"+l.id, x1=mxOf(N.get(l.id)), y1=l.y, x2=xOf(C)+exNodeW(C), y2=C.y+6;
     const w=flow>0?ew(flow):1.2, sz=7+1.15*w;
-    E+=`<g class="ex-e${flow?"":" faint"}${lit(lk,C.key)?"":" dim"}" data-rel="Mondo same_as" data-k="${esc(C.key)}" data-p="${esc(lk)}" data-f="${flow}">`+
-      `<path class="ed" d="${curve(x1,y1,x2+sz*.9,y2)}" stroke="${SAME}" stroke-width="${w}"><title>${esc(`Mondo same_as${flow?`: ${fmt(flow)} diagnoses reach ${l.label} this way`:""}`)}</title></path>${head(x2,y2,-1,sz,SAME)}`+
+    E+=`<g class="ex-e${flow?"":" faint"}${lit(lk,C.key)?"":" dim"}" data-rel="Mondo same_as" data-k="${esc(C.key)}" data-p="${esc(lk)}" data-f="${flow}" data-tip="${esc(`Mondo same_as${flow?`: ${exCnt(flow)} diagnoses reach ${l.label} this way`:""}`)}">`+
+      `<path class="ed" d="${curve(x1,y1,x2+sz*.9,y2)}" stroke="${SAME}" stroke-width="${w}"${flow?"":` stroke-dasharray="${EX_NONE}"`}></path><path class="hit" d="${curve(x1,y1,x2+sz*.9,y2)}"/>${head(x2,y2,-1,sz,SAME)}`+
       (relOn?`<text class="rl" x="${x1-8}" y="${y1-5}" text-anchor="end" style="fill:${SAME}">Mondo same_as</text>`:"")+`</g>`; }
   // Mondo is_a, child to parent (head at the parent)
   // (a folded run reads "is_a · n steps"; its title names the labels it stands for)
-  for(const n of N.values()) for(const k of n.kids){ const c=N.get(k), ck2=keyOf(c.id), pk=keyOf(n.id), via=c.par.get(n.id)||[];
+  for(const n of N.values()) for(const k of n.kids){ const c=N.get(k), ck2=keyOf(c.id), pk=keyOf(n.id), vid=c.par.get(n.id)||[], via=vid.map(exMondoName);
     const x1=mxOf(c)+mw(c), y1=c.y, x2=mxOf(n), y2=n.id===me?n.y+10:n.y, steps=via.length?` · ${via.length+1} steps`:"";
-    E+=`<g class="ex-e${lit(ck2,pk)?"":" dim"}" data-rel="Mondo is_a" data-k="${esc(ck2)}" data-p="${esc(pk)}" data-hops="${via.length+1}">`+
-      `<path class="ed" d="${curve(x1,y1,x2-8,y2)}" stroke="${MONDO}" stroke-width="1.3" opacity=".85"><title>${esc(`Mondo is_a${via.length?`, ${via.length+1} steps, via ${via.join(" › ")}`:""}`)}</title></path>${head(x2,y2,1,8,MONDO)}`+
-      (relOn||steps?`<text class="rl" x="${(x1+x2)/2}" y="${(y1+y2)/2-5}" text-anchor="middle" style="fill:${MONDO}">${esc((relOn?"Mondo is_a":"is_a")+steps)}</text>`:"")+`</g>`; }
+    E+=`<g class="ex-e${lit(ck2,pk)?"":" dim"}" data-rel="Mondo is_a" data-k="${esc(ck2)}" data-p="${esc(pk)}" data-hops="${via.length+1}"${exViaAttr(vid.slice().reverse().map(id=>[exMondoName(id),id]))} data-tip="${esc(`Mondo is_a${via.length?`, ${via.length+1} steps, via ${via.join(" › ")}`:""}`)}">`+
+      `<path class="ed" d="${curve(x1,y1,x2-8,y2)}" stroke="${MONDO}" stroke-width="1.3" opacity=".85"></path><path class="hit" d="${curve(x1,y1,x2-8,y2)}"/>${head(x2,y2,1,8,MONDO)}`+
+      (steps?exPill((x1+x2)/2,(y1+y2)/2,(relOn?"Mondo is_a":"is_a")+steps,MONDO)
+        :relOn?`<text class="rl" x="${(x1+x2)/2}" y="${(y1+y2)/2-5}" text-anchor="middle" style="fill:${MONDO}">Mondo is_a</text>`:"")+`</g>`; }
   // the labels: ⚑ and an orange stripe behind the flag, ✓ and a green stripe agreeing
   const op=M.level==="near"?.55:1;
   for(const l of labs){ const n=N.get(l.id), x0=mxOf(n), y0=l.y-16, w=EX_W.label, u=l.kind==="u", k="nbl/"+l.id;
@@ -2267,7 +2313,7 @@ function exNbDraw(L){
       `<text x="${x0+24}" y="${y0+27}" class="sub">${esc(clip(sub,Math.floor((w-32)/5.5)))}</text></g>`; }
   // the Mondo labels that connect them
   for(const n of N.values()){ if(isLab(n.id)) continue; const x0=mxOf(n), y0=n.y-16, k=keyOf(n.id);
-    const sub=n.lca?"shared ancestor":n.id;
+    const sub=n.lca?`${n.id} · shared ancestor`:n.id;
     B+=`<g class="nd${dim(k)}" data-k="${esc(k)}" data-t="nbmondo" tabindex="0" role="button" aria-label="${esc(`${n.label}, Mondo ${n.lca?"shared ancestor":"label"}`)}">`+
       `<rect class="bx mo via" x="${x0}" y="${y0}" width="${MW}" height="32" rx="6"/>`+
       `<text x="${x0+10}" y="${y0+14}" class="ml"${n.lca?"":` style="font-weight:400"`}>${esc(clip(n.label,Math.floor((MW-20)/6.3)))}</text>`+
@@ -2289,7 +2335,7 @@ function exNbCard(n){
   const names=ls=>ls.map(l=>esc(l.label)).join(", ");
   if(n.t==="nblab"){ const l=n.nb, u=l.kind==="u", via=l.path.slice(0,-1).map(p=>esc(M.F.mondo[p]||p));
     return `<h3>${esc(l.label)}</h3><p>${mon(l.id,"")}${l.count!=null?` ${exCnt(l.count)} diagnoses under this label.`:""}`+
-      (l.notDrawn?` ${fmt(l.notDrawn)} diagnoses reach it by routes not drawn here (source codes Mondo lists for it directly, climbs whose steps are not recorded, and concepts outside this neighborhood${exState.hideCustom?", and the custom concepts you have hidden":""}).`:"")+`</p>`+
+      (l.notDrawn?` ${fmt(l.notDrawn)} diagnoses reach it by routes not drawn here (source codes Mondo lists for it directly, climbs whose steps are not recorded, and concepts outside this neighborhood).`:"")+`</p>`+
       `<p>${u?`SNOMED files its concept beneath ${esc(tc)}, which ${esc(node.label)} maps to; Mondo files it elsewhere (its Mondo path is on the right). One of the ${fmt(M.U.length)} labels behind the ⚑.`
         :`Mondo files it under ${esc(node.label)}${via.length?` (via ${via.join(" › ")})`:""}, and SNOMED files its concept beneath ${esc(tc)} too: the two agree.`}</p>`; }
   if(n.t==="nbmondo"){ const m=n.m;
@@ -2308,9 +2354,9 @@ function exNbCard(n){
   let what;
   if(n.t==="src") what=`A source code as recorded: ${exCnt(n.n)} diagnoses, which go to ${names(ls)}, not to ${esc(node.label)}.`;
   else if(n.gs&&n.lab.length) what=`Mondo maps ${names(n.lab)} to this concept, which SNOMED files beneath ${esc(tc)}. `+
-    (n.flow?`${fmt(n.flow)} diagnoses reach ${to} through it.`:`No diagnoses in All of Us reach ${to} through it.`)+` None reach ${esc(node.label)} this way.`;
+    (n.flow?`${exCnt(n.flow)} diagnoses reach ${to} through it.`:`No diagnoses in All of Us reach ${to} through it.`)+` None reach ${esc(node.label)} this way.`;
   else if(n.gs) what=`A SNOMED step between concepts other Mondo labels map to and ${esc(tc)}. No diagnoses reach ${esc(node.label)} this way.`;
-  else what=`${fmt(n.nsrc)} source code${n.nsrc>1?"s reach":" reaches"} ${names(ls)} through this concept: ${fmt(n.flow)} diagnoses, none of them to ${esc(node.label)}.`;
+  else what=`${fmt(n.nsrc)} source code${n.nsrc>1?"s reach":" reaches"} ${names(ls)} through this concept: ${exCnt(n.flow)} diagnoses, none of them to ${esc(node.label)}.`;
   const step=n.t==="src"?EX_STEP[n.step]||"":"";
   return `<h3>${esc(exCodeName(n))}</h3><span>${what}</span>${step?` <span class="mut">${step}</span>`:""}<div class="chain">${parts.join(" ")}</div>`;
 }
@@ -2318,9 +2364,9 @@ function exNbCard(n){
 // into one edge: the drawn box carries _hops, the steps it stands for.
 function exLayout(root){
   const vis=[], E=exState.expanded; let row=0;
-  const skip=k=>{ let h=1;
-    while(k.t==="isa"&&!k.std&&k.kids.length===1&&k.kids[0].t==="isa"&&E.has(k.key)){ k=k.kids[0]; h++; }
-    k._hops=h; return k; };
+  const skip=k=>{ let h=1; const via=[];
+    while(k.t==="isa"&&!k.std&&k.kids.length===1&&k.kids[0].t==="isa"&&E.has(k.key)){ via.push(k); k=k.kids[0]; h++; }
+    k._hops=h; k._via=via; return k; };
   root._vp=null; root.vdepth=0; root._hops=1;
   (function place(n){ n._k=exVisKids(n).map(skip); vis.push(n);
     for(const k of n._k){ k._vp=n; k.vdepth=n.vdepth+1; }
@@ -2342,8 +2388,7 @@ function exLayout(root){
 }
 const exFind=key=>key==null?null:(exLast&&exLast.byKey.get(key))||exNodes.get(key)||null;
 function exRootCount(){
-  const n=byId.get(exState.id), h=exHidden;
-  return exState.hideCustom&&h.n&&n.count!=null?fmt(exAll(n).count-h.n):ownText(exAll(n));
+  return ownText(exAll(byId.get(exState.id)));
 }
 function exDraw(){
   const node=byId.get(exState.id), root=exRoot, L=exLayout(root), {vis,X,maxD}=L;
@@ -2361,9 +2406,6 @@ function exDraw(){
   Object.assign(L,{ew,dim,hl,sel});
   const nb=exNbDraw(L), xOf=L.xOf, relOn=exState.rel;
   let s="";
-  const hdr=c=>c===0?"SOURCE CODE (as recorded)":c===maxD+1?(root.hpo?"HPO PHENOTYPE":"MONDO LABEL")
-    :vis.some(n=>n.col===c&&n.t==="anchor")?(root.hpo?"CONCEPT HPO MAPS TO":"CONCEPT MONDO MAPS TO"):"SNOMED CONCEPT";
-  for(let c=0;c<L.ncol;c++) if(L.colW[c]) s+=`<text x="${c===maxD+1?xOf(root):X[c]}" y="18" class="hdr">${hdr(c)}</text>`;
   if(nb&&nb.under) s+=nb.under;
   // Edges, pointed the way each relation is stated: a code Maps to its concept and a concept
   // Is a its parent (heads at the parent); Mondo states same_as from the label, so that head
@@ -2372,22 +2414,22 @@ function exDraw(){
   for(const n of vis){ if(n===root) continue; const p=n._vp, rel=n.rel, [c,da]=EX_REL[rel]||["var(--muted)",""];
     if(n.gs){   // the neighbourhood's SNOMED structure: faint, into the upper part of boxes, no count
       const x1=xOf(n)+exNodeW(n), y1=n.y-6, x2=xOf(p), y2=p.y-(p.t==="anchor"?0:6), m=(x1+x2)/2, steps=n._hops>1?` · ${n._hops} steps`:"";
-      s+=`<g class="ex-e ghost${dim(n.key)}" data-rel="SNOMED Is a" data-k="${esc(n.key)}" data-p="${esc(p.key)}" data-hops="${n._hops}">`+
-        `<path class="ed" d="M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2-8} ${y2}" stroke="${c}" stroke-width="1.3"><title>${esc(`SNOMED Is a${n._hops>1?`, ${n._hops} steps`:""}: no diagnoses reach ${node.label} this way`)}</title></path>`+
+      s+=`<g class="ex-e ghost${dim(n.key)}" data-rel="SNOMED Is a" data-k="${esc(n.key)}" data-p="${esc(p.key)}" data-hops="${n._hops}"${exViaAttr((n.via||[]).map(exSnomedName))} data-tip="${esc(`SNOMED Is a${n._hops>1?`, ${n._hops} steps`:""}: no diagnoses reach ${node.label} this way`)}">`+
+        `<path class="ed" d="M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2-8} ${y2}" stroke="${c}" stroke-width="1.3" stroke-dasharray="${EX_NONE}"></path><path class="hit" d="M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2-8} ${y2}"/>`+
         head(x2,y2,1,8,c)+
         // no relation name here (they stack beside the flagged concept): only a folded run's steps
-        (steps?`<text class="rl" x="${m}" y="${(y1+y2)/2-5}" text-anchor="middle" style="fill:${c}">${esc("Is a"+steps)}</text>`:"")+`</g>`;
+        (steps?exPill(m,(y1+y2)/2,"Is a"+steps,c):"")+`</g>`;
       continue; }
     const w=ew(n.flow), sz=7+1.15*w, back=exBack(rel);
     const x1=xOf(n)+exNodeW(n), y1=n.y, x2=xOf(p), y2=p.y;
     const xa=x1+(back?sz*.9:0), xb=x2-(back?0:sz*.9), mx=(xa+xb)/2;
-    const steps=n.unrec?" · steps not recorded":n._hops>1?` · ${n._hops} steps`:"", dash=n.unrec?"5 4":da;
-    const title=rel==="same concept"?"OMOP Maps to: the source code is itself a standard concept"
-      :exRelName(rel)+(n.unrec?", steps not recorded in this release":n._hops>1?`, ${n._hops} steps`:"");
-    s+=`<g class="ex-e${dim(n.key)}" data-rel="${exRelName(rel)}" data-k="${esc(n.key)}" data-p="${esc(p.key)}" data-f="${n.flow}"${rel==="same concept"?' data-self="1"':""}>`+
-      `<path class="ed" d="M${xa} ${y1}C${mx} ${y1} ${mx} ${y2} ${xb} ${y2}" stroke="${c}" stroke-width="${w}"${dash?` stroke-dasharray="${dash}"`:""}><title>${esc(title)}: ${fmt(n.flow)} diagnoses</title></path>`+
+    const steps=n.unrec?" · steps not recorded":n._hops>1?` · ${n._hops} steps`:"", dash=n.unrec?`0 ${(w+5).toFixed(1)}`:da;
+    const title=exRelName(rel)+(n.unrec?", steps not recorded in this release":n._hops>1?`, ${n._hops} steps`:"");
+    s+=`<g class="ex-e${dim(n.key)}" data-rel="${exRelName(rel)}" data-k="${esc(n.key)}" data-p="${esc(p.key)}" data-f="${n.flow}"${rel==="same concept"?' data-self="1"':""}${exViaAttr((n._via||[]).slice().reverse().map(exCodeName))} data-tip="${esc(`${title}: ${exCnt(n.flow)} diagnoses`)}">`+
+      `<path class="ed" d="M${xa} ${y1}C${mx} ${y1} ${mx} ${y2} ${xb} ${y2}" stroke="${c}" stroke-width="${w}"${dash?` stroke-dasharray="${dash}"`:""}></path><path class="hit" d="M${xa} ${y1}C${mx} ${y1} ${mx} ${y2} ${xb} ${y2}"/>`+
       (back?head(x1,y1,-1,sz,c):head(x2,y2,1,sz,c))+
-      (relOn||steps?`<text class="rl" x="${x1+(back?sz+6:8)}" y="${y1-5-(back?w/2:0)}" style="fill:${c}">${esc((relOn?exRelName(rel):"Is a")+steps)}</text>`:"")+`</g>`;
+      (n._hops>1&&!n.unrec?exPill(mx,(y1+y2)/2,(relOn?exRelName(rel):"Is a")+steps,c)
+        :relOn||steps?`<text class="rl" x="${x1+(back?sz+6:8)}" y="${y1-5-(back?w/2:0)}" style="fill:${c}">${esc((relOn?exRelName(rel):"Is a")+steps)}</text>`:"")+`</g>`;
   }
   // Boxes. The S badge marks every OHDSI standard concept.
   for(const n of vis){
@@ -2398,10 +2440,10 @@ function exDraw(){
     if(n===root){ const cntT=exRootCount(); aria=`${node.label}, ${cntT} diagnoses`;
       body=`<text x="${x0+12}" y="${y0+23}" class="ttl big">${esc(clip(node.label,22))}</text>`+
         `<text x="${x0+12}" y="${y0+43}" class="cnt" style="font-size:12px">${esc(node.id)} · ${cntT}</text>`; }
-    else if(n.t==="more"){ aria=`${n.hidden.length} more, ${fmt(n.flow)} diagnoses`;
+    else if(n.t==="more"){ aria=`${n.hidden.length} more, ${exCnt(n.flow)} diagnoses`;
       body=`<text x="${x0+10}" y="${y0+15}" class="code">+ ${n.hidden.length} more</text>`+
-        `<text x="${x0+10}" y="${y0+28}" class="sub">${n.nsrc} code${n.nsrc>1?"s":""} · ${fmt(n.flow)} · click to show</text>`; }
-    else { const sub=exSub(n), name=exCodeName(n), one=h===24; aria=`${name}, ${fmt(n.flow)} diagnoses`;
+        `<text x="${x0+10}" y="${y0+28}" class="sub">${n.nsrc} code${n.nsrc>1?"s":""} · ${exCnt(n.flow)} · click to show</text>`; }
+    else { const sub=exSub(n), name=exCodeName(n), one=h===24; aria=`${name}, ${exCnt(n.flow)} diagnoses`;
       const ty=one?n.y+4:y0+15;
       body=`<text x="${x0+12}" y="${ty}" class="code">${esc(clip(name,Math.floor((w-54)/6.9)))}</text>`+
         `<text x="${x0+w-8}" y="${ty}" class="cnt" text-anchor="end">${n.gs&&!n.flow?"":exCnt(n.flow)}</text>`+
@@ -2413,7 +2455,7 @@ function exDraw(){
           `<rect x="${x0+4}" y="${fy-11}" width="${w-8}" height="14" fill="transparent"/>`+
           `<text x="${x0+12}" y="${fy}" class="flagt" style="fill:var(--flag-declared);opacity:${n.flag.level==="near"?.55:1}" text-decoration="underline">⚑ ${fmt(n.flag.n)} filed elsewhere · ${on?"hide":"show"}</text></g>`; }
       if(n.t==="isa"||n.t==="anchor"||n.t==="g"||(n.t==="src"&&(n.rel==="same concept"||STD.has(n.id))))
-        body+=`<g class="std"><title>OHDSI standard concept</title><circle cx="${x0}" cy="${y0}" r="6.5"/><text x="${x0}" y="${y0+3}" text-anchor="middle">S</text></g>`; }
+        body+=`<g class="std"><circle cx="${x0}" cy="${y0}" r="6.5"/><text x="${x0}" y="${y0+3}" text-anchor="middle">S</text></g>`; }
     s+=`<g class="nd${dim(n.key)}" data-k="${esc(n.key)}" data-t="${n.t}" data-f="${n.flow}"${n.t==="more"&&n.allSrc?' data-src="1"':""} tabindex="0" role="button" aria-label="${esc(aria)}">`+
       `<rect class="bx ${cls}" x="${x0}" y="${y0}" width="${w}" height="${h}" rx="6"/>${body}</g>${flg}`;
   }
@@ -2428,7 +2470,7 @@ function exDraw(){
   // a box that had keyboard focus keeps it across the redraw
   const ae=document.activeElement, fk=ae&&ae.closest&&ae.closest("#ex-vp .nd")?ae.dataset.k:null;
   const ff=ae&&ae.closest&&ae.closest("#ex-vp .flg")?ae.dataset.id:null;
-  $("#ex-vp").innerHTML=s;
+  $("#ex-vp").innerHTML=s; $("#ex-tip").hidden=true;   // the boxes are new: the next move refills the card
   $("#ex-svg").setAttribute("aria-label",`How source codes reach ${node.label}`);
   if(fk){ const g=$(`#ex-vp .nd[data-k="${CSS.escape(fk)}"]`); if(g) g.focus({preventScroll:true}); }
   if(ff){ const g=$(`#ex-vp .flg[data-id="${CSS.escape(ff)}"]`); if(g) g.focus({preventScroll:true}); }
@@ -2462,6 +2504,58 @@ function exNameRedraw(){
 }
 // A click on a box: a "+ N more" box shows the rest; a folded box opens (and stays where it
 // was on screen); any other box toggles the selection.
+// The hover card for a box: its name in full, what it is (the role the column headers used
+// to give), its diagnoses, and the ⚑ if it carries one. The card below says more on a click.
+function exTipHtml(g){
+  const n=exFind(g.dataset.k); if(!n) return "";
+  const node=byId.get(exState.id), hpo=!!(exRoot&&exRoot.hpo), mut=t=>`<div class="mut">${t}</div>`, row=t=>`<div>${t}</div>`;
+  const FLAG=`<span style="color:var(--flag-declared)">⚑</span>`;
+  if(n===exRoot) return `<b>${esc(node.label)}</b>`+mut(`${esc(node.id)} · ${hpo?"HPO phenotype":"Mondo label"}`)+row(`${exRootCount()} diagnoses`);
+  if(n.t==="nblab"){ const l=n.nb, M=exNbM, u=l.kind==="u", via=l.path.slice(0,-1).map(p=>M.F.mondo[p]||p);
+    return `<b>${esc(l.label)}</b>`+mut(`${esc(l.id)} · Mondo label`)+(l.count!=null?row(`${exCnt(l.count)} diagnoses`):"")+
+      row(u?`${FLAG} Behind the flag: SNOMED files its concept beneath ${esc(exCodeName(M.anchor))}; Mondo files it elsewhere.`
+           :`<span style="color:var(--ok)">✓</span> Agreeing: Mondo files it under ${esc(node.label)}${via.length?` via ${esc(via.join(" › "))}`:""}.`); }
+  if(n.t==="nbmondo"){ const own=(byId.get(n.m.id)||{}).count;
+    return `<b>${esc(n.m.label)}</b>`+mut(`${esc(n.m.id)} · Mondo label`)+row(n.m.lca?"The labels' shared ancestor in Mondo.":"On the way up the Mondo hierarchy.")+
+      mut(own?`${ownText(byId.get(n.m.id))} diagnoses are mapped to this label itself (not drawn here).`
+        :"No diagnoses are mapped to this label itself: each source code goes to the most specific label it can reach."); }
+  if(n.t==="nbmore") return `<b>${esc(g.textContent.replace(/\s*·\s*show$/,"").trim())}</b>`+row("Click to show them.");
+  if(n.t==="more") return `<b>+ ${fmt(n.hidden.length)} more</b>`+row(`${fmt(n.nsrc)} source code${n.nsrc>1?"s":""} · ${exCnt(n.flow)} diagnoses`)+row("Click to show them.");
+  if(n.bundle){ const ms=n.members.slice().sort((a,b)=>b.n-a.n), top=ms.slice(0,8);
+    return `<b class="code">${esc(exCodeName(n))}</b>`+mut("Custom concepts, as recorded, that reach the same box")+row(`${exCnt(n.n)} diagnoses`)+
+      top.map(m=>`<div><span class="code">${esc(m.code)}</span><span class="id">${exCnt(m.n)}</span></div>`).join("")+
+      (ms.length>top.length?mut(`+ ${fmt(ms.length-top.length)} more`):""); }
+  const what=n.t==="src"?(n.custom?"Custom concept, as recorded":"Source code, as recorded")
+    :n.t==="anchor"?(hpo?"Concept HPO maps to":"Concept Mondo maps to"):n.gs?"SNOMED concept in the flag neighborhood":"SNOMED concept";
+  const icd=exIcd(n), sub=exSub(n);
+  const count=n.t==="src"?`${exCnt(n.n)} diagnoses`:n.gs&&!n.flow?`No diagnoses reach ${esc(node.label)} through it.`
+    :`${fmt(n.nsrc)} source code${n.nsrc>1?"s":""} · ${exCnt(n.flow)} diagnoses`;
+  const std=g.querySelector(".std")?" · OHDSI standard concept":"";
+  return `<b class="code">${esc(exCodeName(n))}</b>`+(icd?row(esc(icd)):"")+mut(what+std)+row(count)+
+    (n.t==="anchor"&&n.flag?row(`${FLAG} ${fmt(n.flag.n)} Mondo labels filed elsewhere`):"")+
+    (sub&&sub!==icd?mut(esc(sub)):"");
+}
+// The hover card for an edge: the relation in its colour, the boxes it joins in the direction
+// it is stated, and what it carries (diagnoses, steps, the labels a folded run stands for).
+const EX_TIPCOL={"Mondo same_as":"var(--accent)","HPO cross-reference":"var(--axis-hpo)","OMOP Maps to":"var(--step1)",
+  "SNOMED Is a":"var(--cat-used-branch)","Mondo is_a":"var(--axis-mondo)"};
+function exNameOf(n){ return !n?"":n===exRoot?byId.get(exState.id).label:n.t==="nblab"?n.nb.label:n.t==="nbmondo"?n.m.label:exCodeName(n); }
+function exEdgeTipHtml(e){
+  const rel=e.dataset.rel, a=exFind(e.dataset.k), b=exFind(e.dataset.p), [from,to]=exBack(rel)?[b,a]:[a,b];
+  const nm=n=>`<span${n&&n!==exRoot&&n.t!=="nblab"&&n.t!=="nbmondo"?' class="code"':""}>${esc(exNameOf(n))}</span>`;
+  let d=e.dataset.tip||""; if(d.startsWith(rel)) d=d.slice(rel.length);
+  d=d.replace(/^\s*\(another parent\)/,"Another parent").replace(/^[\s,:]+/,""); d=d.charAt(0).toUpperCase()+d.slice(1);
+  const via=e.dataset.via?JSON.parse(e.dataset.via):null, col=EX_TIPCOL[rel]||"var(--ink)";
+  if(via&&via.length){   // a folded chain: every node it stands for, bottom up
+    const idOf=n=>n===exRoot?byId.get(exState.id).id:n&&n.t==="nblab"?n.nb.id:n&&n.t==="nbmondo"?n.m.id:"";
+    const line=(t,id,last)=>`<div>${t}${id?`<span class="id">${esc(id)}</span>`:""}${last?"":` <span style="color:${col}">→</span>`}</div>`;
+    const mid=via.map(v=>Array.isArray(v)?line(esc(v[0]),v[1]):line(`<span class="code">${esc(v)}</span>`,""));
+    const rest=d.replace(/,?\s*\d+ steps(, via [^:]*)?/i,"").replace(/^[\s,:]+/,"");
+    return `<b style="color:${col}">${esc(rel)} · ${fmt(via.length+1)} steps</b>`+line(nm(from),idOf(from))+mid.join("")+line(nm(to),idOf(to),true)+
+      (rest?`<div class="mut">${esc(rest.charAt(0).toUpperCase()+rest.slice(1))}</div>`:"");
+  }
+  return `<b style="color:${col}">${esc(rel)}</b><div>${nm(from)} → ${nm(to)}</div>`+(d?`<div class="mut">${esc(d)}</div>`:"");
+}
 function exClick(key){
   const n=exFind(key); if(!n) return;
   if(n.t==="nbmore"){ if(n.k==="u") exState.uAll=true; else exState.aAll=true; exDraw(); exCard(); exApplyVT(); return; }
@@ -2499,7 +2593,7 @@ function exCard(){
   const parts=[]; for(let p=n;p.parent;p=p.parent) parts.push(exHop(p)+exChip(p.rel,p.unrec?" · steps not recorded":""));
   parts.push(exHop(exRoot));
   const what=n.t==="src"?`A source code as recorded: ${exCnt(n.n)} diagnoses.`
-    :`${fmt(n.nsrc)} source code${n.nsrc>1?"s reach":" reaches"} the label through this concept: ${fmt(n.flow)} diagnoses.`;
+    :`${fmt(n.nsrc)} source code${n.nsrc>1?"s reach":" reaches"} the label through this concept: ${exCnt(n.flow)} diagnoses.`;
   const unrec=n.unrec||(n.parent&&n.parent.unrec);
   const step=(n.t==="src"?EX_STEP[n.step]||"":"")+(unrec?(n.t==="src"?" ":"")+EX_UNREC:"");
   // the test's count can exceed the labels the file lists (said once, here)
@@ -2566,6 +2660,19 @@ addEventListener("keydown",e=>{
       try{st.setPointerCapture(e.pointerId);}catch(_){} }
     if(exMoved){ exState.vt.x=drag.vx+dx; exState.vt.y=drag.vy+dy; exApplyVT(); } });
   st.addEventListener("pointerup",end); st.addEventListener("pointercancel",end);
+  // the hover card (a mouse or pen, not touch): over a box, beside the pointer, inside the stage
+  const tip=$("#ex-tip"); let tipKey=null, hov=null;
+  const tipOff=()=>{ tip.hidden=true; tipKey=null; if(hov){ hov.classList.remove("hov"); hov=null; } };
+  svg.addEventListener("pointermove",e=>{
+    const t=e.pointerType==="touch"||drag?null:e.target, g=t&&(t.closest(".nd")||t.closest(".ex-e")); if(!g){ tipOff(); return; }
+    const edge=g.classList.contains("ex-e"), key=edge?`e:${g.dataset.rel}:${g.dataset.k}>${g.dataset.p}`:g.dataset.k;
+    if(key!==tipKey||tip.hidden){ const h=edge?exEdgeTipHtml(g):exTipHtml(g); tipOff(); if(!h) return;
+      tip.innerHTML=h; tipKey=key; tip.hidden=false; if(edge){ hov=g; g.classList.add("hov"); } }
+    const r=st.getBoundingClientRect(), x=e.clientX-r.left+14, y=e.clientY-r.top+16;
+    tip.style.left=Math.max(4,Math.min(x,r.width-tip.offsetWidth-8))+"px";
+    tip.style.top=Math.max(4,Math.min(y+tip.offsetHeight>r.height-8?e.clientY-r.top-tip.offsetHeight-10:y,r.height-tip.offsetHeight-8))+"px"; });
+  svg.addEventListener("pointerleave",tipOff);
+  st.addEventListener("pointerdown",tipOff,true); st.addEventListener("wheel",tipOff,{capture:true,passive:true});
   svg.addEventListener("click",e=>{ if(exMoved) return;
     const fl=e.target.closest(".flg"); if(fl){ exToggleNeighbourhood(fl.dataset.id); return; }
     const box=e.target.closest(".nd");
@@ -2581,7 +2688,7 @@ addEventListener("keydown",e=>{
   $("#ex-key-btn").onclick=()=>exKey($("#ex-key").hidden);
   $("#ex-all").onclick=()=>{ exOpenAll(); exDraw(); exCard(); exFit("open"); };
   $("#ex-reset").onclick=()=>{ exState.sel=null; exRefold(); exDraw(); exCard(); exFit("open"); };
-  $("#ex-custom").onclick=()=>{ exState.hideCustom=!exState.hideCustom; exHidden=exApplyHide(exRoot);
+  $("#ex-custom").onclick=()=>{ exState.collapseCustom=!exState.collapseCustom; exApplyCollapse(exRoot);
     exState.sel=null; exRefold(); exHeader(); exButtons(); exDraw(); exCard(); exFit("open"); };
   $("#ex-nb").onclick=()=>exToggleNeighbourhood();
   $("#ex-hflag").onclick=()=>exToggleNeighbourhood();
@@ -2591,7 +2698,7 @@ addEventListener("keydown",e=>{
 // The ⚑ in the drawer (header and code list): one colour, fainter at level "near".
 const FLAG_HOVER="Explore the mapping neighborhood for detail on flagged sources";
 const flagIcon=level=>`<button type="button" class="flagmk${level==="flag"?"":" near"}" data-explore-flag title="${FLAG_HOVER}" aria-label="${FLAG_HOVER}">⚑</button>`;
-const EXPLORE_BTN=`<button type="button" class="btn sm explore" data-explore>Explore mapping neighborhood</button>`;
+const EXPLORE_BTN=`<button type="button" class="btn explore" data-explore><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="2" width="5" height="4" rx="1"/><rect x="1" y="12" width="5" height="4" rx="1"/><rect x="12" y="7" width="5" height="4" rx="1"/><path d="M6 4c3 0 3 5 6 5M6 14c3 0 3-5 6-5"/></svg><span>Explore mapping neighborhood</span><span class="go" aria-hidden="true">→</span></button>`;
 // one delegated listener: the drawer's contents are rebuilt on every selection
 $("#drawer-inner").addEventListener("click",e=>{
   const t=e.target.closest?e.target.closest("[data-explore],[data-explore-flag],a[data-ci]"):null; if(!t) return;
@@ -2629,7 +2736,7 @@ function select(id,quiet){
     :`<span class="flagmk${n.flag.level==="flag"?"":" near"}" title="${esc(flagWords(n.flag))}" role="img" aria-label="${esc(flagWords(n.flag))}">⚑</span>`;
   if(n.rare) html+=` <span class="pill" style="color:var(--rare);background:color-mix(in srgb,var(--rare) 15%,transparent)" title="Mondo rare-disease designation">✦ rare · ${(n.rare_src||["Mondo"]).join(", ")}</span>`;
   html+=`<dl class="kv" style="margin-top:14px">
-    <dt>${CELLS?"Diagnoses":"Patients"}${partLbl}</dt><dd style="font-size:15px;color:${n.state==="reported"?cat.color:"var(--ink)"}">${disp}${withheldWhy}${CELLS&&n.imputed?`<div style="font-size:11.5px;color:var(--muted);margin-top:2px">* includes ${fmt(n.imputed)} code${n.imputed===1?"":"s"} with 1–20 diagnoses, each shown as 10</div>`:""}</dd>
+    <dt>${CELLS?"Diagnoses":"Patients"}${partLbl}</dt><dd style="font-size:15px;color:${n.state==="reported"?cat.color:"var(--ink)"}">${disp}${withheldWhy}${CELLS&&n.imputed&&n.count!==10?`<div style="font-size:11.5px;color:var(--muted);margin-top:2px">* includes ${fmt(n.imputed)} code${n.imputed===1?"":"s"} with 1–20 diagnoses (≤20), each counted as 10</div>`:""}</dd>
     ${n._withheld?"":splitRow(n)}
     <dt>MONDO id</dt><dd>${purl?`<a href="${purl}" target="_blank" rel="noopener">${n.id}</a>`:n.id}</dd>
     ${(n.source_codes&&n.source_codes.length)?sourceCatalogRow(n):codesRow(n)}
@@ -2643,7 +2750,7 @@ function select(id,quiet){
       <div class="warn" style="background:var(--surface-2);border-color:var(--border);color:var(--ink-2)">
         <b style="color:var(--ink);font-size:16px">${fmt(Math.round(rr.est))}${pm>0?` ± ${fmt(pm)}`:""}</b> diagnoses across this term and its ${fmt(descUsed)} descendant term(s) with at least one diagnosis. <b>${own}</b> are at this node itself. ${CELLS?"Each source code counts once in a subtree, even when it reaches several of its terms.":"A patient counts once per term they touch, so a code that maps to two terms, or two conditions in this branch, counts twice."}
       </div>`;
-    const extra=CELLS?(rr.imputed?`<dt>Codes at 10*</dt><dd>${fmt(rr.imputed)} code(s) with 1–20 diagnoses, counted as 10</dd>`:"")
+    const extra=CELLS?(rr.imputed?`<dt>Codes at ≤20</dt><dd>${fmt(rr.imputed)} code(s) with 1–20 diagnoses, each counted as 10</dd>`:"")
       :`<dt>Uncertain</dt><dd>${fmt(rr.nUnc)} term(s) masked (&le;${min}) or shown as ranges</dd>`;
     if(extra) html+=`<dl class="kv">${extra}</dl>`;
   }
@@ -2738,7 +2845,7 @@ function sourceCatalogRow(n){
   const shown=sc.filter(inPart);
   const link=c=>{const st=stepOf(c), S=STEPS[st];
     const href=c.id?athena(c.id):athenaSearch(c.code);
-    const v=c.n!=null?(c.n===10?"10*":fmt(c.n)):c.band;     // diagnoses (cells) or legacy band
+    const v=c.n!=null?(c.n===10?LOW_CELL:fmt(c.n)):c.band;     // diagnoses (cells) or legacy band
     const b=(v?` <span style="font-size:10px;color:var(--muted)">${v}</span>`:"")+(c.flag?flagIcon(c.flag[1]):"");
     const mk=`<span class="stepmk" style="color:${S.color}" aria-hidden="true">${S.mk}</span>`;
     const t=`${c.vocab} ${esc(String(c.code))}`;
@@ -2769,7 +2876,7 @@ function sourceCatalogRow(n){
     : "";
   const mk=(k,word)=>`<b style="color:${STEPS[k].color}">${STEPS[k].mk}</b> ${word||STEPS[k].short}`;
   const key=`Key: ${mk(1)} · ${mk(2)} · ${mk(4)}${n.id.startsWith("HP:")?` · ${mk(3)}`:""}. `+
-    (cellMode?"Numbers are diagnoses (participants with that code), each the middle of its 20-wide range: 10* = 1–20, 30 = 21–40, 50 = 41–60, …"
+    (cellMode?"Numbers are diagnoses (participants with that code), each the middle of its 20-wide range: ≤20 = 1–20, 30 = 21–40, 50 = 41–60, …"
       :"Bands = distinct-patient volume as ranges; the shape shows where the weight sits.");
   return `<dt>Source codes (${fmt(partTotal)})</dt><dd>${EXPLORE_BTN}${histRow}<div>${preview||'<span style="color:var(--muted)">none in this view</span>'}</div>${drawer}`+
     `<div class="codekey" style="color:var(--muted);margin-top:4px">${key}</div></dd>`;

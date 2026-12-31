@@ -90,9 +90,15 @@ their widths follow diagnoses. Design:
   opens on click. A click on a box lights its route and writes the chain out in a card,
   with links to Athena and Monarch. Esc closes the Key, then clears the selection, then
   closes the dialog.
-- **Toolbar**: Expand all, Reset view, Relation names, Hide custom concepts (source
-  concepts outside the OHDSI vocabularies), ⚑ Flag neighborhood, ✓ Agreeing labels, Key;
-  zoom and Fit. Drag to pan; scroll or pinch to zoom.
+- **Toolbar**: Expand all, Reset view, Relation names, Collapse custom concepts (custom
+  concepts, outside the OHDSI vocabularies, that reach the same box become one box, their
+  diagnoses added up), ⚑ Flag neighborhood, ✓ Agreeing labels, Key; zoom and Fit. Drag to
+  pan; scroll or pinch to zoom.
+- **Hover cards**: a box or an edge under the pointer shows its details at reading size:
+  the name, its role (source code, concept Mondo maps to, …), its diagnoses; an edge its
+  relation, ends and load, and a folded chain (a pill on the edge, "· n steps") every
+  node it stands for. Edges that carry no diagnoses to the label are dashed; a climb whose
+  steps are not recorded is dotted. A source code with 1–20 diagnoses reads ≤20.
 - **Flag neighbourhood** (flagged labels only; folded until opened by the ⚑ line, the
   header ⚑ or the toolbar): in a band below this label's flows, the SNOMED concepts that
   other Mondo labels map to beneath the flagged concept, the codes that flow into them and

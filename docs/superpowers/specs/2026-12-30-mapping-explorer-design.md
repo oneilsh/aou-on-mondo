@@ -251,3 +251,30 @@ order of the work.
 PR #17 (flag text and hover explainer): its short flag wording survives only as the
 explorer's ⚑ line and the graph tooltip, without review states; the drawer's paragraph and
 the hover explainer go. PR #17 is closed in favour of this change.
+
+## Revisions after review (2026-12-31)
+
+Recorded here rather than edited above. From the maintainer's walkthrough of PR #18:
+
+- **Column headers** above the drawing are gone; **hover cards** name a box's role instead,
+  with its full name, its diagnoses and its ⚑. Edges get hover cards too (relation, ends in
+  the stated direction, load), with a wider invisible area to catch the pointer. No native
+  tooltips are left in the drawing.
+- **≤20** replaces 10* for a single source code with 1–20 diagnoses, throughout the page;
+  totals that include such codes keep their * (they add them as 10).
+- **Dashes** now mean an edge carries no diagnoses to the label (the neighbourhood's Is a
+  edges, SNOMED "another parent" links, a same_as with none). An OMOP Maps to from a code
+  to itself is drawn as any Maps to, and a climb whose steps are not recorded is dotted.
+  The neighbourhood's concept boxes are solid.
+- **Folded chains** carry a pill on the edge ("Mondo is_a · 5 steps"); the hover lists
+  every node, top to bottom, names and ids. Edge text is 11px.
+- **Connecting Mondo labels** show their Mondo id; the hover says what is mapped to the
+  label itself (2,137 of the 3,936 such labels have diagnoses of their own).
+- **Collapse custom concepts** replaces Hide custom concepts: the custom concepts that reach
+  the same box become one box, their diagnoses added up; no count changes.
+- A selection now dims the dashed and zero edges too (a CSS specificity bug).
+- The drawer's **Explore mapping neighborhood** button is the panel's main action: full
+  width, accent colour, an icon.
+- Tried and withdrawn: larger text that follows the zoom (disorienting) and a plain font
+  increase (no gain at the zoom that shows structure).
+

@@ -24,7 +24,7 @@ def test_no_review_panel_without_review_json(r):
 
 HOVER = "Explore the mapping neighborhood for detail on flagged sources"
 KEY = ("Key: ≡ same-as · → via SNOMED · ↑ climbed. Numbers are diagnoses (participants with "
-       "that code), each the middle of its 20-wide range: 10* = 1–20, 30 = 21–40, "
+       "that code), each the middle of its 20-wide range: ≤20 = 1–20, 30 = 21–40, "
        "50 = 41–60, …")
 REVIEW_STATES = ("declared", "pending", "kept", "excluded", "not reviewed yet")
 
@@ -32,6 +32,7 @@ REVIEW_STATES = ("declared", "pending", "kept", "excluded", "not reviewed yet")
 def test_explore_control_sits_above_the_source_codes(r):
     e = r["explore"]
     assert e and e["text"] == "Explore mapping neighborhood"
+    assert not e["sm"] and e["icon"], "the drawer's main action: full size, with its icon"
     assert e["row"].startswith("Source codes") and e["above"]
     assert r["explore_calls"] == [[r["flagged"]]]
 
