@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- Drives dashboard/index.html (same origin, in iframes) through issue #10's checks: no
-     public review panel, plain-language flags, the footer and Methods popup, and deep
+     public review panel, the drawer (flag icon, explore control, source codes), the footer and Methods popup, and deep
      links. Writes JSON into <pre id="result">. Test-only: never copied into dashboard/. -->
 <html><body>
 <iframe id="a" src="index.html" style="width:1400px;height:900px"></iframe>
@@ -23,25 +23,78 @@ async function run(){
   const out={};
   // --- 1. no review panel without review.json --------------------------------------
   out.review_btn_hidden=ev(A,`getComputedStyle(document.getElementById("review-btn")).display==="none"`);
-  const flagged=ev(A,`(DATA.nodes.find(n=>n.flag&&n.flag.level==="flag"&&couldShowGraph(n.id))||{}).id||null`);
+  // --- 2. the drawer: flag icon, the explore control, source codes, key, roll-up ----------
+  // the page's handlers call openExplorer by its global name, so replacing it records them
+  ev(A,`window.__calls=[]; window.openExplorer=(...a)=>{window.__calls.push(a);};`);
+  const calls=()=>JSON.parse(ev(A,`JSON.stringify(window.__calls.splice(0))`));
+  const show=async id=>{ ev(A,`select(${JSON.stringify(id)})`); await sleep(150); };
+  const click=async sel=>{ ev(A,`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(e) e.click();})()`); await sleep(120); };
+  const drawerText=()=>ev(A,`document.getElementById("drawer-inner").textContent`);
+  const flagged=ev(A,`(DATA.nodes.find(n=>n.flag&&n.flag.level==="flag"&&couldShowGraph(n.id)
+      &&(n.source_codes||[]).slice(0,8).some(c=>c.flag&&c.id!=null))||{}).id||null`);
   out.flagged=flagged;
-  if(flagged){ ev(A,`select(${JSON.stringify(flagged)})`); await sleep(150);
+  if(flagged){
+    await show(flagged);
     const h=ev(A,`document.getElementById("drawer-inner").innerHTML`);
     out.drawer_has_queue_link=/data-queue|review queue/i.test(h);
-    out.drawer_flag_text=ev(A,`(document.querySelector("#drawer-inner .pill[title]")||{}).title||""`);
-    ev(A,`closeDrawer()`); }
-  // --- 2. plain-language flags ---------------------------------------------------------
+    out.drawer_text=drawerText();
+    out.explore=ev(A,`(()=>{const b=document.querySelector("#drawer-inner button[data-explore]"); if(!b) return null;
+        const code=document.querySelector("#drawer-inner a[data-ci]");
+        return {text:b.querySelector("span").textContent.trim(), sm:b.classList.contains("sm"), icon:!!b.querySelector("svg"), row:b.closest("dd").previousElementSibling.textContent,
+                above:!!(b.compareDocumentPosition(code)&Node.DOCUMENT_POSITION_FOLLOWING)};})()`);
+    await click("#drawer-inner [data-explore]"); out.explore_calls=calls();
+    const icons=sel=>ev(A,`(()=>{const probe=document.createElement("span"); probe.style.color="var(--flag-declared)";
+        document.body.appendChild(probe); const want=getComputedStyle(probe).color; probe.remove();
+        return [...document.querySelectorAll(${JSON.stringify(sel)})].map(e=>({text:e.textContent.trim(),
+          title:e.title, label:e.getAttribute("aria-label"), colour:getComputedStyle(e).color===want,
+          opacity:+getComputedStyle(e).opacity}));})()`);
+    out.head_icon=icons("#drawer-inner .body > .flagmk[data-explore-flag]");
+    out.code_icons=icons("#drawer-inner dd .flagmk[data-explore-flag]");
+    ev(A,`(()=>{const e=document.querySelector("#drawer-inner .flagmk"); if(e) e.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}));})()`);
+    await sleep(500);
+    await click("#drawer-inner .body > .flagmk[data-explore-flag]"); out.head_icon_calls=calls();
+    await click("#drawer-inner dd .flagmk[data-explore-flag]"); out.code_icon_calls=calls();
+    out.code_id=ev(A,`byId.get(${JSON.stringify(flagged)}).source_codes[+document.querySelector("#drawer-inner a[data-ci]").dataset.ci].id`);
+    await click("#drawer-inner a[data-ci]"); out.code_calls=calls();
+    out.no_dialogs=ev(A,`!document.getElementById("flag-help") && !document.getElementById("pathdlg")`);
+    out.key=ev(A,`(document.querySelector("#drawer-inner .codekey")||{}).textContent||""`);
+  }
+  // labels without source codes: no explore control, and a flag that is not a button
+  const bare=sel=>ev(A,`(DATA.nodes.find(n=>n.kind!=="root"&&!(n.source_codes||[]).length&&${sel})||{}).id||null`);
+  const unused=bare("!n.flag"), flaggedBare=bare("n.flag");
+  const bareDrawer=async id=>{ await show(id); return ev(A,`(()=>{const d=document.getElementById("drawer-inner");
+      const f=d.querySelector(".body > .flagmk");
+      return {row:/Codes|Std concepts/.test(d.textContent),explore:d.querySelectorAll("[data-explore]").length,
+        flag:f?f.textContent.trim():null,flagTag:f?f.tagName:null,
+        button:d.querySelectorAll("[data-explore-flag]").length,title:f?f.title:null};})()`); };
+  if(unused) out.unused=await bareDrawer(unused);
+  if(flaggedBare){ out.flagged_bare=await bareDrawer(flaggedBare);
+    out.flagged_bare_words=ev(A,`flagWords(byId.get(${JSON.stringify(flaggedBare)}).flag)`); }
+  const near=ev(A,`(DATA.nodes.find(n=>n.flag&&n.flag.level==="near"&&couldShowGraph(n.id))||{}).id||null`);
+  if(near){ await show(near);
+    out.near_opacity=ev(A,`(()=>{const e=document.querySelector("#drawer-inner .body > .flagmk"); return e?+getComputedStyle(e).opacity:null;})()`); }
+  const hp=ev(A,`(DATA.nodes.find(n=>n.id.startsWith("HP:")&&(n.source_codes||[]).length&&couldShowGraph(n.id))||{}).id||null`);
+  if(hp){ await show(hp); out.hpo_key=ev(A,`(document.querySelector("#drawer-inner .codekey")||{}).textContent||""`); }
+  const rolled=ev(A,`(DATA.nodes.find(n=>n.kind!=="root"&&couldShowGraph(n.id)&&(kids.get(n.id)||[]).length
+      &&DATA._roll&&DATA._roll.get(n.id))||{}).id||null`);
+  if(rolled){ await show(rolled); out.rollup_text=drawerText(); }
+  const shares=ev(A,`(DATA.nodes.find(n=>n.collision&&(n.collision_siblings||[]).length&&couldShowGraph(n.id))||{}).id||null`);
+  out.shares=shares;
+  if(shares){ await show(shares); out.shares_text=drawerText(); }
+  ev(A,`closeDrawer()`);
   out.flag_words={
-    flag_declared: ev(A,`flagWords({n:45,level:"flag",review:"declared"})`),
-    flag_kept: ev(A,`flagWords({n:12,level:"flag",review:"kept"})`),
-    near_pending: ev(A,`flagWords({n:5,level:"near",review:"pending"})`)};
+    flag: ev(A,`flagWords({n:45,level:"flag",review:"declared"})`),
+    near: ev(A,`flagWords({n:5,level:"near",review:"pending"})`)};
   // --- 3. footer and methods popup -----------------------------------------------------
   out.footer_text=ev(A,`document.getElementById("drawer-foot").textContent`);
   out.footer_links=ev(A,`[...document.querySelectorAll("#drawer-foot a")].map(a=>a.href)`);
   out.footer_methods=ev(A,`!!document.querySelector("#drawer-foot [data-methods]")`);
-  ev(N,`(()=>{const m=document.querySelector(".mtip"); m.click();})()`); await sleep(400);
+  // the tip fades in over 0.14 s, a transition headless Chrome does not always advance:
+  // switch it off, so the check reads the open state itself
+  ev(N,`(()=>{const m=document.querySelector(".mtip"); m.querySelector(".tip").style.transition="none"; m.click();})()`); await sleep(400);
   out.methods_open=ev(N,`document.querySelector(".mtip").classList.contains("open")`);
   out.methods_visible=ev(N,`(()=>{const t=getComputedStyle(document.querySelector(".mtip .tip")); return t.visibility==="visible" && +t.opacity>0.5;})()`);
+  out.methods_text=ev(N,`document.querySelector(".mtip .tip").textContent`);
   out.methods_rect=ev(N,`(()=>{const r=document.querySelector(".mtip .tip").getBoundingClientRect(); return [Math.round(r.left),Math.round(r.right),innerWidth];})()`);
   // --- 4. deep links -------------------------------------------------------------------
   const pick=ev(A,`(()=>{const ok=n=>n.kind!=="root"&&couldShowGraph(n.id)&&(n.depth||0)>=4
@@ -73,6 +126,74 @@ async function run(){
   const C=await frame("index.html#v1="+old);
   out.old_link_notice=ev(C,`document.getElementById("graph-hint").textContent`);
   out.old_link_selected=ev(C,`selected`);
+  // --- 5. deep links with the mapping explorer open --------------------------------------
+  const E=await frame("index.html");
+  const until=async(fr,cond)=>{ for(let i=0;i<150;i++){ try{ if(ev(fr,cond)) return true; }catch(e){} await sleep(100); } return false; };
+  // the address bar's state, once the debounced update has run
+  const inBar=async fr=>{ await sleep(700);
+    return JSON.parse(await ev(fr,`location.hash.startsWith("#v1=")?decodeLinkState(location.hash.slice(4)).then(o=>JSON.stringify(o.x??null)):"null"`)); };
+  const ex=fr=>JSON.parse(ev(fr,`JSON.stringify({open:document.getElementById("explorer").open, id:exState.id,
+      nb:exState.nb, ag:exState.ag, sel:exState.sel, at:exState.nb?String(exNbAt):null,
+      drawn:exState.sel!=null&&exLast.byKey.has(exState.sel),
+      card:document.getElementById("ex-card").hidden?"":document.getElementById("ex-card").textContent})`));
+  const reopen=async()=>{ const h=ev(E,`location.hash`), F=await frame("index.html"+h);
+    await until(F,`document.getElementById("explorer").open && (!exState.nb || (!!exNbFile&&exNbFile.state==="ok")) && exState.sel!=null`);
+    await sleep(500); return F; };
+  ev(E,`openExplorer("MONDO:0000437")`); out.bar_open=await inBar(E);
+  ev(E,`document.getElementById("ex-nb").click()`); await until(E,`!!exNbM`); out.bar_nb=await inBar(E);
+  ev(E,`document.getElementById("ex-ag").click()`); out.bar_ag=await inBar(E);
+  // a source code of this label that the opening view keeps behind "+ N more"
+  const code=ev(E,`[...exNodes.values()].find(n=>n.t==="src"&&!n.hot).key`);
+  ev(E,`exReveal(exNodes.get(${JSON.stringify(code)}).id); exDraw(); exCard();`);
+  out.code_key=ev(E,`exState.sel`); out.bar_sel=await inBar(E);
+  out.ex_code=ex(E);
+  const F=await reopen(); out.ex_code_back=ex(F);
+  // a code in the neighbourhood band, behind a "+ N more" box there (osteoarthritis's band has some)
+  ev(E,`openExplorer("MONDO:0005178",{neighbourhood:true})`); await until(E,`!!exNbM`);
+  ev(E,`document.getElementById("ex-ag").click()`); await sleep(200);
+  const bandKey=ev(E,`(()=>{ let found=null; const w=n=>{ if(!found&&n.t==="src"&&!n.hot&&!exPos.has(n.key)) found=n; n.kids.forEach(w); };
+      exNbM.roots.forEach(w); if(!found) return null;
+      for(let c=found;c.parent&&c.band;c=c.parent){ exState.expanded.add(c.parent.key); exState.showAll.add(c.parent.key); }
+      exSelect(found.key); return found.key; })()`);
+  out.band_key=bandKey; await inBar(E); out.ex_band=ex(E);
+  const G=await reopen(); out.ex_band_back=ex(G);
+  // a Mondo label box of the neighbourhood
+  out.mondo_key=ev(E,`(()=>{const k=[...exLast.byKey.keys()].find(k=>k.startsWith("nbl/")); exSelect(k); return k;})()`);
+  await inBar(E); out.ex_mondo=ex(E);
+  const K=await reopen(); out.ex_mondo_back=ex(K);
+  // selections that only "+ N more labels · show" draws: an agreeing label past the first 8,
+  // and a source code under a label behind the flag past the first 8
+  const fresh=async id=>{ ev(E,`closeExplorer(); openExplorer("${id}",{neighbourhood:true})`);
+    await until(E,`!!exNbM`); ev(E,`document.getElementById("ex-ag").click()`); await sleep(200); };
+  await fresh("MONDO:0000437");
+  out.late_label=ev(E,`(()=>{ exClick("nbmore/a"); const k="nbl/"+exNbM.A[exNbM.A.length-1].id; exSelect(k); return k; })()`);
+  await inBar(E); out.ex_late_label=ex(E);
+  const L=await reopen(); out.ex_late_label_back=ex(L);
+  await fresh("MONDO:0005178");   // osteoarthritis: some of its later labels have codes in the band
+  out.late_code=ev(E,`(()=>{ exClick("nbmore/u"); const early=new Set(exNbM.U.slice(0,8).map(l=>l.id));
+      let found=null; const w=n=>{ if(!found&&n.t==="src"&&n.labs.every(l=>l.kind==="u"&&!early.has(l.id))) found=n; n.kids.forEach(w); };
+      exNbM.roots.forEach(w); if(!found) return null;
+      for(let c=found;c.parent&&c.band;c=c.parent){ exState.expanded.add(c.parent.key); exState.showAll.add(c.parent.key); }
+      exSelect(found.key); return found.key; })()`);
+  await inBar(E); out.ex_late_code=ex(E);
+  const Q=await reopen(); out.ex_late_code_back=ex(Q);
+  // closing: no explorer state in the bar; applying such a link closes an open explorer
+  ev(E,`closeExplorer()`); out.bar_closed=await inBar(E);
+  F.contentWindow.location.hash=ev(E,`location.hash`); await sleep(1500);
+  out.hash_closes=ev(F,`!document.getElementById("explorer").open`);
+  // a label with two flagged concepts, open on the smaller one
+  ev(E,`openExplorer("MONDO:0001046")`);
+  ev(E,`exNbOpen(exFlagAnchors()[1].id)`); await until(E,`!!exNbM`); await inBar(E); out.ex_two=ex(E);
+  const H=await frame("index.html"+ev(E,`location.hash`)); await until(H,`document.getElementById("explorer").open && !!exNbM`);
+  out.ex_two_back=ex(H);
+  // ids the release does not have: an explorer label, and a selected box
+  const gone=await ev(E,`encodeLinkState({...captureLinkState(), x:{id:"MONDO:9999999",nb:true,ag:false,sel:null}})`);
+  const I=await frame("index.html#v1="+gone);
+  out.gone_open=ev(I,`document.getElementById("explorer").open`);
+  out.gone_notice=ev(I,`document.getElementById("graph-hint").textContent`);
+  const nobox=await ev(E,`encodeLinkState({...captureLinkState(), x:{id:"MONDO:0000437",nb:false,ag:false,sel:"label/a1/s1"}})`);
+  const J=await frame("index.html#v1="+nobox); await until(J,`document.getElementById("explorer").open`); await sleep(300);
+  out.ex_nobox=ex(J);
   return out;
 }
 run().then(o=>{document.getElementById("result").textContent=JSON.stringify(o);})

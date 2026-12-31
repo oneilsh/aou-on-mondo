@@ -118,7 +118,8 @@ def write_sssom_files(b, vocab, mondo, hpo, a, d: Path):
     print(f"[sssom] wrote {d}")
 
 
-_FLAGS = ("compare_guards", "hpo_first_only", "sssom", "compare_hpo_source")
+_FLAGS = ("compare_guards", "hpo_first_only", "sssom", "compare_hpo_source",
+          "flag_neighbourhood")
 
 
 def config_argv(path) -> list[str]:
@@ -134,7 +135,8 @@ def config_argv(path) -> list[str]:
              "hierarchy_mode": "hierarchy_mode", "guards": "guards",
              "compare_guards": "compare_guards", "hpo_first_only": "hpo_first_only",
              "sssom": "sssom", "release_tag": "release_tag",
-             "compare_hpo_source": "compare_hpo_source"}
+             "compare_hpo_source": "compare_hpo_source",
+             "flag_neighbourhood": "flag_neighbourhood"}
     out = []
     for key, opt in known.items():
         if key not in cfg or cfg[key] is None:
@@ -145,6 +147,23 @@ def config_argv(path) -> list[str]:
         else:
             out += [flag, str(cfg[key])]
     return out
+
+
+def write_flag_neighbourhood(build, vocab, folder: Path) -> Path:
+    """The provenance view's flag neighbourhoods as gzipped JSON, with the identity, and
+    their size in the run log (issue: provenance view)."""
+    import gzip
+    from aou_mondo.flag_neighbourhood import flag_neighbourhoods, size_report
+    t = time.time()
+    nb = flag_neighbourhoods(build, vocab)
+    nb = {"identity": {**build.identity.as_dict(), "key": build.identity.key()}, **nb}
+    raw = json.dumps(nb, separators=(",", ":")).encode()
+    folder.mkdir(parents=True, exist_ok=True)
+    p = folder / "flag_neighbourhood.json.gz"
+    p.write_bytes(gzip.compress(raw, 9))
+    print("[neighbourhood] " + json.dumps(size_report(nb))
+          + f"; json bytes {len(raw)}, gz bytes {p.stat().st_size}; {time.time() - t:.0f}s")
+    return p
 
 
 def main(argv=None) -> int:
@@ -179,6 +198,9 @@ def main(argv=None) -> int:
                     help="the GitHub release tag in the files' mapping_set_id")
     ap.add_argument("--compare-hpo-source", action="store_true",
                     help="also build with the hp.obo HPO xrefs and log the difference")
+    ap.add_argument("--flag-neighbourhood", action="store_true",
+                    help="write flag_neighbourhood.json.gz: the SNOMED concepts beneath each "
+                         "flagged concept (ids only), and log its size")
     a = ap.parse_args(argv)
     if (a.sssom or a.compare_hpo_source) and a.guards != "on" and not a.compare_guards:
         ap.error("--sssom and --compare-hpo-source use the guards-on build")
@@ -243,6 +265,8 @@ def main(argv=None) -> int:
     (out / settings[-1][0] / "mapping_stats.json").write_text(json.dumps(st, indent=2) + "\n")
     for k, v in st.items():
         print(f"[stats] {k}: {json.dumps(v)}")
+    if a.flag_neighbourhood:
+        write_flag_neighbourhood(last, vocab, out / settings[-1][0])
     if a.sssom:
         write_sssom_files(builds["guards_on"], vocab, mondo, hpo, a,
                           out / "guards_on" / "sssom")

@@ -41,6 +41,15 @@ class VocabSource(Protocol):
         """Strict (separation >= 1) `concept_ancestor` pairs (ancestor_concept_id,
         descendant_concept_id) with both ends in the given sets."""
 
+    def ancestors_of(self, descendant_ids: Iterable[int]) -> pd.DataFrame:
+        """Every strict (separation >= 1) `concept_ancestor` pair (ancestor_concept_id,
+        descendant_concept_id) whose descendant is in the given set: the flag
+        neighbourhood's concepts between a flagged concept and the labelled ones beneath."""
+
+    def isa_edges(self, concept_ids: Iterable[int]) -> pd.DataFrame:
+        """Every valid `Is a` edge (concept_id_1 = child, concept_id_2 = parent) with both
+        ends in the given set (the flag neighbourhood's SNOMED hierarchy)."""
+
     def nearest_mapped_ancestors(self, mapped_ids: Iterable[int],
                                  exclude_ids: Iterable[int],
                                  universe=None) -> pd.DataFrame:
@@ -125,6 +134,22 @@ class FrameVocab:
             & ca["ancestor_concept_id"].isin({int(x) for x in ancestor_ids}) \
             & ca["descendant_concept_id"].isin({int(x) for x in descendant_ids})
         return ca[m][["ancestor_concept_id", "descendant_concept_id"]].drop_duplicates()
+
+    def ancestors_of(self, descendant_ids):
+        ca = self._ca
+        m = (ca["min_levels_of_separation"] >= 1) \
+            & ca["descendant_concept_id"].isin({int(x) for x in descendant_ids})
+        return ca[m][["ancestor_concept_id", "descendant_concept_id"]].drop_duplicates()
+
+    def isa_edges(self, concept_ids):
+        ids = {int(x) for x in concept_ids}
+        cr = self._cr
+        keep = (cr["relationship_id"] == "Is a") & cr["concept_id_1"].isin(ids) \
+            & cr["concept_id_2"].isin(ids)
+        if "invalid_reason" in cr.columns:
+            keep &= cr["invalid_reason"].isna()
+        return cr[keep][["concept_id_1", "concept_id_2"]].drop_duplicates() \
+            .reset_index(drop=True)
 
     def _universe(self, universe):
         if universe is None:
@@ -255,6 +280,21 @@ class BigQueryVocab:
               AND ancestor_concept_id IN UNNEST(@anc)
               AND descendant_concept_id IN UNNEST(@desc)""",
                            anc=set(ancestor_ids), desc=set(descendant_ids))
+
+    def ancestors_of(self, descendant_ids):
+        return self._query(f"""
+            SELECT DISTINCT ancestor_concept_id, descendant_concept_id
+            FROM `{self.cdr}.concept_ancestor`
+            WHERE min_levels_of_separation >= 1
+              AND descendant_concept_id IN UNNEST(@desc)""", desc=set(descendant_ids))
+
+    def isa_edges(self, concept_ids):
+        return self._query(f"""
+            SELECT DISTINCT concept_id_1, concept_id_2
+            FROM `{self.cdr}.concept_relationship`
+            WHERE relationship_id = 'Is a' AND invalid_reason IS NULL
+              AND concept_id_1 IN UNNEST(@ids) AND concept_id_2 IN UNNEST(@ids)""",
+                           ids=set(concept_ids))
 
     def _universe_sql(self, universe):
         if universe is None:

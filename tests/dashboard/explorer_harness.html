@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<!-- Drives dashboard/index.html (same origin, in iframes) through the mapping explorer's
+     checks: the dialog, zoom and pan, the Key, the card, the Esc order, narrow windows; and
+     (frame P) the provenance drawing: opening view, edges, folding, the card's chain, custom
+     concepts, opening on a code; and the flag neighbourhood. NIH name lookups are stubbed in
+     every frame, so no request leaves the test. When flag_neighbourhood.json is missing, or is the tests' wrong-identity file
+     (key "_harness"), only frame P loads and only the variant checks run.
+     Writes JSON into <pre id="result">. Test-only: never copied into dashboard/. -->
+<html><head><meta charset="utf-8"></head><body>
+<iframe id="a" style="width:1400px;height:900px"></iframe>
+<iframe id="n" style="width:520px;height:700px"></iframe>
+<iframe id="p" style="width:1400px;height:900px"></iframe>
+<pre id="result">pending</pre>
+<script>
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const ev=(fr,s)=>fr.contentWindow.eval(s);
+async function ready(fr){
+  for(let i=0;i<150;i++){ try{ if(ev(fr,`typeof byId!=="undefined" && byId.size>100 && !!gLayer`)) return true; }catch(e){} await sleep(100); }
+  return false;
+}
+const FLAGGED="MONDO:0000437";
+const q=(fr,s)=>fr.contentDocument.querySelector(s);
+const rect=(fr,s)=>{const r=q(fr,s).getBoundingClientRect(); return {l:r.left,t:r.top,r:r.right,b:r.bottom,w:r.width,h:r.height};};
+const open=(fr,id,opts)=>ev(fr,`openExplorer(${JSON.stringify(id)},${JSON.stringify(opts||{})})`);
+const isOpen=fr=>ev(fr,`!!document.querySelector("#explorer[open]")`);
+const click=async(fr,s)=>{ q(fr,s).dispatchEvent(new fr.contentWindow.MouseEvent("click",{bubbles:true})); await sleep(60); };
+const esc=async fr=>{ const d=fr.contentDocument; (d.activeElement||d.body).dispatchEvent(
+    new fr.contentWindow.KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true})); await sleep(60); };
+// a box's words in full (its text content, spaces folded)
+const full=e=>e.textContent.replace(/\s+/g," ").trim();
+const shown=(fr,s)=>ev(fr,`(()=>{const e=document.querySelector(${JSON.stringify(s)}); return !!e && e.getClientRects().length>0;})()`);
+const vt=fr=>{ const m=/translate\((\S+) (\S+)\) scale\((\S+)\)/.exec(q(fr,"#ex-vp").getAttribute("transform")||"");
+    return m?{x:+m[1],y:+m[2],k:+m[3]}:null; };
+const pointer=(fr,target,type,x,y)=>target.dispatchEvent(new fr.contentWindow.PointerEvent(type,
+    {bubbles:true,pointerId:7,button:0,buttons:type==="pointerup"?0:1,clientX:x,clientY:y}));
+async function drag(fr,target,x,y,dx,dy){
+  pointer(fr,target,"pointerdown",x,y); pointer(fr,target,"pointermove",x+dx/2,y+dy/2);
+  pointer(fr,target,"pointermove",x+dx,y+dy); pointer(fr,target,"pointerup",x+dx,y+dy); await sleep(60);
+}
+// a click as the page sees it: pointerdown, pointerup, click
+async function tap(fr,target,x,y){
+  pointer(fr,target,"pointerdown",x,y); pointer(fr,target,"pointerup",x,y);
+  target.dispatchEvent(new fr.contentWindow.MouseEvent("click",{bubbles:true,clientX:x,clientY:y})); await sleep(60);
+}
+// the label box's centre relative to the frame's centre
+const offCentre=fr=>{ const s=rect(fr,"#ex-stage"), b=rect(fr,'#ex-vp .nd[data-k="label"] rect');
+  return [(b.l+b.r)/2-(s.l+s.r)/2,(b.t+b.b)/2-(s.t+s.b)/2]; };
+const within=(a,b)=>a.l>=b.l-.5&&a.t>=b.t-.5&&a.r<=b.r+.5&&a.b<=b.b+.5;
+
+// NIH names, stubbed: the names are this text, and no request leaves the test
+function stubNih(fr){
+  ev(fr,`(()=>{const f=window.fetch; window.fetch=(u,...a)=>{ if(!String(u).includes("clinicaltables")) return f(u,...a);
+      const c=decodeURIComponent((/terms=([^&]+)/.exec(u)||[])[1]||"");
+      return Promise.resolve({json:()=>Promise.resolve([1,[c],null,[[c,"NIH name of "+c]]])}); };})()`);
+}
+
+// which file is served: "full" (the release file), "missing" or "wrong" (identity)
+async function variant(){
+  try{ const r=await fetch("flag_neighbourhood.json"); if(!r.ok) return "missing";
+    const d=await r.json(); return d&&d._harness?"wrong":"full"; }catch(e){ return "missing"; }
+}
+async function run(){
+  const mode=await variant();
+  const A=document.getElementById("a"), N=document.getElementById("n"), P0=document.getElementById("p");
+  P0.src="index.html";
+  if(mode!=="full"){ await ready(P0); stubNih(P0); await sleep(300); return await nbVariant(P0,mode); }
+  A.src=N.src="index.html";
+  await ready(A); stubNih(A); await ready(N); stubNih(N); await sleep(800);
+  const out={};
+  // --- open, header, toolbar ----------------------------------------------------------
+  ev(A,`select(${JSON.stringify(FLAGGED)})`); await sleep(100);
+  out.closed_at_start=!isOpen(A);
+  await click(A,"#drawer-inner [data-explore]");
+  out.opened=isOpen(A);
+  out.modal=ev(A,`document.getElementById("explorer").matches(":modal")`);
+  out.head=q(A,"#explorer header").textContent.replace(/\s+/g," ").trim();
+  out.node=JSON.parse(ev(A,`(()=>{const n=byId.get(${JSON.stringify(FLAGGED)});
+      return JSON.stringify({label:n.label,diagnoses:ownText(n),codes:n.n_source_codes});})()`));
+  const tools=()=>Object.fromEntries(["ex-all","ex-reset","ex-rel","ex-custom","ex-nb","ex-ag","ex-key-btn",
+    "ex-zin","ex-zout","ex-fit"].map(id=>{const b=q(A,"#"+id);
+      return [id,b?{shown:shown(A,"#"+id),disabled:b.disabled,text:b.textContent.trim()}:null];}));
+  out.tools=tools();
+  out.state_keys=ev(A,`Object.keys(exState).sort()`);
+  out.card_hidden_at_open=!shown(A,"#ex-card");
+  out.open_vt=vt(A); out.open_off=offCentre(A);
+  // --- close: ×, Esc, the dialog's own cancel -------------------------------------------
+  await click(A,"#ex-close"); out.x_closes=!isOpen(A);
+  open(A,FLAGGED); await esc(A); out.esc_closes=!isOpen(A);
+  out.drawer_kept=ev(A,`selected`);
+  open(A,FLAGGED);
+  const cancel=new A.contentWindow.Event("cancel",{cancelable:true});
+  q(A,"#explorer").dispatchEvent(cancel); await sleep(60); out.cancel_closes=!isOpen(A);
+  // --- wheel, drag, buttons, Fit ------------------------------------------------------
+  open(A,FLAGGED);
+  const stage=q(A,"#ex-stage"), svg=q(A,"#ex-svg"), s=rect(A,"#ex-stage");
+  const px=s.l+s.w*.3, py=s.t+s.h*.4, before=vt(A);
+  svg.dispatchEvent(new A.contentWindow.WheelEvent("wheel",{bubbles:true,cancelable:true,deltaY:-300,clientX:px,clientY:py}));
+  await sleep(60); const zoomed=vt(A);
+  out.wheel={before,after:zoomed,
+    // the drawing point under the pointer stays under it
+    drift:[(px-s.l-before.x)/before.k-(px-s.l-zoomed.x)/zoomed.k,(py-s.t-before.y)/before.k-(py-s.t-zoomed.y)/zoomed.k]};
+  await drag(A,svg,px,py,80,-40);
+  const dragged=vt(A); out.drag=[dragged.x-zoomed.x,dragged.y-zoomed.y,dragged.k-zoomed.k];
+  await drag(A,q(A,"#ex-zin"),px,py,80,40);
+  out.toolbar_drag=[vt(A).x-dragged.x,vt(A).y-dragged.y];
+  await click(A,"#ex-zin"); out.zin=vt(A).k/dragged.k;
+  await click(A,"#ex-zout"); out.zout=vt(A).k/dragged.k;
+  await drag(A,svg,px,py,4000,3000);
+  out.lost=!within(rect(A,"#ex-vp"),rect(A,"#ex-stage"));
+  await click(A,"#ex-fit"); out.fit_inside=within(rect(A,"#ex-vp"),rect(A,"#ex-stage")); out.fit_k=vt(A).k;
+  // --- card and selection ---------------------------------------------------------------
+  const box=()=>q(A,'#ex-vp .nd[data-k="label"]');
+  const at=()=>{const r=rect(A,'#ex-vp .nd[data-k="label"] rect'); return [(r.l+r.r)/2,(r.t+r.b)/2];};
+  await tap(A,box(),...at());
+  out.card_on_select=shown(A,"#ex-card")&&q(A,"#ex-card").textContent.includes(out.node.label);
+  out.sel=ev(A,`exState.sel`);
+  await drag(A,svg,s.l+20,s.t+s.h/2,30,0); out.drag_keeps_sel=shown(A,"#ex-card");
+  await tap(A,svg,s.l+20,s.t+s.h/2); out.empty_click_clears=!shown(A,"#ex-card")&&ev(A,`exState.sel`)===null;
+  await tap(A,box(),...at()); await click(A,"#ex-card-x"); out.card_x_clears=!shown(A,"#ex-card")&&isOpen(A);
+  // --- Key, and the Esc order -----------------------------------------------------------
+  out.key_hidden_at_open=!shown(A,"#ex-key");
+  await tap(A,box(),...at());
+  await click(A,"#ex-key-btn");
+  out.key_opens=shown(A,"#ex-key")&&q(A,"#ex-key-btn").getAttribute("aria-expanded")==="true";
+  out.key_text=q(A,"#ex-key").textContent.replace(/\s+/g," ");
+  out.key_isa_style=[...q(A,"#ex-key").querySelectorAll(".ex-legend span")].find(e=>e.textContent.trim()==="Mondo is_a").querySelector("i").getAttribute("style");
+  const state=()=>({key:shown(A,"#ex-key"),card:shown(A,"#ex-card"),dialog:isOpen(A)});
+  out.esc=[]; for(let i=0;i<3;i++){ await esc(A); out.esc.push(state()); }
+  out.key_expanded_after=q(A,"#ex-key-btn").getAttribute("aria-expanded");
+  out.drawer_after_esc=ev(A,`selected`);
+  open(A,FLAGGED); out.reopened_clean={key:shown(A,"#ex-key"),card:shown(A,"#ex-card")};
+  out.text=q(A,"#explorer").textContent+[...q(A,"#explorer").querySelectorAll("[title],[aria-label],[data-tip]")]
+    .map(e=>(e.getAttribute("title")||"")+" "+(e.getAttribute("aria-label")||"")+" "+(e.getAttribute("data-tip")||"")).join(" ");
+  // --- Reset view -----------------------------------------------------------------------
+  await tap(A,box(),...at()); await drag(A,svg,s.l+20,s.t+s.h/2,200,100);
+  await click(A,"#ex-reset"); out.reset={off:offCentre(A),card:shown(A,"#ex-card")};
+  // --- an unflagged label, the neighbourhood option, --ok in both themes ----------------
+  const plain=ev(A,`DATA.nodes.find(n=>n.kind!=="root"&&!n.flag&&(n.source_codes||[]).length).id`);
+  open(A,plain,{neighbourhood:true});
+  out.plain={nb:shown(A,"#ex-nb"),ag:shown(A,"#ex-ag"),state:ev(A,`exState.nb`)};
+  open(A,FLAGGED,{neighbourhood:true});
+  out.nb_open={ag:shown(A,"#ex-ag"),state:ev(A,`exState.nb`)};
+  const ok=theme=>ev(A,`(document.documentElement.setAttribute("data-theme","${theme}"),
+      getComputedStyle(document.documentElement).getPropertyValue("--ok").trim())`);
+  out.ok={light:ok("light"),dark:ok("dark")};
+  ev(A,`document.documentElement.removeAttribute("data-theme"); closeExplorer();`);
+  // --- narrow and short window ----------------------------------------------------------
+  // centred on the label when opened plainly (opening on the neighbourhood zooms to it)
+  ev(N,`openExplorer(${JSON.stringify(FLAGGED)})`); await sleep(100);
+  out.n_off=offCentre(N);
+  ev(N,`openExplorer(${JSON.stringify(FLAGGED)},{neighbourhood:true})`); await sleep(100);
+  await N.contentWindow.exNeighbourhood(); await sleep(100);
+  const win={l:0,t:0,r:N.contentWindow.innerWidth,b:N.contentWindow.innerHeight};
+  const nbox=q(N,'#ex-vp .nd[data-k="label"]');
+  await tap(N,nbox,260,350);
+  const ids=["#explorer","#ex-close","#ex-hflag","#ex-stage","#ex-all","#ex-reset","#ex-rel","#ex-custom","#ex-nb","#ex-ag",
+    "#ex-key-btn","#ex-zin","#ex-zout","#ex-fit","#ex-card"];
+  out.narrow_outside=ids.filter(i=>!shown(N,i)||!within(rect(N,i),win));
+  const hit=(a,b)=>a.l<b.r&&b.l<a.r&&a.t<b.b&&b.t<a.b;
+  out.narrow_overlap=ids.slice(4,11).filter(i=>["#ex-zin","#ex-zout","#ex-fit","#ex-card"].some(z=>hit(rect(N,i),rect(N,z))));
+  await click(N,"#ex-key-btn");
+  out.narrow_key_inside=within(rect(N,"#ex-key"),rect(N,"#ex-stage"));
+  // --- the provenance drawing (frame P) --------------------------------------------------
+  const P=document.getElementById("p"); await ready(P); stubNih(P); await sleep(300);
+  catchErrors(P);
+  await provenance(P,out);
+  await neighbourhood(P,out);
+  out.n_errors=P.contentWindow.__errs;
+  return out;
+}
+// each check in its own try, so one failure names itself and the rest still run
+async function sect(out,name,fn){ try{ out[name]=await fn(); }catch(e){ out[name]={error:String(e&&e.stack||e)}; } }
+const nds=(fr,sel)=>[...fr.contentDocument.querySelectorAll("#ex-vp .nd"+(sel||""))];
+const head=fr=>q(fr,"#ex-title").textContent.replace(/\s+/g," ").trim();
+const tapBox=async(fr,g)=>{ const r=g.querySelector("rect").getBoundingClientRect(); await tap(fr,g,(r.left+r.right)/2,(r.top+r.bottom)/2); };
+const box=(fr,k)=>fr.contentDocument.querySelector(`#ex-vp .nd[data-k="${k}"]`);
+const brect=(fr,k)=>{ const r=box(fr,k).querySelector("rect"); return {x:+r.getAttribute("x"),y:+r.getAttribute("y"),w:+r.getAttribute("width"),h:+r.getAttribute("height")}; };
+const srect=g=>{ const r=g.querySelector("rect").getBoundingClientRect(); return {l:r.left,t:r.top,r:r.right,b:r.bottom}; };
+const ids=fr=>JSON.parse(ev(fr,`JSON.stringify({hpo:DATA.nodes.find(n=>n.axis==="hpo"&&(n.source_codes||[]).length>2&&!n.flag).id,
+    exact:DATA.nodes.find(n=>n.axis!=="hpo"&&(n.source_codes||[]).length>=2&&n.source_codes.every(c=>c.step===1)).id})`));
+async function provenance(P,out){
+  const s=rect(P,"#ex-stage");
+  // opening view: the largest codes, at the 8 / 40 / 12 bounds; nothing hidden is larger
+  await sect(out,"p_open",async()=>{ const o={};
+    for(const id of ["MONDO:0000190","MONDO:0000437","MONDO:0005178"]){ open(P,id); await sleep(60);
+      o[id]=JSON.parse(ev(P,`(()=>{const shown=new Set([...document.querySelectorAll('#ex-vp .nd[data-t="src"]')].map(g=>g.dataset.k));
+        const all=[]; (function w(n){ if(n.t==="src") all.push(n); n.kids.forEach(w); })(exRoot);
+        const a=all.filter(n=>shown.has(n.key)).map(n=>n.n), h=all.filter(n=>!shown.has(n.key)).map(n=>n.n);
+        return JSON.stringify({shown:a.length,all:all.length,minShown:Math.min(...a),maxHidden:h.length?Math.max(...h):null,
+          more:document.querySelectorAll('#ex-vp .nd[data-t="more"]').length});})()`));
+      o[id].off=offCentre(P); }
+    return o; });
+  // edges, after Expand all with relation names on
+  await sect(out,"p_edges",async()=>{ open(P,"MONDO:0000437"); await click(P,"#ex-all");
+    if(ev(P,`exState.rel`)===false) await click(P,"#ex-rel");
+    const es=[...P.contentDocument.querySelectorAll("#ex-vp .ex-e")];
+    const bad=[], rels={}, self=[], widths=[];
+    for(const e of es){ const rel=e.dataset.rel, c=brect(P,e.dataset.k), p=brect(P,e.dataset.p);
+      const tip=e.querySelector("polygon").getAttribute("points").trim().split(/\s+/)[0].split(",").map(Number);
+      const path=e.querySelector("path"), w=+path.getAttribute("stroke-width");
+      rels[rel]=(rels[rel]||0)+1; widths.push([+e.dataset.f,w]);
+      const atParent=Math.abs(tip[0]-p.x)<1, atCode=Math.abs(tip[0]-(c.x+c.w))<1;
+      if((rel==="Mondo same_as"&&!atCode)||((rel==="OMOP Maps to"||rel==="SNOMED Is a")&&!atParent)) bad.push([rel,e.dataset.k]);
+      if(e.dataset.self) self.push({rel,dash:path.getAttribute("stroke-dasharray")||"",k:e.dataset.k});
+      e.dataset.rlOn=String(!!e.querySelector(".rl")); }
+    widths.sort((a,b)=>a[0]-b[0]);
+    const mono=widths.every((x,i)=>!i||x[1]>=widths[i-1][1]-1e-9);
+    const rl_on={edges:es.length,labelled:es.filter(e=>e.querySelector(".rl")).length,
+      texts:[...new Set(es.map(e=>(e.querySelector(".rl")||{}).textContent))]};
+    await click(P,"#ex-rel");
+    const off=[...P.contentDocument.querySelectorAll("#ex-vp .rl")].map(t=>t.textContent);
+    const heads=[...P.contentDocument.querySelectorAll("#ex-vp .ex-e")].map(e=>{ const w=+e.querySelector("path").getAttribute("stroke-width");
+      const pts=e.querySelector("polygon").getAttribute("points").trim().split(/\s+/).map(p=>p.split(",").map(Number));
+      return [w,Math.abs(pts[0][0]-pts[1][0])]; });
+    return {n:es.length,bad,rels,self,mono,rl_on,rl_off:off,heads}; });
+  // a straight Is a run folds to one edge; the card lists every step
+  await sect(out,"p_fold",async()=>{ open(P,"MONDO:0000437"); await click(P,"#ex-all");
+    const e=[...P.contentDocument.querySelectorAll("#ex-vp .ex-e")].find(e=>/Is a · \d+ steps/.test(e.textContent));
+    if(!e) return {found:false};
+    await tapBox(P,box(P,e.dataset.k));
+    const mid=ev(P,`(DATA.concepts["37167688"]||[])[1]`), W=P.contentWindow;
+    const e2=edgesOf(P,`[data-k="${e.dataset.k}"][data-p="${e.dataset.p}"]`)[0];   // the click redrew it
+    const p=e2.querySelector("path.hit"), pt=p.getPointAtLength(p.getTotalLength()/2), m=p.getScreenCTM();
+    p.dispatchEvent(new W.PointerEvent("pointermove",{bubbles:true,pointerType:"mouse",clientX:m.a*pt.x+m.c*pt.y+m.e,clientY:m.b*pt.x+m.d*pt.y+m.f}));
+    return {found:true,text:e.querySelector(".rl").textContent,k:e.dataset.k,sel:ev(P,`exState.sel`),
+      tip:q(P,"#ex-tip").textContent.replace(/\s+/g," "),mid}; });
+  // the card chain for a climbed code, reached by a click
+  await sect(out,"p_chain",async()=>{ open(P,"MONDO:0000437"); await click(P,"#ex-all");
+    const g=nds(P).find(g=>g.dataset.k.endsWith("/s725296")); if(!g) return {found:false};
+    await tapBox(P,g);
+    const c=rect(P,"#ex-card"), b=srect(g);
+    return {found:true,sel:ev(P,`exState.sel`),card:cardText(P),athena:!!q(P,'#ex-card a[href*="athena.ohdsi.org"]'),
+      beside:c.l>=b.r-1||c.r<=b.l+1,inStage:within(c,rect(P,"#ex-stage"))}; });
+  // opening with a code: selected, its route lit, in view, the card on its chain
+  await sect(out,"p_code",async()=>{ open(P,"MONDO:0000437",{code:725296}); await sleep(60);
+    const sel=ev(P,`exState.sel`), g=sel&&box(P,sel);
+    const route=JSON.parse(ev(P,`(()=>{const r=[]; for(let k=exState.sel;k;k=k.includes("/")?k.slice(0,k.lastIndexOf("/")):null) r.push(k); return JSON.stringify(r);})()`));
+    const drawn=nds(P), lit=drawn.filter(g=>!g.classList.contains("dim")).map(g=>g.dataset.k);
+    return {sel,drawn:!!g,inView:!!g&&within(srect(g),rect(P,"#ex-stage")),
+      routeLit:route.filter(k=>box(P,k)).every(k=>lit.includes(k)),someDim:drawn.some(g=>g.classList.contains("dim")),
+      card:shown(P,"#ex-card")?q(P,"#ex-card").textContent.replace(/\s+/g," "):""}; });
+  // collapse custom concepts: those reaching the same box become one, their diagnoses added up
+  await sect(out,"p_custom",async()=>{ open(P,"MONDO:0005178"); const o={};
+    o.button={disabled:q(P,"#ex-custom").disabled,text:q(P,"#ex-custom").textContent.trim()};
+    const customs=()=>nds(P,'[data-t="src"]').filter(g=>full(g).includes("custom concept"));
+    const perParent=()=>{ const m={}; for(const e of edgesOf(P)){ const g=box(P,e.dataset.k);
+        if(g&&g.dataset.t==="src"&&full(g).includes("custom concept")) m[e.dataset.p]=(m[e.dataset.p]||0)+1; } return Math.max(0,...Object.values(m)); };
+    const lab0=srect(box(P,"label")); await click(P,"#ex-all"); const lab1=srect(box(P,"label"));
+    o.allHeld=Math.abs(lab1.l-lab0.l)<=1&&Math.abs(lab1.t-lab0.t)<=1;
+    o.before=customs().length; o.beforeMax=perParent();
+    o.rootBefore=box(P,"label").querySelector(".cnt").textContent;
+    { const a=srect(box(P,"label")); await click(P,"#ex-custom"); const b=srect(box(P,"label"));
+      o.collapseHeld=Math.abs(b.l-a.l)<=1&&Math.abs(b.t-a.t)<=1; }
+    await click(P,"#ex-all");
+    o.pressed=q(P,"#ex-custom").getAttribute("aria-pressed");
+    o.drawn=customs().length; o.afterMax=perParent();
+    o.bundles=customs().map(full).filter(t=>/^\d[\d,]* custom concepts/.test(t)).length;
+    o.head=head(P);
+    // every box adds up the boxes that feed it
+    const es=[...P.contentDocument.querySelectorAll("#ex-vp .ex-e")], sum={};
+    for(const e of es) sum[e.dataset.p]=(sum[e.dataset.p]||0)+(+e.dataset.f);
+    o.unbalanced=Object.entries(sum).filter(([k,v])=>k!=="label"&&+box(P,k).dataset.f!==v);
+    o.rootCount=box(P,"label").querySelector(".cnt").textContent;
+    await click(P,"#ex-custom"); await click(P,"#ex-all"); o.drawn_after=customs().length;
+    return o; });
+  // the label opens centred (also an HPO phenotype and a capped label)
+  await sect(out,"p_centre",async()=>{ const o={}, x=ids(P);
+    for(const id of ["MONDO:0000437","MONDO:0005178",x.hpo]){ open(P,id); await sleep(30); o[id]=offCentre(P); }
+    return o; });
+  // Review Focus 3: an HPO phenotype and a label with only source-exact codes
+  await sect(out,"p_rf3",async()=>{ const x=ids(P), o={};
+    for(const [k,id] of Object.entries(x)){ open(P,id); await sleep(30);
+      o[k]={id,boxes:nds(P).length,src:nds(P,'[data-t="src"]').length,codes:ev(P,`byId.get(${JSON.stringify(id)}).source_codes.length`),
+        nb:shown(P,"#ex-nb"),flg:P.contentDocument.querySelectorAll("#ex-vp .flg").length,
+        rootCls:box(P,"label").querySelector("rect").getAttribute("class"),
+        rels:[...new Set([...P.contentDocument.querySelectorAll("#ex-vp .ex-e")].map(e=>e.dataset.rel))]};
+      await tapBox(P,nds(P,'[data-t="src"]')[0]); o[k].card=q(P,"#ex-card").textContent.replace(/\s+/g," "); }
+    return o; });
+  // Review Focus 4: a capped payload list
+  await sect(out,"p_rf4",async()=>{ open(P,"MONDO:0005178"); const capped=head(P);
+    open(P,"MONDO:0000437"); return {capped,full:head(P),diag:ev(P,`ownText(byId.get("MONDO:0005178"))`)}; });
+  // the flagged concept's ⚑ line; ICD names from NIH (stubbed)
+  await sect(out,"p_flagline",async()=>{ open(P,"MONDO:0000437"); await sleep(100);
+    const f=[...P.contentDocument.querySelectorAll("#ex-vp .flg")];
+    const icd=nds(P,'[data-t="src"]').find(g=>g.textContent.includes("ICD10CM G32.81"));
+    return {n:f.length,text:f.map(e=>e.textContent.trim()),opacity:f.map(e=>getComputedStyle(e.querySelector("text")).opacity),
+      fill:f.map(e=>e.querySelector("text").style.fill),icd:icd?icd.textContent.replace(/\s+/g," "):null,
+      std:nds(P).filter(g=>g.querySelector(".std")).map(g=>g.dataset.t)}; });
+  // keyboard focus survives a redraw; a press released outside the stage ends the drag
+  await sect(out,"p_focus",async()=>{ open(P,"MONDO:0000437"); const g=box(P,"label"); g.focus();
+    g.dispatchEvent(new P.contentWindow.KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true})); await sleep(60);
+    const a=P.contentDocument.activeElement;
+    return {sel:ev(P,`exState.sel`),focus:a&&a.dataset?a.dataset.k:null}; });
+  await sect(out,"p_dragend",async()=>{ open(P,"MONDO:0000437"); const svg=q(P,"#ex-svg"), x=s.l+40, y=s.t+s.h-40;
+    pointer(P,svg,"pointerdown",x,y); pointer(P,svg,"pointermove",x+30,y);
+    const v0=vt(P);
+    svg.dispatchEvent(new P.contentWindow.PointerEvent("pointermove",{bubbles:true,pointerId:7,buttons:0,clientX:x+60,clientY:y}));
+    pointer(P,svg,"pointermove",x+120,y); await sleep(60);
+    return {moved:vt(P).x-v0.x,panning:q(P,"#ex-stage").classList.contains("panning")}; });
+  // opening a folded box keeps it where it was on screen
+  await sect(out,"p_keep",async()=>{ open(P,"MONDO:0005178");
+    const more=nds(P,'[data-t="more"]').find(g=>!g.dataset.src); if(!more) return {found:false};
+    await tapBox(P,more);
+    const closed=nds(P).find(g=>g.querySelector("rect.closed")); if(!closed) return {found:"no closed"};
+    const k=closed.dataset.k, before=srect(closed); await tapBox(P,closed);
+    const after=srect(box(P,k));
+    // the box's centre (a folded box loses its "codes beneath" line when it opens)
+    return {found:true,dx:after.l-before.l,dy:(after.t+after.b-before.t-before.b)/2,opened:nds(P).some(g=>g.dataset.k.startsWith(k+"/"))}; });
+  // climbed codes whose Is a steps are not recorded (path null): code -> its standard concept
+  // -> the label, so no diagnosis is missing
+  await sect(out,"p_nullpath",async()=>{ const id="MONDO:0005229"; open(P,id); await click(P,"#ex-all");
+    const top=[...P.contentDocument.querySelectorAll('#ex-vp .ex-e[data-p="label"]')].reduce((t,e)=>t+(+e.dataset.f),0);
+    const un=[...P.contentDocument.querySelectorAll("#ex-vp .ex-e")].filter(e=>/steps not recorded/.test(e.textContent));
+    const code=ev(P,`byId.get("${id}").source_codes.find(c=>c.step===4&&!c.path).id`);
+    open(P,id,{code}); await sleep(60);
+    const sel=ev(P,`exState.sel`), g=sel&&box(P,sel);
+    return {top,count:ev(P,`byId.get("${id}").count`),
+      unrec:un.length,unrecRel:[...new Set(un.map(e=>e.dataset.rel))],unrecDash:un.every(e=>!!e.querySelector("path").getAttribute("stroke-dasharray")),
+      unrecText:[...new Set(un.map(e=>(e.querySelector(".rl")||{}).textContent))],
+      unrecParent:[...new Set(un.map(e=>e.dataset.p))],
+      sel,code,drawn:!!g,inView:!!g&&within(srect(g),rect(P,"#ex-stage")),
+      card:shown(P,"#ex-card")?q(P,"#ex-card").textContent.replace(/\s+/g," "):""}; });
+  // NIH lookups go through a queue: at most 6 in flight, even after Expand all on 400 codes
+  await sect(out,"p_nihq",async()=>{
+    ev(P,`(()=>{ for(const k in nihCache) delete nihCache[k]; window.__nih={now:0,peak:0,n:0};
+      const f=window.fetch; window.fetch=(u,...a)=>{ if(!String(u).includes("clinicaltables")) return f(u,...a);
+        const c=decodeURIComponent((/terms=([^&]+)/.exec(u)||[])[1]||""), m=window.__nih;
+        m.now++; m.n++; m.peak=Math.max(m.peak,m.now);
+        return new Promise(r=>setTimeout(()=>{ m.now--; r({json:()=>Promise.resolve([1,[c],null,[[c,"NIH name of "+c]]])}); },20)); };})()`);
+    open(P,"MONDO:0005178"); await click(P,"#ex-all");
+    for(let i=0;i<300&&ev(P,`window.__nih.now`)>0;i++) await sleep(50);
+    await sleep(300);
+    return JSON.parse(ev(P,`JSON.stringify(window.__nih)`)); });
+  // Expand all, then Reset view returns to the opening view
+  await sect(out,"p_reset",async()=>{ open(P,"MONDO:0005178"); const n0=nds(P).length;
+    await click(P,"#ex-all"); const n1=nds(P).length; await click(P,"#ex-reset");
+    return {n0,n1,n2:nds(P).length,all:{disabled:q(P,"#ex-all").disabled}}; });
+}
+// --- the flag neighbourhood ---------------------------------------------------------------
+// script errors and unhandled rejections inside a frame, collected
+function catchErrors(fr){ const w=fr.contentWindow; w.__errs=[];
+  w.addEventListener("error",e=>w.__errs.push(String(e.message)));
+  w.addEventListener("unhandledrejection",e=>w.__errs.push("rejection: "+String(e.reason))); }
+const nbLoad=async fr=>{ await fr.contentWindow.exNeighbourhood(); await sleep(80); };
+const inStage=(fr,gs)=>{ const st=rect(fr,"#ex-stage"); return gs.filter(g=>!within(srect(g),st)).map(g=>g.dataset.k); };
+// the pinned card and the notice line, as one text
+const cardText=fr=>["#ex-card","#ex-note"].filter(s=>shown(fr,s)).map(s=>q(fr,s).textContent.replace(/\s+/g," ")).join(" ").trim();
+const labBoxes=(fr,kind)=>nds(fr,'[data-t="nblab"]'+(kind?`[data-kind="${kind}"]`:""));
+const stubs=fr=>nds(fr,'[data-t="nbmore"]').map(g=>g.textContent.replace(/\s+/g," ").trim());
+const edgesOf=(fr,sel)=>[...fr.contentDocument.querySelectorAll("#ex-vp .ex-e"+(sel||""))];
+const stripe=g=>{ const r=g.querySelector("rect.stripe"); return r?r.getAttribute("fill"):null; };
+const glyph=g=>{ const t=g.querySelector("text.flagt"); return t?t.textContent:null; };
+// the payload's codes of a Mondo label, by the concept they resolve through (step 2 and 3:
+// their standard concept; step 4: the end of the recorded climb)
+const VIA=`(c=>c.step===2||c.step===3?c.std:c.step===4&&c.path&&c.path.length?c.path[c.path.length-1]:null)`;
+async function neighbourhood(P,out){
+  const OA="MONDO:0005178";
+  // folded by default; the file is fetched on first open only
+  await sect(out,"n_fold",async()=>{ open(P,OA); await sleep(60);
+    return {nb:ev(P,`exState.nb`),g:nds(P,'[data-t="g"]').length,lab:labBoxes(P).length,
+      fetched:ev(P,`performance.getEntriesByType("resource").some(e=>e.name.includes("flag_neighbourhood.json"))`),
+      ag:shown(P,"#ex-ag"),nbDisabled:q(P,"#ex-nb").disabled,hflag:shown(P,"#ex-hflag")?q(P,"#ex-hflag").textContent.trim():null,
+      line:[...P.contentDocument.querySelectorAll("#ex-vp .flg")].map(e=>e.textContent.trim())}; });
+  // the toolbar switch opens it: the band, the labels and the Mondo side, zoomed to
+  await sect(out,"n_open",async()=>{ open(P,OA); await sleep(30);
+    const ak=ev(P,`exFlagAnchors()[0].key`), held0=box(P,ak)?{k:ak,r:srect(box(P,ak))}:{k:"label",r:srect(box(P,"label"))}, k0=vt(P).k;
+    await click(P,"#ex-nb"); await nbLoad(P);
+    const held1=srect(box(P,held0.k));
+    const o={pressed:q(P,"#ex-nb").getAttribute("aria-pressed"),nb:ev(P,`exState.nb`),ag:shown(P,"#ex-ag")};
+    o.g=nds(P,'[data-t="g"]').length; o.u=labBoxes(P,"u").length; o.a=labBoxes(P,"a").length;
+    o.mondo=nds(P,'[data-t="nbmondo"]').length; o.stubs=stubs(P);
+    o.line=[...P.contentDocument.querySelectorAll("#ex-vp .flg")].map(e=>e.textContent.trim());
+    o.held={k:held0.k,dx:held1.l-held0.r.l,dy:held1.t-held0.r.t,k0,k1:vt(P).k};
+    // opened with the dialog (the drawer's ⚑): zoomed to, at least 0.6, the flagged concept near the top
+    open(P,OA,{neighbourhood:true}); await sleep(30); await nbLoad(P);
+    o.k=vt(P).k; const ab=srect(box(P,ev(P,`exNbM.anchor.key`))), st=rect(P,"#ex-stage"), bar=rect(P,"#ex-bar");
+    o.anchorIn=within(ab,st); o.anchorTop=ab.t-bar.b;
+    // ghost Is a edges: faint, no count
+    o.ghost=edgesOf(P,".ghost").map(e=>{ const p=e.querySelector("path");
+      return {op:+getComputedStyle(e).opacity*+getComputedStyle(p).opacity,w:+p.getAttribute("stroke-width"),
+        title:e.dataset.tip||"",f:e.getAttribute("data-f"),rel:e.dataset.rel,dash:p.getAttribute("stroke-dasharray")||""}; });
+    // dashes mark edges that carry nothing to this label; the boxes they leave are solid
+    const dashOf=e=>e.querySelector("path").getAttribute("stroke-dasharray")||"";
+    o.sameZero=edgesOf(P,'[data-rel="Mondo same_as"][data-f="0"]').map(dashOf);
+    o.sameFlow=edgesOf(P,'[data-rel="Mondo same_as"]:not([data-f="0"])').map(dashOf);
+    o.flowDashed=edgesOf(P).filter(e=>+e.dataset.f>0&&!e.querySelector(".ed[stroke-dasharray^='0 ']")&&dashOf(e)).length;
+    o.ghostBoxDash=nds(P,'[data-t="g"]').map(g=>getComputedStyle(g.querySelector("rect")).strokeDasharray);
+    // the label: its central box, moved to its place in the Mondo hierarchy
+    o.root=JSON.parse(ev(P,`JSON.stringify({x:+document.querySelector('#ex-vp .nd[data-k="label"] rect').getAttribute("x"),
+      cls:document.querySelector('#ex-vp .nd[data-k="label"] rect').getAttribute("class"),
+      rootX:exLast.rootX,col:exLast.X[exLast.maxD+1],
+      hdr:document.querySelectorAll("#ex-vp .hdr").length})`));
+    o.rootIsA=edgesOf(P,'[data-rel="Mondo is_a"][data-k="label"]').length;
+    o.uStripe=[...new Set(labBoxes(P,"u").map(stripe))]; o.uGlyph=[...new Set(labBoxes(P,"u").map(glyph))];
+    o.bandX=Math.max(...nds(P).filter(g=>g.dataset.k.startsWith("nb/")).map(g=>{ const r=g.querySelector("rect"); return +r.getAttribute("x")+ +r.getAttribute("width"); }));
+    return o; });
+  // the flows into other labels' concepts carry their diagnoses: SNOMED 8847002 to spondylosis
+  await sect(out,"n_flow",async()=>{ open(P,OA,{neighbourhood:true}); await nbLoad(P);
+    const x=JSON.parse(ev(P,`(()=>{ const F=exNbFile.data, f=F.flags["80180"], v=f.labels["${OA}"];
+      const cid=Object.keys(F.concepts).find(k=>F.concepts[k]==="8847002");
+      const U=new Set(v.groups.flatMap(g=>g.u.map(u=>u.id)));
+      const sp=(f.labelled[cid]||[]).find(m=>U.has(m)), via=${VIA};
+      const codes=byId.get(sp).source_codes;
+      const mine=new Set(Object.entries(f.labelled).filter(([c,ms])=>ms.includes(sp)).map(([c])=>+c));
+      return JSON.stringify({cid,sp,label:byId.get(sp).label,
+        sum:codes.filter(c=>String(via(c))===cid).reduce((s,c)=>s+c.n,0),
+        notDrawn:codes.filter(c=>!mine.has(via(c))).reduce((s,c)=>s+c.n,0)}); })()`));
+    if(!box(P,"nbl/"+x.sp)){ const st=nds(P,'[data-t="nbmore"][data-k="nbmore/u"]')[0]; if(st) await tapBox(P,st); }
+    const cg=nds(P,'[data-t="g"]').find(g=>g.textContent.includes("SNOMED 8847002"));
+    const e=cg&&edgesOf(P,`[data-rel="Mondo same_as"][data-p="nbl/${x.sp}"]`).find(e=>e.dataset.k===cg.dataset.k);
+    x.drawn=!!cg; x.edgeF=e?+e.dataset.f:null; x.boxF=cg?+cg.dataset.f:null;
+    x.edgeW=e?+e.querySelector("path").getAttribute("stroke-width"):null;
+    // a band code: its card ends at its own label
+    const src=cg&&nds(P,'[data-t="src"]').find(g=>g.dataset.k.startsWith(cg.dataset.k+"/"));
+    if(src){ await tapBox(P,src);
+      x.codeCard=cardText(P); x.codeLinks=[...P.contentDocument.querySelectorAll('#ex-card a[href*="monarchinitiative"]')].map(a=>a.textContent);
+      x.lit=nds(P).filter(g=>!g.classList.contains("dim")).map(g=>g.dataset.k); }
+    // the label's card: its count, and the diagnoses that come by routes not drawn
+    const lb=box(P,"nbl/"+x.sp); if(lb){ await tapBox(P,lb); x.labCard=cardText(P); }
+    return x; });
+  // agreeing labels: only with their switch; to the left of the label, Mondo is_a into it
+  await sect(out,"n_agree",async()=>{ open(P,OA,{neighbourhood:true}); await nbLoad(P);
+    const o={before:labBoxes(P,"a").length,agShown:shown(P,"#ex-ag")};
+    await click(P,"#ex-ag"); await sleep(60);
+    const as=labBoxes(P,"a"), rx=+box(P,"label").querySelector("rect").getAttribute("x");
+    o.after=as.length; o.pressed=q(P,"#ex-ag").getAttribute("aria-pressed");
+    o.left=as.every(g=>{ const r=g.querySelector("rect"); return +r.getAttribute("x")+ +r.getAttribute("width")<rx; });
+    o.stripe=[...new Set(as.map(stripe))]; o.glyph=[...new Set(as.map(glyph))];
+    const into=new Set(edgesOf(P,'[data-rel="Mondo is_a"][data-p="label"]').map(e=>e.dataset.k));
+    o.isaInto=as.filter(g=>into.has(g.dataset.k)).length;
+    o.isaColour=[...new Set(edgesOf(P,'[data-rel="Mondo is_a"]').map(e=>e.querySelector("path").getAttribute("stroke")))];
+    await click(P,"#ex-ag"); o.off=labBoxes(P,"a").length;
+    return o; });
+  // more than 12 labels: the largest 8 and "+ N more · show", for ⚑ and ✓ separately
+  await sect(out,"n_many",async()=>{ open(P,FLAGGED,{neighbourhood:true}); await nbLoad(P);
+    const rx=()=>+box(P,"label").querySelector("rect").getAttribute("x");
+    const o={u:labBoxes(P,"u").length,stubs:stubs(P),rootOff:rx()};
+    await click(P,"#ex-ag"); await sleep(60); o.a=labBoxes(P,"a").length; o.stubsAg=stubs(P); o.rootOn=rx();
+    o.agLeft=labBoxes(P,"a").every(g=>{ const r=g.querySelector("rect"); return +r.getAttribute("x")+ +r.getAttribute("width")<o.rootOn; });
+    o.agK=vt(P).k;
+    await tapBox(P,box(P,"nbmore/u")); o.uAll=labBoxes(P,"u").length; o.stubsAfter=stubs(P);
+    o.allState=ev(P,`exState.uAll`);
+    return o; });
+  // the ⚑ line is its own focusable control: Enter and Space toggle the neighbourhood
+  await sect(out,"n_keys",async()=>{ open(P,OA,{neighbourhood:true}); await nbLoad(P);
+    const f=()=>P.contentDocument.querySelector("#ex-vp .flg");
+    const o={tab:f().getAttribute("tabindex"),role:f().getAttribute("role")};
+    f().focus(); const key=async k=>{ (P.contentDocument.activeElement).dispatchEvent(new P.contentWindow.KeyboardEvent("keydown",{key:k,bubbles:true,cancelable:true})); await sleep(80); };
+    await key("Enter"); o.afterEnter=ev(P,`exState.nb`); o.focusKept=!!P.contentDocument.activeElement.closest(".flg");
+    await key(" "); await nbLoad(P); o.afterSpace=ev(P,`exState.nb`);
+    o.text=f().textContent.trim();
+    return o; });
+  // Review Focus 1: several flagged anchors, each with its own ⚑ line and neighbourhood;
+  // the header ⚑ opens the largest
+  await sect(out,"n_multi",async()=>{ await nbLoad(P);
+    const x=JSON.parse(ev(P,`(()=>{ const F=exNbFile.data, via=${VIA};
+      for(const n of DATA.nodes){ const a=new Map();
+        for(const c of n.source_codes||[]) if(c.flag&&via(c)!=null) a.set(via(c),c.flag);
+        const ok=[...a].filter(([id])=>F.flags[String(id)]&&F.flags[String(id)].labels[n.id]);
+        if(ok.length>1){ ok.sort((p,q)=>q[1][0]-p[1][0]); return JSON.stringify({id:n.id,anchors:ok.map(([id,f])=>({id,n:f[0],level:f[1]}))}); } }
+      return "null"; })()`));
+    if(!x) return {found:false};
+    open(P,x.id); await sleep(60);
+    x.lines=[...P.contentDocument.querySelectorAll("#ex-vp .flg")].map(e=>({id:e.dataset.id,text:e.textContent.trim()}));
+    await click(P,"#ex-hflag"); await nbLoad(P);
+    x.headerOpens=ev(P,`String(exNbAt)`); x.bandUnder=ev(P,`exNbM&&exNbM.anchor.key`);
+    x.drawnA=labBoxes(P).length;
+    const other=String(x.anchors[1].id);
+    await tapBox(P,P.contentDocument.querySelector(`#ex-vp .flg[data-id="${other}"]`)); await nbLoad(P);
+    x.lineOpens=ev(P,`String(exNbAt)`); x.bandUnder2=ev(P,`exNbM&&exNbM.anchor.key`); x.drawnB=labBoxes(P).length;
+    x.hide=[...P.contentDocument.querySelectorAll("#ex-vp .flg")].map(e=>({id:e.dataset.id,hide:/hide$/.test(e.textContent.trim())}));
+    return x; });
+  // the test's n can exceed the labels the file lists: the flagged concept's card says so
+  await sect(out,"n_fewer",async()=>{ await nbLoad(P);
+    const x=JSON.parse(ev(P,`(()=>{ const F=exNbFile.data, via=${VIA};
+      for(const n of DATA.nodes){ for(const c of n.source_codes||[]){ const a=via(c); if(!c.flag||a==null) continue;
+        const f=F.flags[String(a)], v=f&&f.labels[n.id]; if(!v) continue;
+        const m=new Set(v.groups.flatMap(g=>g.u.map(u=>u.id))).size;
+        if(v.n>m) return JSON.stringify({id:n.id,anchor:a,n:v.n,m}); } }
+      return "null"; })()`));
+    if(!x) return {found:false};
+    open(P,x.id); await sleep(60);
+    ev(P,`exToggleNeighbourhood(${x.anchor})`); await nbLoad(P);
+    await tapBox(P,box(P,"label/a"+x.anchor)); x.card=cardText(P); x.drawn=labBoxes(P,"u").length;
+    return x; });
+  // a label behind the flag that is itself the shared ancestor (its path is empty)
+  await sect(out,"n_lca",async()=>{ await nbLoad(P);
+    const x=JSON.parse(ev(P,`(()=>{ const F=exNbFile.data, via=${VIA};
+      for(const n of DATA.nodes){ for(const c of n.source_codes||[]){ const a=via(c); if(!c.flag||a==null) continue;
+        const f=F.flags[String(a)], v=f&&f.labels[n.id]; if(!v) continue;
+        for(const g of v.groups) for(const u of g.u) if(!u.path.length) return JSON.stringify({id:n.id,anchor:a,u:u.id,lca:g.lca}); } }
+      return "null"; })()`));
+    if(!x) return {found:false};
+    open(P,x.id); await sleep(60);
+    ev(P,`exToggleNeighbourhood(${x.anchor})`); await nbLoad(P);
+    if(!box(P,"nbl/"+x.u)&&box(P,"nbmore/u")) await tapBox(P,box(P,"nbmore/u"));
+    const g=box(P,"nbl/"+x.u);
+    x.drawn=!!g; x.at=ev(P,`String(exNbAt)`);
+    x.rightOfLabel=!!g&&+g.querySelector("rect").getAttribute("x")>+box(P,"label").querySelector("rect").getAttribute("x");
+    x.lcaBox=!!box(P,"nbm/"+x.lca);
+    return x; });
+  // folded runs keep their steps per edge, on both sides: a synthetic neighbourhood for
+  // MONDO:0005178's flagged concept (80180), swapped in for this check only.
+  // SNOMED: X (990001) Is a t through A (2 steps) and Is a M (990003, labelled) through B1, B2
+  // (3 steps); Y (990006, labelled) Is a X directly and through D (a diamond).
+  // Mondo: U1 is_a G1 through b1, b2 (3 steps) and is_a G2 through c1 (2 steps).
+  await sect(out,"n_diamond",async()=>{ await nbLoad(P);
+    ev(P,`(()=>{ window.__nbKeep=exNbFile; const F=exNbFile.data, v0=F.flags["80180"].labels["${OA}"];
+      const g0=v0.groups[0], U1=g0.u[0].id, U2=g0.u[1].id, me="${OA}", T="MONDO:9900000", G1="MONDO:9900001", G2="MONDO:9900002";
+      const [X,A,M,B1,B2,Y,D]=[990001,990002,990003,990004,990005,990006,990007], t=80180;
+      const edges=[[X,A],[A,t],[X,B1],[B1,B2],[B2,M],[M,t],[Y,X],[Y,D],[D,X]];
+      const par=new Map(exNbFile.par); for(const [c,p] of edges){ par.set(c,[...(par.get(c)||[]).filter(q=>q!==p),p]); }
+      const v={level:"flag",n:2,top:T,agree:[],groups:[
+        {lca:G1,up:2,lpath:["MONDO:9900011",me],toppath:["MONDO:9900041",G1],u:[{id:U1,path:["MONDO:9900021","MONDO:9900022",U1]},{id:U2,path:[U2]}]},
+        {lca:G2,up:1,lpath:[me],toppath:[G2],u:[{id:U1,path:["MONDO:9900031",U1]}]}]};
+      const f={nodes:[t,X,A,M,B1,B2,Y,D],labelled:{[Y]:[U1],[M]:[U2]},labels:{[me]:v}};
+      exNbFile={state:"ok",p:exNbFile.p,par,data:{...F,flags:{...F.flags,"80180":f}}};
+      window.__dia={U1,U2}; })()`);
+    open(P,OA,{neighbourhood:true}); await sleep(120);
+    const d=JSON.parse(ev(P,`JSON.stringify(window.__dia)`));
+    const ed=k=>edgesOf(P,`[data-k="${k}"]`).map(e=>({p:e.dataset.p,rel:e.dataset.rel,hops:e.dataset.hops||null,cross:!!e.dataset.cross,via:e.dataset.via||"",
+      text:(e.querySelector(".rl")||{}).textContent||"",title:e.dataset.tip||""}));
+    const o={x:ed("nb/990001"),y:ed("nb/990006"),dBox:!!box(P,"nb/990007"),u1:ed("nbl/"+d.U1),me:ed("label"),
+      aBox:!!box(P,"nb/990002"),bBox:!!box(P,"nb/990004")||!!box(P,"nb/990005")};
+    await tapBox(P,box(P,"nb/990001")); o.card=cardText(P);
+    await tapBox(P,box(P,"nbm/MONDO:9900001")); o.g1card=cardText(P); o.g1=ed("nbm/MONDO:9900001").filter(e=>e.rel==="Mondo is_a");
+    ev(P,`exNbFile=window.__nbKeep`);
+    return o; });
+  // Reset view and Hide custom concepts keep the open neighbourhood, also when its flagged
+  // concept is not in the opening view
+  await sect(out,"n_keep",async()=>{ await nbLoad(P); const o={};
+    for(const [id,anchor] of [["MONDO:0001292",444214],["MONDO:0001864",4191001]]){
+      open(P,id); await sleep(60); const r=o[id]={};
+      r.folded=ev(P,`!exFlagAnchors().find(a=>a.id===${anchor}).hot`);
+      ev(P,`exToggleNeighbourhood(${anchor})`); await nbLoad(P);
+      const see=()=>({g:nds(P).filter(g=>g.dataset.k.startsWith("nb")).length,
+        anchor:!!box(P,"label/a"+anchor),card:cardText(P),nb:ev(P,`exState.nb`)});
+      r.open=see();
+      await click(P,"#ex-reset"); r.reset=see();
+      await click(P,"#ex-custom"); r.hidden=see();
+      await click(P,"#ex-custom"); r.shown=see(); }
+    return o; });
+  // relation names on: none on the neighbourhood's faint Is a edges
+  await sect(out,"n_rel",async()=>{ open(P,FLAGGED,{neighbourhood:true}); await nbLoad(P);
+    if(ev(P,`exState.rel`)===false) await click(P,"#ex-rel");
+    const es=edgesOf(P,".ghost");
+    return {rel:ev(P,`exState.rel`),n:es.length,
+      texts:es.map(e=>({hops:+e.dataset.hops,text:(e.querySelector(".rl")||{}).textContent||"",
+        title:!!e.dataset.tip})),
+      others:edgesOf(P).filter(e=>!e.classList.contains("ghost")&&/SNOMED Is a/.test((e.querySelector(".rl")||{}).textContent||"")).length}; });
+  // a label without source codes has no explorer
+  await sect(out,"n_nocode",async()=>{ const id=ev(P,`DATA.nodes.find(n=>n.kind!=="root"&&!(n.source_codes||[]).length).id`);
+    ev(P,`closeExplorer()`); open(P,id); await sleep(30); const o={opened:isOpen(P)};
+    open(P,"MONDO:0000437"); await ev(P,`exRestore({id:${JSON.stringify(id)},nb:false,ag:false,sel:null})`);
+    o.afterLink=isOpen(P); return o; });
+  // a flagged concept the file does not record: a notice, nothing drawn
+  await sect(out,"n_absent",async()=>{ await nbLoad(P);
+    const x=JSON.parse(ev(P,`(()=>{ const F=exNbFile.data, via=${VIA};
+      for(const n of DATA.nodes) for(const c of n.source_codes||[]){ const a=via(c); if(!c.flag||a==null) continue;
+        const f=F.flags[String(a)]; if(!f||!f.labels[n.id]){ return JSON.stringify({id:n.id,anchor:a}); } }
+      return "null"; })()`));
+    if(!x) return {found:false};
+    open(P,x.id); await sleep(60);
+    ev(P,`exToggleNeighbourhood(${x.anchor})`); await nbLoad(P);
+    x.card=cardText(P); x.g=nds(P,'[data-t="g"]').length; x.lab=labBoxes(P).length; x.boxes=nds(P).length;
+    return x; });
+  // the hover card: a mouse over a box shows its details inside the stage; leaving, pressing
+  // or a touch hides it
+  await sect(out,"n_hover",async()=>{ open(P,OA,{neighbourhood:true}); await sleep(60); await nbLoad(P);
+    const W=P.contentWindow, tip=()=>q(P,"#ex-tip");
+    const over=(g,type)=>{ const r=g.querySelector("rect").getBoundingClientRect(), x=r.left+r.width/2, y=r.top+r.height/2;
+      g.querySelector("rect").dispatchEvent(new W.PointerEvent("pointermove",{bubbles:true,pointerType:type||"mouse",clientX:x,clientY:y})); };
+    const read=()=>({shown:!tip().hidden,text:tip().textContent.replace(/\s+/g," ").trim(),in:within(rect(P,"#ex-tip"),rect(P,"#ex-stage"))});
+    const st=rect(P,"#ex-stage"), vis=gs=>gs.find(g=>within(srect(g),st));   // a box on screen
+    const o={start:!tip().hidden};
+    over(box(P,"label")); o.label=read();
+    over(box(P,ev(P,`exNbM.anchor.key`))); o.anchor=read();
+    // a label behind the flag, panned to the middle of the stage
+    { const b=srect(labBoxes(P,"u")[0]); ev(P,`exState.vt.x+=${(st.l+st.r)/2-(b.l+b.r)/2}; exState.vt.y+=${(st.t+st.b)/2-(b.t+b.b)/2}; exApplyVT();`); }
+    const u=vis(labBoxes(P,"u")); if(u){ over(u); o.nblab=read(); }
+    const m=vis(nds(P,'[data-t="nbmondo"]')); if(m){ over(m); o.nbmondo=read(); }
+    const g=vis(nds(P,'[data-t="g"]')); if(g){ over(g); o.ghost=read(); }
+    const src=vis(nds(P,'[data-t="src"]'))||nds(P,'[data-t="src"]')[0]; over(src); o.src=read();
+    q(P,"#ex-svg").dispatchEvent(new W.PointerEvent("pointerleave",{pointerType:"mouse"})); o.left=!tip().hidden;
+    over(src,"touch"); o.touch=!tip().hidden;
+    over(src); q(P,"#ex-stage").dispatchEvent(new W.PointerEvent("pointerdown",{bubbles:true,button:0,pointerId:3,clientX:5,clientY:5}));
+    q(P,"#ex-stage").dispatchEvent(new W.PointerEvent("pointerup",{bubbles:true,pointerId:3,clientX:5,clientY:5}));
+    o.pressed=!tip().hidden;
+    // edges: the relation, the boxes it joins in its stated direction, what it carries; the
+    // edge under the pointer is lit
+    const overE=e=>{ const p=e.querySelector("path.hit"), L=p.getTotalLength(), pt=p.getPointAtLength(L/2), m=p.getScreenCTM();
+      const x=m.a*pt.x+m.c*pt.y+m.e, y=m.b*pt.x+m.d*pt.y+m.f;
+      p.dispatchEvent(new W.PointerEvent("pointermove",{bubbles:true,pointerType:"mouse",clientX:x,clientY:y})); };
+    const edge=sel=>{ const e=edgesOf(P,sel).find(e=>within(srect2(e),st)); if(!e) return null; overE(e);
+      return {...read(),lit:e.classList.contains("hov"),hit:!!e.querySelector("path.hit"),rel:e.dataset.rel}; };
+    const srect2=e=>{ const r=e.querySelector("path.ed").getBoundingClientRect(); return {l:r.left,t:r.top,r:r.right,b:r.bottom}; };
+    ev(P,`exFit("all")`); await sleep(30);
+    o.eMaps=edge('[data-rel="OMOP Maps to"]:not([data-self])'); o.eSame=edge('[data-rel="Mondo same_as"][data-p^="nbl/"]');
+    o.eGhost=edge(".ghost"); o.eIsa=edge('[data-rel="Mondo is_a"]');
+    o.titles=P.contentDocument.querySelectorAll("#ex-vp title").length;
+    // a folded chain: a pill on its edge, and a card listing every node it stands for
+    const fe=edgesOf(P,"[data-via]").find(e=>within(srect2(e),st))||null;
+    if(fe){ overE(fe); const via=JSON.parse(fe.dataset.via);
+      o.fold={rel:fe.dataset.rel,via:via.length,pill:!!fe.querySelector(".fold rect"),pillText:(fe.querySelector(".fold text")||{}).textContent||"",
+        arrows:[...tip().querySelectorAll("div")].filter(d=>d.textContent.trim().endsWith("→")).length,
+        ups:tip().textContent.includes("↑"),text:read().text}; }
+    // the Mondo labels that connect them: their ID on the box, and what is mapped to them
+    const mb=nds(P,'[data-t="nbmondo"]'); o.mondoSubs=mb.map(g=>(g.querySelector(".sub")||{}).textContent||"");
+    const mv=vis(mb); if(mv){ over(mv); o.mondoTip=read().text; o.mondoId=mv.dataset.k.slice(4); }
+    // a selection dims what is not on its route, the dashed and zero edges too
+    await tapBox(P,vis(nds(P,'[data-t="src"]'))||nds(P,'[data-t="src"]')[0]);
+    o.dimmed=edgesOf(P,".dim").map(e=>+getComputedStyle(e).opacity);
+    o.dimGhost=edgesOf(P,".ghost.dim").length;
+    // one code with 1-20 diagnoses reads ≤20; a total with such codes keeps its *
+    o.fmt={box:ev(P,`exCnt(10)`),one:ev(P,`ownText({count:10,imputed:1})`),total:ev(P,`ownText({count:350,imputed:2})`),
+      plain:ev(P,`ownText({count:30,imputed:0})`),drawn:P.contentDocument.querySelector("#explorer").textContent.includes("10*")};
+    o.nodeLabel=ev(P,`byId.get(exState.id).label`); o.anchorName=ev(P,`exCodeName(exNbM.anchor)`);
+    return o; });
+}
+// Review Focus 2: no file, or a file from another identity: a notice in the card, nothing
+// drawn, no script error, and the rest of the explorer still works
+async function nbVariant(P,mode){
+  catchErrors(P);
+  const out={variant:mode};
+  await sect(out,"v",async()=>{ const o={};
+    open(P,"MONDO:0005178",{neighbourhood:true}); await sleep(60); await nbLoad(P);
+    o.card=cardText(P); o.g=nds(P,'[data-t="g"]').length; o.lab=labBoxes(P).length; o.boxes=nds(P).length;
+    await click(P,"#ex-nb"); o.closed={nb:ev(P,`exState.nb`),card:cardText(P)};
+    await click(P,"#ex-nb"); await nbLoad(P); o.again=cardText(P);
+    await tapBox(P,box(P,"label")); o.sel=ev(P,`exState.sel`); o.selCard=cardText(P);
+    await click(P,"#ex-all"); o.all=nds(P).length;
+    return o; });
+  out.errors=P.contentWindow.__errs;
+  return out;
+}
+run().then(o=>{document.getElementById("result").textContent=JSON.stringify(o);})
+     .catch(e=>{document.getElementById("result").textContent=JSON.stringify({error:String(e&&e.stack||e)});});
+</script>
+</body></html>

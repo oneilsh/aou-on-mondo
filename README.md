@@ -4,7 +4,13 @@ A regenerable, versioned, Mondo-anchored mapping of All of Us EHR conditions to 
 disease terms, with per-code provenance and guards for documented failure modes, plus a
 counts-only dashboard of Mondo usage in AoU. Supports the Mondo-in-All-of-Us mapping paper.
 
-Status: the mapping core is ported (`aou_mondo`); the dashboard is not yet. See
+**Dashboard** ([`dashboard/`](dashboard/)): a static, counts-only page of Mondo labels and
+HPO phenotypes used in All of Us, published to GitHub Pages. "Explore mapping
+neighborhood" shows, for one of them, each source code that reaches it, every mapping step
+with its diagnoses, and, for a flagged link, where SNOMED and Mondo disagree. See
+[`dashboard/README.md`](dashboard/README.md).
+
+Status: the mapping core (`aou_mondo`) and the dashboard are ported. See
 [`docs/reports/2026-12-14-mapping-paper-handoff.md`](docs/reports/2026-12-14-mapping-paper-handoff.md)
 for the plan and [`AGENTS.md`](AGENTS.md) for conventions.
 

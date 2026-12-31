@@ -16,14 +16,13 @@ midpoints, every aggregate a sum of published cells) and the mapping provenance.
   publishing.
 - **Changes since the copy** (phase 2, plan
   `docs/superpowers/plans/2026-12-14-usage-dashboard-phase-2.md`): link flags (a ⚑ on
-  flagged terms in the graph, coloured by review state; a pill in the drawer; a mark on
-  each code that resolves through a flagged link, and a note in its mapping-path dialog),
-  and the **review queue** (the ⚑ Review button; since issue #10 on the workbench copy only): the flagged links from `review.json`
+  flagged Mondo labels in the graph; a ⚑ icon in the drawer, on the Mondo label and on each code
+  in its list that resolves through a flagged link), and the **review queue** (the ⚑ Review button; since issue #10 on the workbench copy only): the flagged links from `review.json`
   with their impact, filters, a decision and reason per link kept in the browser, and a
   TSV export, the review record that becomes `aou_mondo/guards.py` entries. Each score
   opens to list the Mondo terms behind it (from `review.json`). The run's `review.html`
   (the page with both payloads and a concept-name table embedded) also shows concept
-  names everywhere: in the queue, the drawer and the mapping-path dialog. It stays on
+  names in the queue and the drawer. It stays on
   the workbench, since SNOMED CT text is licensed; `review.json` and
   everything here carry no names, and the Pages workflow refuses any file that does. The header no
   longer names the CDR version; the footer shows the payload's.
@@ -39,9 +38,20 @@ midpoints, every aggregate a sum of published cells) and the mapping provenance.
   technical provenance (guard version, HPO xref source, OMOP vocabulary, count space) is
   hover text. The CDR shows as "All of Us CDR v9 (<release date>)", or "(queried <date>)"
   when the CDR does not record one (from OMOP `cdm_source`; never the BigQuery dataset id).
-- **Flags** are explained in plain words on hover and in the drawer: a link may be too broad
-  (SNOMED places N unrelated Mondo labels under the concept it maps to), and who declared
-  or reviewed it.
+- **Flags** come from the hierarchy test: level `flag` (at least 10 Mondo labels,
+  `HIERARCHY_MIN_UNRELATED`, that SNOMED files beneath the concept but Mondo files
+  elsewhere) or `near` (at least 3, `HIERARCHY_NEAR_FLOOR`; `FLAG_MIN` and `FLAG_NEAR` in
+  the page). In the drawer a flag is an icon only, in the explorer's flag colour (fainter
+  for `near`), with the hover text "Explore the mapping neighborhood for detail on flagged
+  sources"; a click opens the explorer with the flag neighbourhood open. A flagged label with no
+  source codes has no explorer: its drawer ⚑ is a mark only, with the flag's words on hover. The graph tooltip
+  carries a short line ("May be too broad: its SNOMED concept also covers 53 Mondo
+  diseases filed elsewhere in Mondo.").
+- **The drawer**: an **Explore mapping neighborhood** button above the source-code list
+  opens the mapping explorer (only for a label with source codes), and clicking a code opens it on that code (cmd or ctrl-click
+  still opens Athena). Below the list, a one-line key to the step marks and the counts.
+  The subtree roll-up has no "Used terms" row, and there is no "Shares diagnoses with"
+  list (the explorer shows which codes reach several Mondo labels).
 - **Review queue: workbench only** (issue #10). `review.json` is not published, so the
   public page has no ⚑ Review button; the workbench copy `review.html` (with concept
   names) keeps the queue for curation.
@@ -50,7 +60,8 @@ midpoints, every aggregate a sum of published cells) and the mapping provenance.
   drag order. "Copy link" copies it. A link from an earlier data release opens with a
   notice and skips ids the release no longer has.
 - **Before committing payloads here** (the repository is public: a pushed payload is
-  published): `python scripts/check_dashboard_payloads.py dashboard --expect 2`, the
+  published): `python scripts/check_dashboard_payloads.py dashboard --expect 3` (both
+  payloads and the neighbourhood file), the
   same check the Pages workflow runs, plus a count so a wrong folder cannot pass. It
   fails on a missing folder and on trial payloads (`--sample-pct`).
 - **Search in the graph** is a layer on browsing (maintainer, 2026-12-29): matches (the 60
@@ -65,3 +76,60 @@ midpoints, every aggregate a sum of published cells) and the mapping provenance.
 Published from the default branch by `.github/workflows/pages.yml`. Design and the work still to come
 (flags and review, strategies, comparison):
 `docs/superpowers/specs/2026-12-14-usage-dashboard-strategies-and-review-design.md`.
+
+## The mapping explorer
+
+One dialog per Mondo label or HPO phenotype, showing how every diagnosis reaches it:
+source code (as recorded), OMOP Maps to, SNOMED Is a, Mondo same_as (or HPO
+cross-reference), with the diagnoses on every step. Edges are coloured by relation and
+their widths follow diagnoses. Design:
+`docs/superpowers/specs/2026-12-30-mapping-explorer-design.md`.
+
+- **Opening view**: the source codes covering 80% of the diagnoses (at least 8, at most
+  40; all of them for 12 or fewer); the rest wait in "+ N more" boxes, and a folded box
+  opens on click. A click on a box lights its route and pins its card beside it: what the
+  hover card says, the ladder step that placed a code, the flag's count, and links to
+  Athena and Monarch. The toolbar never moves the view (the label, or the flagged concept,
+  stays where it is); opening the dialog, a link, Fit and Reset view do. Esc closes the Key,
+  then clears the selection, then closes the dialog.
+- **Toolbar**: Expand all, Reset view, Relation names, Collapse custom concepts (custom
+  concepts, outside the OHDSI vocabularies, that reach the same box become one box, their
+  diagnoses added up), ⚑ Flag neighborhood, ✓ Agreeing labels, Key; zoom and Fit. Drag to
+  pan; scroll or pinch to zoom.
+- **Hover cards**: a box or an edge under the pointer shows its details at reading size:
+  the name, its role (source code, concept Mondo maps to, …), its diagnoses; an edge its
+  relation, ends and load, and a folded chain (a pill on the edge, "· n steps") every
+  node it stands for. Edges that carry no diagnoses to the label are dashed; a climb whose
+  steps are not recorded is dotted. A source code with 1–20 diagnoses reads ≤20.
+- **Flag neighbourhood** (flagged labels only; folded until opened by the ⚑ line, the
+  header ⚑ or the toolbar): in a band below this label's flows, the SNOMED concepts that
+  other Mondo labels map to beneath the flagged concept, the codes that flow into them and
+  on to their own labels, and one Mondo hierarchy showing where Mondo files those labels
+  (⚑, orange stripe). ✓ Agreeing labels adds this label's Mondo descendants found there
+  (green stripe). More than 12 labels of a kind shows 8 and "+ N more".
+- **SNOMED concepts show their codes only**: SNOMED CT text is licensed.
+- **Deep links**: while the explorer is open, the link also holds its label, whether the
+  neighbourhood and agreeing labels are open, whether "+ N more labels" was opened, and the
+  selected box.
+
+## The neighbourhood file
+
+`flag_neighbourhood.json`, beside the payloads, holds what the flag neighbourhood draws:
+ids, codes and Mondo labels only (no patient or diagnosis counts, no SNOMED CT text). Per
+flagged concept: the SNOMED concepts beneath it that a Mondo label maps to, the concepts
+on the paths between and their Is a edges, and the Mondo paths to those labels. It is
+about 9.4 MB raw and 1.7 MB gzipped, and the page fetches it only when a neighbourhood is
+first opened. It is drawn only if its mapping identity is the payload's. The file lists 790
+(flagged concept, label) pairs, 81 of which the page cannot open (no code of that label
+carries the flag in the payload); trimming them would need the payload at build time (left
+for later).
+
+It is built locally, from the workbench export of experiment
+`2026-12-30-1959-flag-neighbourhood` (`flag_neighbourhood.json.gz`, the SNOMED side) and
+the pinned Mondo release (the Mondo side):
+
+```bash
+python scripts/flag_neighbourhood_payload.py --export <the workbench export> --out dashboard/flag_neighbourhood.json
+```
+
+Rebuild it whenever the payloads are rebuilt, so that their identities match.
