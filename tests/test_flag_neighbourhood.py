@@ -66,11 +66,28 @@ def test_the_concepts_between_are_kept_and_nothing_outside_the_paths():
     assert set(nb["concepts"]) == {str(x) for x in (T, MID, C1, C2)}
 
 
+def _mondo_ids(x) -> set:
+    """Every Mondo id anywhere in the file (keys and values), outside the label table."""
+    if isinstance(x, dict):
+        return set().union(*(_mondo_ids(k) | _mondo_ids(v) for k, v in x.items()
+                             if k != "mondo"), set())
+    if isinstance(x, list):
+        return set().union(*(_mondo_ids(v) for v in x), set())
+    return {x} if isinstance(x, str) and x.startswith("MONDO:") else set()
+
+
+def _file(nb, mondo):
+    """`dashboard_file`, checking that the label table holds exactly the file's Mondo ids."""
+    out = dashboard_file(nb, mondo)
+    assert set(out["mondo"]) == _mondo_ids(out)
+    return out
+
+
 def _tularemia_file():
     b = build_mapping(W.mondo(), W.vocab(), guards=Guards(hierarchy_min_unrelated=3))
     nb = flag_neighbourhoods(b, W.vocab())
     nb = {"identity": {**b.identity.as_dict(), "key": b.identity.key()}, **nb}
-    return dashboard_file(nb, W.mondo())
+    return _file(nb, W.mondo())
 
 
 def test_dashboard_file_groups_the_labels_behind_the_flag():
@@ -78,13 +95,15 @@ def test_dashboard_file_groups_the_labels_behind_the_flag():
     assert out["concepts"][str(W.C_GI)] == "s5000"
     lab = out["flags"][str(W.C_GI)]["labels"][W.TUL]
     assert (lab["level"], lab["n"], lab["agree"]) == ("flag", 3, [])
-    assert lab["top"] == [W.ROOT, "human disease"]
+    assert lab["top"] == W.ROOT
     (g,) = lab["groups"]
-    assert (g["lca"], g["lca_label"], g["up"]) == (W.ROOT, "human disease", 1)
-    assert g["lpath"] == [[W.TUL, "tularemia"]] and g["toppath"] == []
+    assert (g["lca"], g["up"]) == (W.ROOT, 1)
+    assert g["lpath"] == [W.TUL] and g["toppath"] == []
     assert {u["id"] for u in g["u"]} == {W.G1, W.G2, W.G3}
     for u in g["u"]:
-        assert u["path"] == [[u["id"], u["label"]]]
+        assert u["path"] == [u["id"]]
+    assert out["mondo"][W.ROOT] == "human disease" and out["mondo"][W.TUL] == "tularemia"
+    assert out["mondo"][W.G1] == "gi disease one"
 
 
 def _mondo(names, is_a):
@@ -106,9 +125,10 @@ def _nb(link, labelled):
 def test_dashboard_file_lists_agreeing_labels_with_their_path():
     mondo = _mondo({"MONDO:R": "root", "MONDO:L": "l", "MONDO:A": "a"},
                    [("MONDO:L", "MONDO:R"), ("MONDO:A", "MONDO:L")])
-    out = dashboard_file(_nb(["MONDO:L", "near", 0], {"2": ["MONDO:A", "MONDO:L"]}), mondo)
+    out = _file(_nb(["MONDO:L", "near", 0], {"2": ["MONDO:A", "MONDO:L"]}), mondo)
     lab = out["flags"]["1"]["labels"]["MONDO:L"]
-    assert lab["agree"] == [{"id": "MONDO:A", "label": "a", "path": [["MONDO:A", "a"]]}]
+    assert lab["agree"] == [{"id": "MONDO:A", "path": ["MONDO:A"]}]
+    assert out["mondo"] == {"MONDO:L": "l", "MONDO:A": "a"}
     assert lab["groups"] == [] and lab["top"] is None
 
 
@@ -117,14 +137,13 @@ def test_dashboard_file_connects_the_shared_ancestors_to_their_common_top():
     ids = {f"MONDO:{n}": n for n in ("root", "top", "x", "l", "u1", "u2")}
     mondo = _mondo(ids, [(f"MONDO:{c}", f"MONDO:{p}") for c, p in (
         ("top", "root"), ("x", "top"), ("l", "x"), ("u1", "x"), ("u2", "top"))])
-    out = dashboard_file(_nb(["MONDO:l", "flag", 2], {"2": ["MONDO:u1"], "3": ["MONDO:u2"]}),
-                         mondo)
+    out = _file(_nb(["MONDO:l", "flag", 2], {"2": ["MONDO:u1"], "3": ["MONDO:u2"]}), mondo)
     lab = out["flags"]["1"]["labels"]["MONDO:l"]
-    assert lab["top"] == ["MONDO:top", "top"]
-    got = {g["lca_label"]: (g["up"], g["lpath"], g["toppath"]) for g in lab["groups"]}
+    assert lab["top"] == "MONDO:top"
+    got = {g["lca"]: (g["up"], g["lpath"], g["toppath"]) for g in lab["groups"]}
     assert got == {
-        "x": (1, [["MONDO:l", "l"]], [["MONDO:x", "x"]]),
-        "top": (2, [["MONDO:x", "x"], ["MONDO:l", "l"]], [])}
+        "MONDO:x": (1, ["MONDO:l"], ["MONDO:x"]),
+        "MONDO:top": (2, ["MONDO:x", "MONDO:l"], [])}
 
 
 def test_dashboard_file_has_no_names_and_carries_the_identity():
