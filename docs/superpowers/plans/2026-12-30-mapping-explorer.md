@@ -60,15 +60,18 @@ file builder and the disclosure check; pytest; headless-Chrome harnesses
   {"identity": {..., "key": str},
    "concepts": {"<id>": "<SNOMED code>"},
    "edges": [[child, parent], ...],
+   "mondo": {"<mondo id>": "<label>"},
    "flags": {"<concept id>": {
        "nodes": [ids], "labelled": {"<id>": [mondo ids]},
        "labels": {"<mondo id of a flagged label>": {
            "level": "flag"|"near", "n": int,
-           "top": [mondo id, label] | null,
-           "groups": [{"lca", "lca_label", "up", "lpath": [[id,label],...],
-                       "toppath": [[id,label],...], "u": [{"id","label","path":[[id,label],...]}]}],
-           "agree": [{"id","label","path":[[id,label],...]}]}}}}}
+           "top": mondo id | null,
+           "groups": [{"lca": mondo id, "up": int, "lpath": [mondo ids],
+                       "toppath": [mondo ids], "u": [{"id": mondo id, "path": [mondo ids]}]}],
+           "agree": [{"id": mondo id, "path": [mondo ids]}]}}}}}
   ```
+  Every Mondo id that appears anywhere has its label in `mondo` (one table, so paths carry ids
+  only: ruling of 2026-12-30, after the first build measured 2.8 MB gzipped with labels inline).
   `lpath`: the shared ancestor's child down to the flagged label (label included); `u.path` and
   `agree.path` the same, down to that label; `toppath` from the common top down to the shared
   ancestor (included). Shared ancestor: the common ancestor minimising (distance to the label +
