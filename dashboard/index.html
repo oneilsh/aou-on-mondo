@@ -23,6 +23,11 @@
   --sans:"IBM Plex Sans",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
   --serif:"IBM Plex Serif",Georgia,"Times New Roman",serif;
 }
+/* the explorer's drawing: by day, white boxes with crisp borders on a cool grey stage, and a
+   light tint on the label; by night, as the page */
+:root{--ex-stage:#eaeef2;--ex-box:#ffffff;--ex-line:#b9c3cb;--ex-more:#9aa6b0;--ex-lab:13%;--ex-lab-w:3}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ex-stage:#111417;--ex-box:#20262c;--ex-line:#3a444d;--ex-more:#3a444d;--ex-lab:30%;--ex-lab-w:4}}
+:root[data-theme="dark"]{--ex-stage:#111417;--ex-box:#20262c;--ex-line:#3a444d;--ex-more:#3a444d;--ex-lab:30%;--ex-lab-w:4}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#111417; --surface:#191d22; --surface-2:#20262c; --surface-3:#272e35;
   --border:#2c343c; --border-strong:#3a444d;
@@ -249,7 +254,7 @@ span.flagmk{cursor:default}
 .flagmk.near{opacity:.55}
 .body>.flagmk{font-size:16px;vertical-align:middle}
 /* the way into the mapping explorer: the drawer's main action */
-.explore{display:flex;align-items:center;gap:9px;width:100%;margin:2px 0 10px;padding:9px 12px;border-radius:9px;
+.explore{display:flex;align-items:center;gap:9px;width:100%;box-sizing:border-box;margin:2px 0 10px;padding:9px 12px;border-radius:9px;
   font-family:var(--sans);font-size:13.5px;font-weight:600;text-align:left;white-space:normal;color:var(--ink);
   background:color-mix(in srgb,var(--accent) 16%,var(--surface));border:1px solid var(--accent)}
 .explore:hover{background:color-mix(in srgb,var(--accent) 28%,var(--surface));border-color:var(--accent)}
@@ -392,7 +397,7 @@ span.flagmk{cursor:default}
 .ex-hflag{flex:none;font:inherit;font-size:13px;height:32px;padding:0 10px;border-radius:7px;cursor:pointer;
   border:1px solid var(--flag-declared);color:var(--flag-declared);background:transparent}
 .ex-hflag.near{opacity:.55}
-.ex-stage{position:relative;flex:1;min-height:0;background:var(--bg);overflow:hidden;
+.ex-stage{position:relative;flex:1;min-height:0;background:var(--ex-stage);overflow:hidden;
   touch-action:none;cursor:grab;user-select:none}
 .ex-stage.panning{cursor:grabbing}
 .ex-stage>svg{display:block;width:100%;height:100%}
@@ -425,11 +430,12 @@ span.flagmk{cursor:default}
 .ex-card .ex-x{float:right;width:32px;height:32px;font-size:16px;margin-left:8px}
 .ex-stage svg text{fill:var(--ink);font-family:var(--sans)}
 .ex-stage .nd{cursor:pointer}
-.ex-stage .bx{fill:var(--surface-2);stroke:var(--border-strong);stroke-width:1}
+.ex-stage .bx{fill:var(--ex-box);stroke:var(--ex-line);stroke-width:1}
 .ex-stage .bx.anchor{stroke:var(--accent);stroke-width:1.8}
-.ex-stage .bx.more,.ex-stage .bx.closed{stroke-dasharray:4 3;fill:var(--surface)}
-.ex-stage .bx.label{fill:color-mix(in srgb,var(--axis-mondo) 30%,var(--surface));stroke:var(--axis-mondo);stroke-width:4}
-.ex-stage .bx.label.hpo{fill:color-mix(in srgb,var(--axis-hpo) 30%,var(--surface));stroke:var(--axis-hpo)}
+.ex-stage .bx.more,.ex-stage .bx.closed{stroke-dasharray:4 3;stroke:var(--ex-more)}
+.ex-stage .bx.more{fill:var(--ex-stage)}
+.ex-stage .bx.label{fill:color-mix(in srgb,var(--axis-mondo) var(--ex-lab),var(--ex-box));stroke:var(--axis-mondo);stroke-width:var(--ex-lab-w)}
+.ex-stage .bx.label.hpo{fill:color-mix(in srgb,var(--axis-hpo) var(--ex-lab),var(--ex-box));stroke:var(--axis-hpo)}
 .ex-stage .ttl.big{font-size:17px;font-weight:700}
 .ex-stage .code{font:600 11.5px var(--mono)}
 .ex-stage .sub{font-size:10.5px;fill:var(--ink-2)}
@@ -442,24 +448,24 @@ span.flagmk{cursor:default}
 .ex-tip span.code{font-family:var(--mono);font-size:12.5px}
 .ex-tip .id{color:var(--muted);font-size:12px;margin-left:6px}
 /* a folded chain: its steps in a pill at the middle of the edge */
-.ex-stage .fold rect{fill:var(--bg);stroke-width:1.4}
+.ex-stage .fold rect{fill:var(--ex-box);stroke-width:1.4}
 .ex-stage .fold text{font-weight:600}
 /* an edge's hover area (wider than the line) and the edge under the pointer */
 .ex-stage .ex-e .hit{fill:none;stroke:transparent;stroke-width:12;pointer-events:stroke}
 .ex-stage .ex-e.hov{opacity:1}
 .ex-stage .ex-e.hov .ed{filter:brightness(1.4) drop-shadow(0 0 2px currentColor)}
 .ex-tip .mut{color:var(--muted);font-size:12.5px}
-.ex-stage .rl{font-size:11px;paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+.ex-stage .rl{font-size:11px;paint-order:stroke;stroke:var(--ex-stage);stroke-width:3px;stroke-linejoin:round}
 .ex-stage .flagt{font-size:10.5px;font-weight:600}
 .ex-stage .flg{cursor:pointer}
 .ex-stage .std circle{fill:var(--surface);stroke:var(--ink-2);stroke-width:1.2}
 .ex-stage .std text{font:600 9px var(--mono);fill:var(--ink-2)}
 .ex-stage .ed{fill:none;stroke-linecap:round}
-.ex-stage .bx.ghost{fill:var(--surface);stroke:var(--ink-2);stroke-width:1.5}
+.ex-stage .bx.ghost{fill:var(--ex-box);stroke:var(--ink-2);stroke-width:1.5}
 .ex-stage .ex-e.ghost,.ex-stage .ex-e.faint{opacity:.6}
 .ex-stage .ml{font-size:12px;font-weight:600}
-.ex-stage .bx.mo{fill:var(--surface-2);stroke:var(--axis-mondo);stroke-width:1.2}
-.ex-stage .bx.mo.via{fill:var(--surface)}
+.ex-stage .bx.mo{fill:var(--ex-box);stroke:var(--axis-mondo);stroke-width:1.2}
+.ex-stage .bx.mo.via{fill:var(--ex-stage)}
 .ex-stage .flg:focus{outline:none}
 .ex-stage .flg:focus-visible text{stroke:var(--ink);stroke-width:.6px}
 .ex-stage .dim{opacity:.22}
@@ -2317,7 +2323,7 @@ function exNbDraw(L){
       `<rect class="bx mo" x="${x0}" y="${y0}" width="${w}" height="32" rx="6"/>`+
       `<rect class="stripe" x="${x0+1}" y="${y0+4}" width="3" height="24" rx="1.5" fill="${col}" opacity="${o}"/>`+
       `<text x="${x0+10}" y="${y0+14}" class="flagt" style="fill:${col};opacity:${o}">${u?"⚑":"✓"}</text>`+
-      `<text x="${x0+24}" y="${y0+14}" class="ml">${esc(clip(l.label,Math.floor((w-84)/6.4)))}</text>`+
+      `<text x="${x0+24}" y="${y0+14}" class="ml">${esc(clip(l.label,Math.floor((w-32-(cntT?cntT.length*6.7+10:0))/6.4)))}</text>`+
       (cntT?`<text x="${x0+w-8}" y="${y0+14}" class="cnt" text-anchor="end">${cntT}</text>`:"")+
       `<text x="${x0+24}" y="${y0+27}" class="sub">${esc(clip(sub,Math.floor((w-32)/5.5)))}</text></g>`; }
   // the Mondo labels that connect them
@@ -2422,8 +2428,9 @@ function exDraw(){
         `<text x="${x0+10}" y="${y0+28}" class="sub">${n.nsrc} code${n.nsrc>1?"s":""} · ${exCnt(n.flow)} · click to show</text>`; }
     else { const sub=exSub(n), name=exCodeName(n), one=h===24; aria=`${name}, ${exCnt(n.flow)} diagnoses`;
       const ty=one?n.y+4:y0+15;
-      body=`<text x="${x0+12}" y="${ty}" class="code">${esc(clip(name,Math.floor((w-54)/6.9)))}</text>`+
-        `<text x="${x0+w-8}" y="${ty}" class="cnt" text-anchor="end">${n.gs&&!n.flow?"":exCnt(n.flow)}</text>`+
+      const cntT=n.gs&&!n.flow?"":exCnt(n.flow), room=w-20-(cntT?cntT.length*6.7+10:0);   // the count keeps its room
+      body=`<text x="${x0+12}" y="${ty}" class="code">${esc(clip(name,Math.floor(room/6.9)))}</text>`+
+        `<text x="${x0+w-8}" y="${ty}" class="cnt" text-anchor="end">${cntT}</text>`+
         (sub?`<text x="${x0+10}" y="${y0+28}" class="sub">${esc(clip(sub,Math.floor((w-16)/5.6)))}</text>`:"");
       // the ⚑ line: its own control (Enter / Space), drawn over the box
       if(n.t==="anchor"&&n.flag){ const fy=sub?y0+40:y0+28, on=exState.nb&&String(exNbAt)===String(n.id);
