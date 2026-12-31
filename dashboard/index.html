@@ -1757,7 +1757,28 @@ function openExplorer(id,opts={}){
   if(opts.neighbourhood&&flagged.length) exNbOpen(flagged[0].id);   // zooms to it once drawn
   if(target) exCentre(target);
 }
-function closeExplorer(){ const dlg=$("#explorer"); if(dlg.open) dlg.close(); }
+// Opens the explorer as a deep link recorded it: x = {id, nb, ag, sel}, and at, the flagged
+// concept, when it is not the one with the largest flag. A selected box that is not there
+// after the opening view is skipped.
+async function exRestore(x){
+  openExplorer(x.id);
+  const as=exFlagAnchors();
+  if(x.nb&&as.length){
+    exNbOpen((as.find(a=>String(a.id)===String(x.at))||as[0]).id);
+    if(x.ag){ exState.ag=true; exNbZoom=true; exNbRender(); }
+    await exNeighbourhood();   // exNbOpen's redraw runs first
+  }
+  // meanwhile the reader may have closed the dialog or selected something else
+  if(x.sel==null||exState.sel!=null||exState.id!==x.id||!$("#explorer").open) return;
+  let n=exNodes.get(x.sel);
+  if(!n&&exNbM){ const w=k=>{ if(k.key===x.sel) n=k; else k.kids.forEach(w); }; exNbM.roots.forEach(w); }
+  if(n) exOpenRoute(n);
+  exDraw(); exApplyVT();       // the Mondo side's boxes are in neither tree: look at what is drawn
+  if(!exLast.byKey.has(x.sel)) return;
+  exSelect(x.sel); exCentre(x.sel);   // a Mondo-side box keeps the neighbourhood's view
+}
+// every way of closing goes through here (the dialog's "close" event waits for a frame)
+function closeExplorer(){ const dlg=$("#explorer"); if(dlg.open){ dlg.close(); scheduleLinkUpdate(); } }
 function exButtons(){
   $("#ex-rel").setAttribute("aria-pressed",String(exState.rel));
   $("#ex-custom").setAttribute("aria-pressed",String(exState.hideCustom));
@@ -1878,12 +1899,15 @@ function exOpenAll(){
   const w=n=>{ if(n.kids.length){ exState.expanded.add(n.key); exState.showAll.add(n.key); } n.kids.forEach(w); };
   w(exRoot); if(exNbM) exNbM.roots.forEach(w);
 }
+// Opens every box on the route from the label down to a tree node, so that it is drawn.
+function exOpenRoute(n){
+  for(let c=n; c.parent; c=c.parent){ exState.expanded.add(c.parent.key); if(!c.hot) exState.showAll.add(c.parent.key); }
+}
 // Opens the route to a source code (by concept id) and selects it; returns its key.
 function exReveal(codeId){
   let src=null; for(const n of exNodes.values()) if(n.t==="src"&&String(n.id)===String(codeId)){ src=n; break; }
   if(!src) return null;
-  for(let c=src; c.parent; c=c.parent){ exState.expanded.add(c.parent.key); if(!c.hot) exState.showAll.add(c.parent.key); }
-  exState.sel=src.key; return src.key;
+  exOpenRoute(src); exState.sel=src.key; return src.key;
 }
 // A box's children as drawn: none while folded; the hot ones and a "+ N more" box for the rest.
 function exVisKids(n){
@@ -2457,6 +2481,7 @@ function exChip(rel,extra=""){ const c=(EX_REL[rel]||["var(--muted)"])[0], t=esc
 // step of a folded run included.
 function exCard(){
   const card=$("#ex-card"), n=exFind(exState.sel), note=exNbNoteText(); card.hidden=!n&&!note;
+  scheduleLinkUpdate();   // every opening, toggle and selection change redraws the card
   if(!n){ card.innerHTML=note?`<p>${esc(note)}</p>`:""; return; }
   const tail=note?`<p class="mut">${esc(note)}</p>`:"";
   const node=byId.get(exState.id), x=`<button type="button" class="ex-x" id="ex-card-x" aria-label="Clear the selection">×</button>`;
@@ -2955,12 +2980,19 @@ function hideTip(){tip.style.opacity=0;}
 /* -------------------------------- deep links -------------------------------- */
 // The URL after "#v1=" is the view state as deflated JSON, base64url (issue #10): search,
 // selection, focus, expansions (as changes from the starting view), collapses, "more"
-// pages, pins, Show flagged, hide-unused, roll-up, count split, zoom/pan and drag order.
+// pages, pins, Show flagged, hide-unused, roll-up, count split, zoom/pan, drag order and,
+// while it is open, the mapping explorer (x: label, neighbourhood, agreeing labels, selection).
 // The address bar follows the view (replaceState: no history flood); "Copy link" copies it.
 let gLinkNotice="", gLinkTimer=null, gLinkApplying=false, gLinkLast="", gLinkReady=false;
 function captureLinkState(){
   const base=baseOpenSet();
-  return {g:(DATA.meta||{}).generated_utc||"", q:state.q, sel:selected, ms:[...gSel], f:gFocus,
+  let x;                                          // the explorer: absent while it is closed
+  if($("#explorer").open){
+    x={id:exState.id, nb:exState.nb, ag:exState.ag, sel:exState.sel};
+    const a=exFlagAnchors()[0];
+    if(exState.nb&&a&&String(a.id)!==String(exNbAt)) x.at=exNbAt;
+  }
+  return {x, g:(DATA.meta||{}).generated_utc||"", q:state.q, sel:selected, ms:[...gSel], f:gFocus,
     oa:[...graphOpen].filter(x=>!base.has(x)), or:[...base].filter(x=>!graphOpen.has(x)),
     u:[...graphOpenUp], d:[...graphFolded], c:[...graphCap],
     p:[...gPinned].filter(x=>!(gFlagPins&&gFlagPins.has(x))), fl:!!gFlagPins,
@@ -3005,6 +3037,7 @@ async function applyLinkFromHash(){
     gManualRank=new Map((o.mr||[]).filter(([k])=>keep(k)));
     state.q=o.q||""; const si=$("#search"); if(si) si.value=state.q;
     if(o.fl && !gFlagPins) toggleFlagged();
+    if(o.x) keep(o.x.id);                         // counted in the notice if missing
     const old=o.g && o.g!==((DATA.meta||{}).generated_utc||"");
     gLinkNotice=old?`This link was made on an earlier data release${missing?`; ${missing} item${missing>1?"s":""} it named are not in this one`:""}.`
                :missing?`${missing} item${missing>1?"s":""} in this link were not found.`:"";
@@ -3018,6 +3051,7 @@ async function applyLinkFromHash(){
     gz={x:+o.z[0],y:+o.z[1],k:+o.z[2]}; applyGT(gLayer);
   }
   gLinkLast=location.hash;
+  if(o.x&&byId.has(o.x.id)) await exRestore(o.x); else closeExplorer();
 }
 addEventListener("hashchange",()=>{ if(location.hash!==gLinkLast) applyLinkFromHash(); });
 (function(){const b=$("#copy-link"); if(!b)return;

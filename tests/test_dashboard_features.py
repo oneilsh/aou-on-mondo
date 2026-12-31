@@ -13,7 +13,8 @@ pytestmark = pytest.mark.skipif(CHROME is None, reason="Chrome not installed")
 @pytest.fixture(scope="module")
 def r(tmp_path_factory):
     return run_harness(tmp_path_factory.mktemp("dash"), "features_harness.html",
-                       ("index.html", "mondo_usage.json", "hpo_usage.json"))
+                       ("index.html", "mondo_usage.json", "hpo_usage.json",
+                        "flag_neighbourhood.json"))
 
 
 def test_no_review_panel_without_review_json(r):
@@ -99,3 +100,37 @@ def test_a_link_restores_the_search_expansions_selection_and_zoom(r):
 def test_a_link_from_an_earlier_release_skips_missing_ids_with_a_notice(r):
     assert "earlier data release" in r["old_link_notice"]
     assert r["old_link_selected"] is None
+
+
+def test_the_address_bar_follows_the_explorer(r):
+    on = {"id": "MONDO:0000437", "nb": False, "ag": False, "sel": None}
+    assert r["bar_open"] == on
+    assert r["bar_nb"] == {**on, "nb": True}
+    assert r["bar_ag"] == {**on, "nb": True, "ag": True}
+    assert r["bar_sel"] == {**on, "nb": True, "ag": True, "sel": r["code_key"]}
+    assert r["bar_closed"] is None
+
+
+@pytest.mark.parametrize("which,key", [("code", "code_key"), ("band", "band_key")])
+def test_a_link_reopens_the_explorer_on_the_selected_code(r, which, key):
+    was, back = r[f"ex_{which}"], r[f"ex_{which}_back"]
+    assert r[key] and was["sel"] == r[key] and was["drawn"]
+    assert back == was
+    assert back["open"] and back["nb"] and back["ag"] and "A source code as recorded" in back["card"]
+
+
+def test_a_link_reselects_a_mondo_label_in_the_neighbourhood(r):
+    assert r["mondo_key"] and r["ex_mondo"]["drawn"] and r["ex_mondo_back"] == r["ex_mondo"]
+
+
+def test_applying_a_link_without_the_explorer_closes_it(r):
+    assert r["hash_closes"]
+
+
+def test_a_link_reopens_the_neighbourhood_of_the_same_flagged_concept(r):
+    assert r["ex_two"]["nb"] and r["ex_two_back"]["at"] == r["ex_two"]["at"]
+
+
+def test_a_link_skips_an_explorer_label_or_box_that_is_not_there(r):
+    assert r["gone_open"] is False and "not found" in r["gone_notice"]
+    assert r["ex_nobox"]["open"] and r["ex_nobox"]["sel"] is None

@@ -115,6 +115,58 @@ async function run(){
   const C=await frame("index.html#v1="+old);
   out.old_link_notice=ev(C,`document.getElementById("graph-hint").textContent`);
   out.old_link_selected=ev(C,`selected`);
+  // --- 5. deep links with the mapping explorer open --------------------------------------
+  const E=await frame("index.html");
+  const until=async(fr,cond)=>{ for(let i=0;i<150;i++){ try{ if(ev(fr,cond)) return true; }catch(e){} await sleep(100); } return false; };
+  // the address bar's state, once the debounced update has run
+  const inBar=async fr=>{ await sleep(700);
+    return JSON.parse(await ev(fr,`location.hash.startsWith("#v1=")?decodeLinkState(location.hash.slice(4)).then(o=>JSON.stringify(o.x??null)):"null"`)); };
+  const ex=fr=>JSON.parse(ev(fr,`JSON.stringify({open:document.getElementById("explorer").open, id:exState.id,
+      nb:exState.nb, ag:exState.ag, sel:exState.sel, at:exState.nb?String(exNbAt):null,
+      drawn:exState.sel!=null&&exLast.byKey.has(exState.sel),
+      card:document.getElementById("ex-card").hidden?"":document.getElementById("ex-card").textContent})`));
+  const reopen=async()=>{ const h=ev(E,`location.hash`), F=await frame("index.html"+h);
+    await until(F,`document.getElementById("explorer").open && (!exState.nb || (!!exNbFile&&exNbFile.state==="ok")) && exState.sel!=null`);
+    await sleep(500); return F; };
+  ev(E,`openExplorer("MONDO:0000437")`); out.bar_open=await inBar(E);
+  ev(E,`document.getElementById("ex-nb").click()`); await until(E,`!!exNbM`); out.bar_nb=await inBar(E);
+  ev(E,`document.getElementById("ex-ag").click()`); out.bar_ag=await inBar(E);
+  // a source code of this label that the opening view keeps behind "+ N more"
+  const code=ev(E,`[...exNodes.values()].find(n=>n.t==="src"&&!n.hot).key`);
+  ev(E,`exReveal(exNodes.get(${JSON.stringify(code)}).id); exDraw(); exCard();`);
+  out.code_key=ev(E,`exState.sel`); out.bar_sel=await inBar(E);
+  out.ex_code=ex(E);
+  const F=await reopen(); out.ex_code_back=ex(F);
+  // a code in the neighbourhood band, behind a "+ N more" box there (osteoarthritis's band has some)
+  ev(E,`openExplorer("MONDO:0005178",{neighbourhood:true})`); await until(E,`!!exNbM`);
+  ev(E,`document.getElementById("ex-ag").click()`); await sleep(200);
+  const bandKey=ev(E,`(()=>{ let found=null; const w=n=>{ if(!found&&n.t==="src"&&!n.hot&&!exPos.has(n.key)) found=n; n.kids.forEach(w); };
+      exNbM.roots.forEach(w); if(!found) return null;
+      for(let c=found;c.parent&&c.band;c=c.parent){ exState.expanded.add(c.parent.key); exState.showAll.add(c.parent.key); }
+      exSelect(found.key); return found.key; })()`);
+  out.band_key=bandKey; await inBar(E); out.ex_band=ex(E);
+  const G=await reopen(); out.ex_band_back=ex(G);
+  // a Mondo label box of the neighbourhood
+  out.mondo_key=ev(E,`(()=>{const k=[...exLast.byKey.keys()].find(k=>k.startsWith("nbl/")); exSelect(k); return k;})()`);
+  await inBar(E); out.ex_mondo=ex(E);
+  const K=await reopen(); out.ex_mondo_back=ex(K);
+  // closing: no explorer state in the bar; applying such a link closes an open explorer
+  ev(E,`closeExplorer()`); out.bar_closed=await inBar(E);
+  F.contentWindow.location.hash=ev(E,`location.hash`); await sleep(1500);
+  out.hash_closes=ev(F,`!document.getElementById("explorer").open`);
+  // a label with two flagged concepts, open on the smaller one
+  ev(E,`openExplorer("MONDO:0001046")`);
+  ev(E,`exNbOpen(exFlagAnchors()[1].id)`); await until(E,`!!exNbM`); await inBar(E); out.ex_two=ex(E);
+  const H=await frame("index.html"+ev(E,`location.hash`)); await until(H,`document.getElementById("explorer").open && !!exNbM`);
+  out.ex_two_back=ex(H);
+  // ids the release does not have: an explorer label, and a selected box
+  const gone=await ev(E,`encodeLinkState({...captureLinkState(), x:{id:"MONDO:9999999",nb:true,ag:false,sel:null}})`);
+  const I=await frame("index.html#v1="+gone);
+  out.gone_open=ev(I,`document.getElementById("explorer").open`);
+  out.gone_notice=ev(I,`document.getElementById("graph-hint").textContent`);
+  const nobox=await ev(E,`encodeLinkState({...captureLinkState(), x:{id:"MONDO:0000437",nb:false,ag:false,sel:"label/a1/s1"}})`);
+  const J=await frame("index.html#v1="+nobox); await until(J,`document.getElementById("explorer").open`); await sleep(300);
+  out.ex_nobox=ex(J);
   return out;
 }
 run().then(o=>{document.getElementById("result").textContent=JSON.stringify(o);})

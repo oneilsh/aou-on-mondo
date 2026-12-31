@@ -62,3 +62,7 @@ flagged labels reach SNOMED 396275006 through intermediate concepts, while cereb
 ataxia's sit almost all directly beneath SNOMED 85102008. The file also lists, for each
 flagged concept, labelled concepts Mondo does file under the label, which the view can
 show as agreement.
+
+Shipped (2026-12-30): the export now ships as `dashboard/flag_neighbourhood.json`, 1.7 MB
+gzipped (9.4 MB raw) with the Mondo side added. That file is built locally by
+`scripts/flag_neighbourhood_payload.py` from this export and the pinned Mondo release.

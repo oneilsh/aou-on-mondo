@@ -165,8 +165,8 @@ All three inputs are vocabulary structure or published cells; nothing new is cou
    step, standard concept, climb path and published cell, the concept identities, the flag
    on each link.
 2. **A new file, `flag_neighbourhood.json`**, beside the payloads, fetched when the
-   neighbourhood is first opened (about 0.9 MB gzipped, 3.5 MB raw, for all 766 flagged
-   concepts). Per flagged concept: its labelled concepts with their Mondo labels, every
+   neighbourhood is first opened (1.7 MB gzipped, 9.4 MB raw, for all 766 flagged
+   concepts; larger than the export's 0.9 MB because it also carries the Mondo side). Per flagged concept: its labelled concepts with their Mondo labels, every
    SNOMED concept on the paths between, the Is a edges among them, and, added for the
    dashboard, the Mondo side: for each label behind the flag, its nearest shared ancestor
    with each flagged label, the Mondo paths down from it, and the paths up to the common
