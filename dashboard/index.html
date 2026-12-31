@@ -412,9 +412,16 @@ span.flagmk{cursor:default}
 .ex-legend span{display:inline-flex;align-items:center;gap:6px}
 .ex-legend i{display:inline-block;width:18px;border-top:2.5px solid}
 .ex-legend i.box{height:12px;border:1.5px dashed var(--border-strong);border-radius:3px}
-.ex-card{bottom:10px;width:min(860px,calc(100% - 20px));max-height:40%;padding:8px 14px;font-size:13.5px}
-.ex-card h3{margin:0 0 4px;font-size:15px}
-.ex-card p{margin:6px 0}
+/* the pinned card (beside the selected box) and the notice line (bottom left) */
+.ex-card{width:min(380px,calc(100% - 20px));max-height:60%;padding:8px 12px 10px;font-size:13px;line-height:1.45;color:var(--ink-2)}
+.ex-card b{display:block;color:var(--ink);font-size:14px;font-weight:600;overflow-wrap:anywhere;padding-right:34px}
+.ex-card b.code{font-family:var(--mono);font-size:13.5px}
+.ex-card span.code{font-family:var(--mono);font-size:12.5px}
+.ex-card .id{color:var(--muted);font-size:12px;margin-left:6px}
+.ex-card p{margin:6px 0 0;font-size:12.5px}
+.ex-card .links{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:7px;font-size:12.5px}
+.ex-note{bottom:10px;left:10px;max-width:min(640px,calc(100% - 20px));padding:7px 12px;font-size:13px;color:var(--ink-2);
+  background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;box-shadow:var(--shadow)}
 .ex-card .ex-x{float:right;width:32px;height:32px;font-size:16px;margin-left:8px}
 .ex-stage svg text{fill:var(--ink);font-family:var(--sans)}
 .ex-stage .nd{cursor:pointer}
@@ -461,11 +468,6 @@ span.flagmk{cursor:default}
 .ex-stage .nd:focus{outline:none}
 .ex-stage .nd:focus-visible .bx:not(.label){stroke:var(--ink);stroke-width:2.4}
 .ex-stage .nd:focus-visible .bx.label{stroke-dasharray:6 3}
-.ex-card .chain{font:12.5px/1.7 var(--mono);margin:8px 0;padding:8px 10px;background:var(--surface-2);
-  border-radius:8px;overflow-wrap:anywhere}
-.ex-card .rel{display:inline-block;font:11.5px var(--sans);border:1px solid;border-radius:999px;padding:0 7px;
-  line-height:18px;margin:0 2px;white-space:nowrap}
-.ex-card .chain em{font-style:normal;color:var(--ink-2);font-family:var(--sans);font-size:12px}
 .ex-card .mut{color:var(--muted);font-size:12.5px}
 </style>
 </head>
@@ -570,6 +572,7 @@ span.flagmk{cursor:default}
       <p>Scroll or pinch to zoom, drag to move; click empty space or press Esc to clear a selection.</p>
     </div>
     <aside class="ex-ovl ex-card" id="ex-card" aria-live="polite" hidden></aside>
+    <div class="ex-ovl ex-note" id="ex-note" role="status" hidden></div>
     <div class="ex-tip" id="ex-tip" role="tooltip" hidden></div>
   </div>
 </dialog>
@@ -1781,7 +1784,7 @@ function openExplorer(id,opts={}){
   exHeader(); exKey(false); exButtons();
   if(!dlg.open) dlg.showModal();
   exDraw(); exCard(); exFit("open");
-  if(opts.neighbourhood&&flagged.length) exNbOpen(flagged[0].id);   // zooms to it once drawn
+  if(opts.neighbourhood&&flagged.length) exNbOpen(flagged[0].id,true);   // zooms to it once drawn
   if(target) exCentre(target);
 }
 // Opens the explorer as a deep link recorded it: x = {id, nb, ag, sel}, and, only when set,
@@ -1793,7 +1796,7 @@ async function exRestore(x){
   openExplorer(x.id);
   const as=exFlagAnchors();
   if(x.nb&&as.length){
-    exNbOpen((as.find(a=>String(a.id)===String(x.at))||as[0]).id);
+    exNbOpen((as.find(a=>String(a.id)===String(x.at))||as[0]).id,true);
     if(x.ag||x.ua||x.aa){ Object.assign(exState,{ag:!!x.ag,uAll:!!x.ua,aAll:!!x.aa});
       exNbZoom=true; exNbRender(); }
     await exNeighbourhood();   // exNbOpen's redraw runs first
@@ -1869,6 +1872,10 @@ let exNodes=new Map();           // key -> tree node
 let exLast=null;                 // the last layout (exLayout), with byKey
 let exPos=new Map();             // key -> [x, y] of each drawn box, in drawing coordinates
 let exKeep=null;                 // {key, at}: keep this box where it was on screen at the next draw
+// The toolbar never moves the view: before a redraw, hold a box where it is on screen (the
+// label; for the neighbourhood's switches, the flagged concept when it is drawn).
+const exHold=key=>{ const at=exPos.get(key); exKeep=at?{key,at}:null; };
+function exHoldNb(){ const a=exFlagAnchors().find(x=>String(x.id)===String(exNbAt)); exHold(a&&exPos.has(a.key)?a.key:"label"); }
 const exNamesPending=new Set();
 
 // The label's tree from the payload node: step 1 codes hang from the label (Mondo same_as);
@@ -2035,10 +2042,11 @@ function exNbShowAnchor(){
 }
 // back to the opening view; an open neighbourhood stays open
 function exRefold(){ exSummary(); if(exState.nb) exNbShowAnchor(); }
-function exNbOpen(cid){
+// zoom: on opening the dialog or a link; the toolbar and the ⚑ line keep the view
+function exNbOpen(cid,zoom=false){
   const a=exFlagAnchors().find(x=>String(x.id)===String(cid)); if(!a) return;
   if(String(exNbAt)!==String(a.id)) exState.ag=false;
-  Object.assign(exState,{nb:true,uAll:false,aAll:false}); exNbAt=a.id; exNbZoom=true;
+  Object.assign(exState,{nb:true,uAll:false,aAll:false}); exNbAt=a.id; exNbZoom=!!zoom;
   exNbShowAnchor();
   if(exBandKey(exState.sel)) exState.sel=null;
   const st=exNbFile?exNbFile.state:null;
@@ -2049,9 +2057,10 @@ function exNbOpen(cid){
 function exNbClose(){
   Object.assign(exState,{nb:false,ag:false,uAll:false,aAll:false}); exNbZoom=false; exNbM=null;
   if(exBandKey(exState.sel)) exState.sel=null;
-  exButtons(); exDraw(); exCard(); exFit("open");
+  exHoldNb(); exButtons(); exDraw(); exCard(); exApplyVT();
 }
 function exNbRender(){
+  if(!exNbZoom) exHoldNb();
   exButtons(); exDraw(); exCard();
   if(exNbZoom&&exNbM&&exNbM.box){ exNbFocus(exNbM.box); exNbZoom=false; }
   else { if(exNbZoom&&exNbFile&&exNbFile.state!=="loading") exNbZoom=false; exApplyVT(); }
@@ -2062,7 +2071,7 @@ function exNbRender(){
 const EX_NB_MINK=.6;
 function exNbFocus([x0,y0,x1,y1]){
   const r=$("#ex-stage").getBoundingClientRect(), bar=$("#ex-bar"), top=bar.offsetTop+bar.offsetHeight+8;
-  const card=$("#ex-card"), bot=card.hidden?10:card.offsetHeight+18, h=r.height-top-bot, M=exNbM;
+  const note=$("#ex-note"), bot=note.hidden?10:note.offsetHeight+18, h=r.height-top-bot, M=exNbM;
   const fit=Math.min(1.1,(r.width-20)/(x1-x0),h/(y1-y0)), k=Math.max(EX_NB_MINK,fit);
   let x=(r.width-(x1-x0)*k)/2-x0*k, y=top+Math.max(0,(h-(y1-y0)*k)/2)-y0*k;
   if(fit<EX_NB_MINK&&M){ const ax=M.ax, ay=M.anchor.y, aw=EX_W.anchor;
@@ -2328,38 +2337,6 @@ function exNbDraw(L){
   M.box=[Math.min(xOf(M.anchor),...band.map(xOf))-20,top,right,bottom]; M.ax=xOf(M.anchor);
   return {under:E,over:B,w:right,h:bottom};
 }
-// The card for the neighbourhood's boxes: a band box traces to its own label.
-function exNbCard(n){
-  const M=exNbM, node=byId.get(exState.id), tc=exCodeName(M.anchor);
-  const mon=(id,label)=>`<span class="hop"><a href="https://monarchinitiative.org/${esc(id)}" target="_blank" rel="noopener">${esc(id)}</a> ${esc(label)}</span>`;
-  const names=ls=>ls.map(l=>esc(l.label)).join(", ");
-  if(n.t==="nblab"){ const l=n.nb, u=l.kind==="u", via=l.path.slice(0,-1).map(p=>esc(M.F.mondo[p]||p));
-    return `<h3>${esc(l.label)}</h3><p>${mon(l.id,"")}${l.count!=null?` ${exCnt(l.count)} diagnoses under this label.`:""}`+
-      (l.notDrawn?` ${fmt(l.notDrawn)} diagnoses reach it by routes not drawn here (source codes Mondo lists for it directly, climbs whose steps are not recorded, and concepts outside this neighborhood).`:"")+`</p>`+
-      `<p>${u?`SNOMED files its concept beneath ${esc(tc)}, which ${esc(node.label)} maps to; Mondo files it elsewhere (its Mondo path is on the right). One of the ${fmt(M.U.length)} labels behind the ⚑.`
-        :`Mondo files it under ${esc(node.label)}${via.length?` (via ${via.join(" › ")})`:""}, and SNOMED files its concept beneath ${esc(tc)} too: the two agree.`}</p>`; }
-  if(n.t==="nbmondo"){ const m=n.m;
-    const ups=[...m.par].filter(([,v])=>v.length).map(([p,v])=>`${esc(M.F.mondo[p]||p)}, via ${v.map(esc).join(" › ")}`);
-    return `<h3>${esc(m.label)}</h3><p>${mon(m.id,"")} ${m.lca?`A shared ancestor: the nearest Mondo label ${esc(node.label)} shares with some of the labels behind the flag.`:"A Mondo label on the way between them."}${ups.length?` Mondo is_a: ${ups.join("; ")}.`:""}</p>`; }
-  const parts=[]; let ls=[], top=null;
-  for(let p=n;p;p=p.parent){
-    if(!p.band){ top=p; break; }
-    if(p.gs&&p.lab.length){ parts.push(exHop(p)); ls=n.t==="src"?n.labs:p.lab; break; }
-    parts.push(exHop(p)+exChip(p.gs?"SNOMED Is a":p.rel));
-    if(p.gs) for(const v of p.via) parts.push(exHop({id:v,vocab:"SNOMED",code:M.F.concepts[String(v)]||String(v)})+exChip("SNOMED Is a"));
-  }
-  if(ls.length) parts.push(exChip("Mondo same_as")+ls.map(l=>mon(l.id,l.label)).join(", "));
-  else if(top) parts.push(exHop(top));
-  const to=ls.length>1?"those labels":"that label";
-  let what;
-  if(n.t==="src") what=`A source code as recorded: ${exCnt(n.n)} diagnoses, which go to ${names(ls)}, not to ${esc(node.label)}.`;
-  else if(n.gs&&n.lab.length) what=`Mondo maps ${names(n.lab)} to this concept, which SNOMED files beneath ${esc(tc)}. `+
-    (n.flow?`${exCnt(n.flow)} diagnoses reach ${to} through it.`:`No diagnoses in All of Us reach ${to} through it.`)+` None reach ${esc(node.label)} this way.`;
-  else if(n.gs) what=`A SNOMED step between concepts other Mondo labels map to and ${esc(tc)}. No diagnoses reach ${esc(node.label)} this way.`;
-  else what=`${fmt(n.nsrc)} source code${n.nsrc>1?"s reach":" reaches"} ${names(ls)} through this concept: ${exCnt(n.flow)} diagnoses, none of them to ${esc(node.label)}.`;
-  const step=n.t==="src"?EX_STEP[n.step]||"":"";
-  return `<h3>${esc(exCodeName(n))}</h3><span>${what}</span>${step?` <span class="mut">${step}</span>`:""}<div class="chain">${parts.join(" ")}</div>`;
-}
 // Rows and columns. A straight run of SNOMED parents (one child each, no code entering) folds
 // into one edge: the drawn box carries _hops, the steps it stands for.
 function exLayout(root){
@@ -2569,51 +2546,65 @@ function exClick(key){
 function exCentre(key){
   const p=exPos.get(key), n=exFind(key); if(!p||!n) return;
   const r=$("#ex-stage").getBoundingClientRect(), bar=$("#ex-bar"), top=bar.offsetTop+bar.offsetHeight+8;
-  const card=$("#ex-card"), bot=card.hidden?10:card.offsetHeight+18, v=exState.vt;
+  const note=$("#ex-note"), bot=note.hidden?10:note.offsetHeight+18, v=exState.vt;
   v.x=r.width/2-(p[0]+exNodeW(n)/2)*v.k; v.y=top+(r.height-top-bot)/2-p[1]*v.k; exApplyVT();
 }
-// one step of the card's chain: Athena for concepts, Monarch for the label
-function exHop(n){
-  if(n.t==="label") return `<span class="hop"><a href="https://monarchinitiative.org/${esc(n.id)}" target="_blank" rel="noopener">${esc(n.id)}</a> ${esc(n.label)}</span>`;
-  const name=exCodeName(n), nm=exIcd(n);
-  return `<span class="hop">${n.id!=null&&!n.custom?`<a href="${athena(n.id)}" target="_blank" rel="noopener">${esc(name)}</a>`:esc(name)}${nm?` <em>${esc(nm)}</em>`:""}</span>`;
-}
-function exChip(rel,extra=""){ const c=(EX_REL[rel]||["var(--muted)"])[0], t=esc(exRelName(rel)+extra);
-  return ` <span class="rel" style="color:${c};border-color:${c}">${exBack(rel)?"← "+t:t+" →"}</span> `; }
-// The card: only while something is selected. It spells out the chain to the label, every
-// step of a folded run included.
+// The card: only while something is selected, pinned beside its box (exPinHtml, exPinPlace);
+// the notice line says what the neighbourhood cannot draw.
 function exCard(){
-  const card=$("#ex-card"), n=exFind(exState.sel), note=exNbNoteText(); card.hidden=!n&&!note;
+  const card=$("#ex-card"), note=$("#ex-note"), n=exFind(exState.sel), t=exNbNoteText();
   scheduleLinkUpdate();   // every opening, toggle and selection change redraws the card
-  if(!n){ card.innerHTML=note?`<p>${esc(note)}</p>`:""; return; }
-  const tail=note?`<p class="mut">${esc(note)}</p>`:"";
-  const node=byId.get(exState.id), x=`<button type="button" class="ex-x" id="ex-card-x" aria-label="Clear the selection">×</button>`;
-  if(n.t==="label"){ card.innerHTML=x+`<h3>${esc(node.label)}</h3><p>${exHop(n)}</p><p>${exRootCount()} diagnoses. Everything to the left feeds this count.</p>`+tail; return; }
-  if(exNbM&&(n.band||exBandKey(n.key))){ card.innerHTML=x+exNbCard(n)+tail; return; }
-  const parts=[]; for(let p=n;p.parent;p=p.parent) parts.push(exHop(p)+exChip(p.rel,p.unrec?" · steps not recorded":""));
-  parts.push(exHop(exRoot));
-  const what=n.t==="src"?`A source code as recorded: ${exCnt(n.n)} diagnoses.`
-    :`${fmt(n.nsrc)} source code${n.nsrc>1?"s reach":" reaches"} the label through this concept: ${exCnt(n.flow)} diagnoses.`;
-  const unrec=n.unrec||(n.parent&&n.parent.unrec);
-  const step=(n.t==="src"?EX_STEP[n.step]||"":"")+(unrec?(n.t==="src"?" ":"")+EX_UNREC:"");
-  // the test's count can exceed the labels the file lists (said once, here)
-  const M=exNbM&&String(exNbM.anchor.id)===String(n.id)?exNbM:null;
-  const fewer=M&&M.U.length<M.f.n?` ${fmt(M.f.n)} labels behind the flag; ${fmt(M.U.length)} of them have a concept Mondo maps to in this release and are listed`+
-    (M.moreU?` (${fmt(M.shownU.length)} drawn; "+ ${fmt(M.moreU)} more" shows the rest).`:", all drawn."):"";
-  const flag=n.t==="anchor"&&n.flag?`<p><span style="color:var(--flag-declared);opacity:${n.flag.level==="near"?.55:1}">⚑</span> SNOMED files ${fmt(n.flag.n)} Mondo labels beneath this concept that Mondo files elsewhere.${fewer}</p>`:"";
-  card.innerHTML=x+`<h3>${esc(exCodeName(n))}</h3><span>${what}</span>${step?` <span class="mut">${step}</span>`:""}
-    <div class="chain">${parts.join(" ")}</div>${flag}${tail}`;
+  note.hidden=!t; note.textContent=t;
+  card.hidden=!n; if(!n){ card.innerHTML=""; return; }
+  card.innerHTML=`<button type="button" class="ex-x" id="ex-card-x" aria-label="Clear the selection">×</button>`+exPinHtml(n);
+  exPinPlace();
+}
+// The pinned card: what the hover card says, and what is worth a click: the ladder step that
+// placed a code, the flag's count, where a neighbourhood code's diagnoses go, and links out.
+function exPinHtml(n){
+  const g=$(`#ex-vp .nd[data-k="${CSS.escape(n.key)}"]`), node=byId.get(exState.id);
+  const base=g?exTipHtml(g):`<b>${esc(exNameOf(n))}</b>`, more=[], links=[];
+  const mon=id=>`<a href="https://monarchinitiative.org/${esc(id)}" target="_blank" rel="noopener">${esc(id)}</a>`;
+  if(n===exRoot) links.push(mon(node.id));
+  else if(n.t==="nblab"){ const l=n.nb; links.push(mon(l.id));
+    if(l.notDrawn) more.push(`${fmt(l.notDrawn)} diagnoses reach it by routes not drawn here (source codes Mondo lists for it directly, climbs whose steps are not recorded, and concepts outside this neighborhood).`); }
+  else if(n.t==="nbmondo") links.push(mon(n.m.id));
+  else {
+    if(n.t==="src"&&EX_STEP[n.step]) more.push(EX_STEP[n.step]);
+    if(n.unrec||(n.parent&&n.parent.unrec)) more.push(EX_UNREC);
+    if(n.band&&n.t==="src"&&n.labs){ more.push(`Its diagnoses go to ${n.labs.map(l=>esc(l.label)).join(", ")}, not to ${esc(node.label)}.`);
+      for(const l of n.labs) links.push(mon(l.id)); }
+    // the test's count can exceed the labels the file lists (said once, here)
+    const M=exNbM&&String(exNbM.anchor.id)===String(n.id)?exNbM:null;
+    if(n.t==="anchor"&&n.flag) more.push(`SNOMED files ${fmt(n.flag.n)} Mondo labels beneath this concept that Mondo files elsewhere.`+
+      (M&&M.U.length<M.f.n?` ${fmt(M.U.length)} of them have a concept Mondo maps to in this release and are listed`+
+        (M.moreU?` (${fmt(M.shownU.length)} drawn; "+ ${fmt(M.moreU)} more" shows the rest).`:", all drawn."):""));
+    if(n.id!=null&&!n.custom) links.unshift(`<a href="${athena(n.id)}" target="_blank" rel="noopener">Athena</a>`);
+  }
+  return base+more.map(t=>`<p>${t}</p>`).join("")+(links.length?`<div class="links">${links.join("")}</div>`:"");
+}
+// The pinned card sits beside its box (right of it, else left), inside the stage, and follows
+// it as the view pans and zooms.
+function exPinPlace(){
+  const card=$("#ex-card"); if(card.hidden) return;
+  const st=$("#ex-stage").getBoundingClientRect(), bar=$("#ex-bar"), top=bar.offsetTop+bar.offsetHeight+8;
+  const g=exState.sel&&$(`#ex-vp .nd[data-k="${CSS.escape(exState.sel)}"]`), w=card.offsetWidth, h=card.offsetHeight;
+  if(!g){ card.style.left="10px"; card.style.top=Math.max(top,st.height-h-10)+"px"; return; }
+  const r=g.getBoundingClientRect();
+  let x=r.right-st.left+12; if(x+w>st.width-10) x=r.left-st.left-12-w;
+  card.style.left=Math.max(10,Math.min(x,st.width-w-10))+"px";
+  card.style.top=Math.max(top,Math.min(r.top-st.top,st.height-h-10))+"px";
 }
 function exSelect(key){ exState.sel=key; exDraw(); exCard(); exApplyVT(); }
 function exApplyVT(){ const v=exState.vt;
-  $("#ex-vp").setAttribute("transform",`translate(${v.x.toFixed(1)} ${v.y.toFixed(1)}) scale(${v.k.toFixed(4)})`); }
+  $("#ex-vp").setAttribute("transform",`translate(${v.x.toFixed(1)} ${v.y.toFixed(1)}) scale(${v.k.toFixed(4)})`); exPinPlace(); }
 // "open": the width-fitted scale (0.7 to 1.1), centred on the label. "all": everything, between
 // the toolbar and the card.
 function exFit(mode){
   const r=$("#ex-stage").getBoundingClientRect(), {w,h,label}=exBounds; let k,x,y;
   if(mode==="all"){
     const bar=$("#ex-bar"), top=bar.offsetTop+bar.offsetHeight+8;
-    const card=$("#ex-card"), bot=card.hidden?10:card.offsetHeight+18;
+    const note=$("#ex-note"), bot=note.hidden?10:note.offsetHeight+18;
     k=Math.max(.08,Math.min(1.1,(r.width-20)/w,(r.height-top-bot)/h));
     x=(r.width-w*k)/2; y=top+(r.height-top-bot-h*k)/2;
   } else {
@@ -2686,10 +2677,10 @@ addEventListener("keydown",e=>{
   $("#ex-zout").onclick=()=>exZoomAt(1/1.3,...mid());
   $("#ex-fit").onclick=()=>exFit("all");
   $("#ex-key-btn").onclick=()=>exKey($("#ex-key").hidden);
-  $("#ex-all").onclick=()=>{ exOpenAll(); exDraw(); exCard(); exFit("open"); };
+  $("#ex-all").onclick=()=>{ exHold("label"); exOpenAll(); exDraw(); exCard(); exApplyVT(); };
   $("#ex-reset").onclick=()=>{ exState.sel=null; exRefold(); exDraw(); exCard(); exFit("open"); };
   $("#ex-custom").onclick=()=>{ exState.collapseCustom=!exState.collapseCustom; exApplyCollapse(exRoot);
-    exState.sel=null; exRefold(); exHeader(); exButtons(); exDraw(); exCard(); exFit("open"); };
+    exState.sel=null; exRefold(); exHeader(); exButtons(); exHold("label"); exDraw(); exCard(); exApplyVT(); };
   $("#ex-nb").onclick=()=>exToggleNeighbourhood();
   $("#ex-hflag").onclick=()=>exToggleNeighbourhood();
   $("#ex-ag").onclick=()=>{ exState.ag=!exState.ag; exState.aAll=false; if(exBandKey(exState.sel)) exState.sel=null; exNbZoom=true; exNbRender(); };

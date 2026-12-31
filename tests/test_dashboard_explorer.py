@@ -168,16 +168,16 @@ def test_a_straight_is_a_run_folds_to_one_edge_and_the_card_lists_every_step(r):
     f = ok(r["p_fold"])
     assert f["found"] and f["text"] == "SNOMED Is a · 2 steps"
     assert f["sel"] == f["k"]
-    for code in ("SNOMED 300992002", f"SNOMED {f['mid']}", "SNOMED 85102008", "cerebellar ataxia"):
-        assert code in f["card"], code
-    assert f["chips"] == ["SNOMED Is a →", "SNOMED Is a →", "← Mondo same_as"]
+    # the folded edge's hover card lists every step
+    for code in ("SNOMED 300992002", f"SNOMED {f['mid']}", "SNOMED 85102008"):
+        assert code in f["tip"], code
 
 
 def test_the_card_chain_for_a_climbed_code(r):
     c = ok(r["p_chain"])
     assert c["found"] and c["sel"].endswith("/s725296")
-    assert c["hops"] == 4
-    assert c["chips"] == ["OMOP Maps to →", "SNOMED Is a →", "← Mondo same_as"]
+    # the pinned card: beside its box, inside the stage, with the step and a link out
+    assert c["beside"] and c["inStage"] and c["athena"]
     assert "ICD10CM G11.10" in c["card"] and "—" not in c["card"]
     assert "step 4" in c["card"]
 
@@ -188,6 +188,7 @@ def test_collapse_custom_concepts(r):
     assert c["before"] > 0 and c["beforeMax"] > 1, "some box is reached by several custom concepts"
     assert c["pressed"] == "true" and c["afterMax"] == 1 and c["bundles"] > 0 and c["drawn"] < c["before"]
     assert c["unbalanced"] == []
+    assert c["allHeld"] and c["collapseHeld"], "Expand all and Collapse keep the label where it is"
     assert c["rootCount"] == c["rootBefore"], "collapsing changes no count"
     assert "hidden" not in c["head"] and c["drawn_after"] == c["before"]
 
@@ -204,7 +205,6 @@ def test_opening_with_a_code_selects_it(r):
     assert c["sel"].endswith("/s725296") and c["drawn"] and c["inView"]
     assert c["routeLit"] and c["someDim"]
     assert "ICD10CM G11.10" in c["card"]
-    assert c["chips"] == ["OMOP Maps to →", "SNOMED Is a →", "← Mondo same_as"]
 
 
 def test_an_hpo_phenotype_and_a_source_exact_label_draw_without_the_flag_switch(r):
@@ -286,7 +286,12 @@ def test_the_switch_draws_band_labels_and_mondo_side_and_zooms_to_them(r):
     assert o["line"] == ["⚑ 19 filed elsewhere · hide"]
 
 
-def test_opening_the_neighbourhood_zooms_readably_top_aligned_on_the_flagged_concept(r):
+def test_the_toolbar_switch_keeps_the_view(r):
+    h = ok(r["n_open"])["held"]
+    assert h["k1"] == h["k0"] and abs(h["dx"]) <= 1 and abs(h["dy"]) <= 1, h
+
+
+def test_opening_the_neighbourhood_with_the_dialog_zooms_readably_top_aligned_on_the_flagged_concept(r):
     o = ok(r["n_open"])
     assert o["k"] >= 0.6
     assert o["anchorIn"] and 0 <= o["anchorTop"] <= 80, o["anchorTop"]
@@ -329,7 +334,6 @@ def test_a_band_codes_card_ends_at_its_own_label(r):
     x = ok(r["n_flow"])
     assert x["codeLinks"] == [x["sp"]]
     assert "spondylosis" in x["codeCard"] and "not to osteoarthritis" in x["codeCard"]
-    assert x["codeChips"][-1] == "← Mondo same_as"
     assert "label" not in x["lit"] and f"nbl/{x['sp']}" in x["lit"]
 
 
@@ -390,7 +394,7 @@ def test_several_flagged_anchors_each_open_their_own_neighbourhood(r):
 def test_when_the_file_lists_fewer_labels_than_the_flag_counts_the_card_says_so(r):
     x = ok(r["n_fewer"])
     assert x.get("found", True), x
-    assert (f"{x['n']} labels behind the flag; {x['m']} of them have a concept Mondo maps to "
+    assert (f"SNOMED files {x['n']} Mondo labels beneath this concept that Mondo files elsewhere. {x['m']} of them have a concept Mondo maps to "
             "in this release and are listed") in x["card"]
     if x["m"] > 12:     # folded: only 8 drawn, and the card says so
         assert x["drawn"] == 8
@@ -449,11 +453,12 @@ def test_folded_runs_keep_their_steps_per_edge_on_both_sides(r):
     assert not d["aBox"] and not d["bBox"]
     # the diamond Y -> X and Y -> D -> X keeps both routes
     assert d["dBox"] and {e["p"] for e in d["y"] if e["rel"] == "SNOMED Is a"} == {"nb/990001", "nb/990007"}
-    # the card's chain lists only the concepts on the drawn path
+    # each folded edge names only the concepts on its own run (its hover lists them)
     tree = next(p for p, e in x.items() if not e["cross"])
     on, off = (["SNOMED 990002"], ["SNOMED 990004", "SNOMED 990005"]) if tree == "label/a80180" \
-        else (["SNOMED 990004", "SNOMED 990005", "SNOMED 990003"], ["SNOMED 990002"])
-    assert all(c in d["card"] for c in on) and not any(c in d["card"] for c in off), d["card"]
+        else (["SNOMED 990004", "SNOMED 990005"], ["SNOMED 990002"])
+    v = x[tree]["via"]
+    assert all(c in v for c in on) and not any(c in v for c in off), v
     # Mondo: U1 is_a G1 in 3 steps and G2 in 2; this label is_a G1 in 2 steps and G2 in 1
     u1 = {e["p"]: e for e in d["u1"] if e["rel"] == "Mondo is_a"}
     assert u1["nbm/MONDO:9900001"]["hops"] == "3" and steps(u1["nbm/MONDO:9900001"]) == 3
@@ -492,7 +497,8 @@ def test_a_label_without_source_codes_has_no_explorer(r):
 
 def test_a_mondo_connector_card_names_the_folded_is_a_run(r):
     d = ok(r["n_diamond"])
-    assert "Mondo is_a: MONDO:9900000, via MONDO:9900041." in d["g1card"], d["g1card"]
+    # G1 is_a its parent through a folded run: the edge names the label it stands for
+    assert any("MONDO:9900041" in e["via"] for e in d["g1"]), d["g1"]
 
 
 # The hover card: a box's details at reading size, whatever the zoom (it names the role the

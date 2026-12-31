@@ -87,9 +87,11 @@ their widths follow diagnoses. Design:
 
 - **Opening view**: the source codes covering 80% of the diagnoses (at least 8, at most
   40; all of them for 12 or fewer); the rest wait in "+ N more" boxes, and a folded box
-  opens on click. A click on a box lights its route and writes the chain out in a card,
-  with links to Athena and Monarch. Esc closes the Key, then clears the selection, then
-  closes the dialog.
+  opens on click. A click on a box lights its route and pins its card beside it: what the
+  hover card says, the ladder step that placed a code, the flag's count, and links to
+  Athena and Monarch. The toolbar never moves the view (the label, or the flagged concept,
+  stays where it is); opening the dialog, a link, Fit and Reset view do. Esc closes the Key,
+  then clears the selection, then closes the dialog.
 - **Toolbar**: Expand all, Reset view, Relation names, Collapse custom concepts (custom
   concepts, outside the OHDSI vocabularies, that reach the same box become one box, their
   diagnoses added up), ⚑ Flag neighborhood, ✓ Agreeing labels, Key; zoom and Fit. Drag to

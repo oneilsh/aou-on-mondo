@@ -117,7 +117,7 @@ def test_a_link_reopens_the_explorer_on_the_selected_code(r, which, key):
     was, back = r[f"ex_{which}"], r[f"ex_{which}_back"]
     assert r[key] and was["sel"] == r[key] and was["drawn"]
     assert back == was
-    assert back["open"] and back["nb"] and back["ag"] and "A source code as recorded" in back["card"]
+    assert back["open"] and back["nb"] and back["ag"] and "as recorded" in back["card"]
 
 
 def test_a_link_reselects_a_mondo_label_in_the_neighbourhood(r):

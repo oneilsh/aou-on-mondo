@@ -275,6 +275,13 @@ Recorded here rather than edited above. From the maintainer's walkthrough of PR 
 - A selection now dims the dashed and zero edges too (a CSS specificity bug).
 - The drawer's **Explore mapping neighborhood** button is the panel's main action: full
   width, accent colour, an icon.
+- The bottom **card** is gone. A click lights the route and pins a card beside the box:
+  the hover card's contents, the ladder step that placed a code, the flag's count, where a
+  neighbourhood code's diagnoses go, and links to Athena and Monarch. Notices (the file
+  missing, another identity, nothing recorded) have their own line at the bottom left.
+- The **toolbar never moves the view**: Expand all and Collapse custom concepts hold the
+  label in place, the neighbourhood's switches hold the flagged concept. Opening the dialog
+  (the drawer's ⚑ included), a link, Fit and Reset view still move it.
 - Tried and withdrawn: larger text that follows the zoom (disorienting) and a plain font
   increase (no gain at the zoom that shows structure).
 
